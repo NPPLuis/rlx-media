@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. This README describes what the project is going to be; the code is not written yet.
+> **Status:** early stage. The web app is scaffolded and the first backend service, auth, is working. Everything else described below is still planned.
 
 ## The idea
 
@@ -47,12 +47,62 @@ Forms are validated in both the frontend and the backend, with rules for each da
 
 The database ships with realistic seed data.
 
+## Architecture
+
+rlx media is split into services. Each backend service is a Go program with its own PostgreSQL database, and no service reads another one's database. Services tell each other what happened by publishing events to Apache Kafka.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| **web** | `web/` | The Next.js app the user sees. |
+| **auth** | `services/auth/` | Accounts, sign-in and roles. Publishes account events. See [its README](services/auth/README.md). |
+| **Kafka** | `docker-compose.yml` | The event bus between services. |
+
+Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
+
+## Getting started
+
+You need [Docker](https://docs.docker.com/get-docker/) and [devbox](https://www.jetify.com/devbox). Devbox provides Go, Node.js and the `migrate` CLI at the versions the project uses.
+
+Start everything in containers:
+
+```sh
+devbox run up
+```
+
+| URL | What |
+| --- | --- |
+| http://localhost:3000 | web |
+| http://localhost:8081 | auth service |
+| `localhost:29092` | Kafka, from the host |
+| `localhost:5433` | auth database (user `auth`, password `auth`) |
+
+An administrator is created on first start: `admin@rlxmedia.local` with the password `admin-password`. These and the other development defaults can be overridden in a `.env` file; see `.env.example`.
+
+To work on one part, run only Kafka and the databases in Docker and the code on your machine:
+
+```sh
+devbox run infra   # Kafka and the databases
+devbox run auth    # auth service on :8081
+devbox run web     # Next.js dev server on :3000
+```
+
+Other scripts:
+
+| Script | What it does |
+| --- | --- |
+| `devbox run test` | Vet and test the Go services. |
+| `devbox run lint` | Lint the web app. |
+| `devbox run logs` | Follow the container logs. |
+| `devbox run down` | Stop the containers. |
+
 ## Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| **Backend** | Go with Gin, split into handlers, services and repositories. JSON responses with standard HTTP status codes. |
-| **Data** | PostgreSQL with GORM, migrations with golang-migrate. Media files live in S3-compatible storage. |
-| **Frontend** | React with TypeScript. The editors run in the browser. |
+| **Backend** | Go services with Gin, each split into handlers, services and repositories. JSON responses with standard HTTP status codes. |
+| **Messaging** | Apache Kafka between services. |
+| **Data** | One PostgreSQL database per service, with GORM and golang-migrate migrations. Media files will live in S3-compatible storage. |
+| **Frontend** | Next.js with TypeScript and Tailwind CSS. The editors run in the browser. |
 | **Video export** | Rendered on the server with FFmpeg. |
 | **AI** | External generation APIs, plus an MCP client in the backend that exposes the app's tools to the assistant. |
+| **Tooling** | Docker Compose and devbox for local development. Kubernetes manifests are planned and not written yet. |
