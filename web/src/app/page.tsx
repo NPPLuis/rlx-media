@@ -4,14 +4,9 @@ import { Access, ClosingCall, Features, Formats, HowItWorks } from "@/components
 
 export default function Home() {
   return (
-    <div className="relative flex-1 overflow-x-clip">
-      {/* Dot grid, fading out towards the bottom of the first screens. */}
-      <div
-        aria-hidden="true"
-        className="bg-dots pointer-events-none absolute inset-x-0 top-0 h-[1400px] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
-      />
+    <div className="flex-1 overflow-x-clip">
       <Nav />
-      <main className="relative">
+      <main>
         <Hero />
         <Features />
         <HowItWorks />

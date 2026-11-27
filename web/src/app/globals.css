@@ -1,138 +1,60 @@
 @import "tailwindcss";
 
+/* A warm dark ramp: every surface, border and text color comes from it.
+   Brass is the only accent in the chrome. Richer color lives inside the
+   product preview and the sample design, nowhere else. */
 @theme inline {
-  --color-ink: #0a0a0a;
-  --color-gold: #a78b71;
-  --color-gold-light: #c9b8a0;
-  --color-gold-pale: #e8d5b7;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-playfair), ui-serif, Georgia, serif;
-  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --color-deep: #12110f;
+  --color-page: #161513;
+  --color-card: #1c1a18;
+  --color-raised: #262421;
+  --color-line: rgb(239 233 222 / 0.08);
+  --color-line-strong: rgb(239 233 222 / 0.14);
+  --color-fg: #efe9de;
+  --color-fg-2: #aaa398;
+  --color-fg-3: #8a847a;
+  --color-brass: #c9a97c;
+
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
   color-scheme: dark;
-  /* Entrance easing, the CSS equivalent of "power4.out". */
-  --reveal-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 5rem;
 }
 
 body {
-  background: #0a0a0a;
-  color: #ffffff;
+  background: #161513;
+  color: #efe9de;
 }
 
 :focus-visible {
-  outline: 2px solid #e8d5b7;
-  outline-offset: 3px;
+  outline: 2px solid #c9a97c;
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: rgba(167, 139, 113, 0.45);
+  background: rgb(201 169 124 / 0.35);
 }
 
-/* Dot grid: 32px spacing, white at 8%. */
-@utility bg-dots {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-@utility glass {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-@utility glow-center {
-  box-shadow: 0 0 100px rgba(167, 139, 113, 0.2);
-}
-
-@utility glow-hover {
-  box-shadow: 0 0 60px rgba(167, 139, 113, 0.3);
-}
-
-/* Page-load entrance. "backwards" releases the transform afterwards, so
-   hover transforms on the same element still work. */
-@keyframes rise {
+/* The one entrance on load: a short fade and rise. */
+@keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(10px);
   }
 }
 
-@utility reveal {
-  animation: rise 1.2s var(--reveal-ease) backwards;
+@utility enter {
+  animation: enter 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: var(--d, 0ms);
-}
-
-/* Lines between the brand and the tools. */
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes pulsing-branch {
-  0%,
-  100% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-@keyframes flow {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-}
-
-.node-line {
-  fill: none;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation:
-    draw 1.8s var(--reveal-ease) 0.5s backwards,
-    pulsing-branch 4s ease-in-out infinite;
-  animation-delay: 0.5s, var(--d, 0s);
-}
-
-.node-flow {
-  fill: none;
-  stroke: #e8d5b7;
-  stroke-width: 1;
-  stroke-linecap: round;
-  stroke-dasharray: 5 15;
-  opacity: 0.45;
-  animation:
-    appear 1s ease-out 1.6s backwards,
-    flow 1.4s linear infinite;
-}
-
-.node-dot {
-  fill: #c9b8a0;
-  animation: appear 0.8s ease-out 1.8s backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -145,7 +67,6 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
