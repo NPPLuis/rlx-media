@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.19.0/.schema/devbox.schema.json",
+  "packages": [
+    "go@1.27",
+    "nodejs@26",
+    "go-migrate@latest"
+  ],
+  "env": {
+    "DATABASE_URL": "postgres://auth:auth@localhost:5433/auth?sslmode=disable",
+    "KAFKA_BROKERS": "localhost:29092",
+    "JWT_SECRET": "dev-only-secret-change-me-0123456789abcdef",
+    "ADMIN_EMAIL": "admin@rlxmedia.local",
+    "ADMIN_PASSWORD": "admin-password"
+  },
+  "shell": {
+    "scripts": {
+      "up": "docker compose up -d --build",
+      "down": "docker compose down",
+      "logs": "docker compose logs -f",
+      "infra": "docker compose up -d kafka auth-db",
+      "auth": "cd services/auth && go run ./cmd/auth",
+      "web": "cd web && npm install && npm run dev",
+      "test": "cd services/auth && go vet ./... && go test ./...",
+      "lint": "cd web && npm run lint"
+    }
+  }
+}
