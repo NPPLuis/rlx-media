@@ -1,19 +1,19 @@
 @import "tailwindcss";
 
-/* A warm dark ramp: every surface, border and text color comes from it.
-   Brass is the only accent in the chrome. Richer color lives inside the
-   product preview and the sample design, nowhere else. */
+/* A neutral graphite ramp: every surface, border and text color comes from
+   it. The champagne accent is the only color on the page, and it is used
+   for very few things: the playhead, a selection, a step number. */
 @theme inline {
-  --color-deep: #12110f;
-  --color-page: #161513;
-  --color-card: #1c1a18;
-  --color-raised: #262421;
-  --color-line: rgb(239 233 222 / 0.08);
-  --color-line-strong: rgb(239 233 222 / 0.14);
-  --color-fg: #efe9de;
-  --color-fg-2: #aaa398;
-  --color-fg-3: #8a847a;
-  --color-brass: #c9a97c;
+  --color-deep: #0c0d0e;
+  --color-page: #111213;
+  --color-card: #17181a;
+  --color-raised: #202124;
+  --color-line: rgb(236 236 234 / 0.08);
+  --color-line-strong: rgb(236 236 234 / 0.14);
+  --color-fg: #ececea;
+  --color-fg-2: #a0a2a5;
+  --color-fg-3: #7d8084;
+  --color-accent: #d2c3a5;
 
   --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
@@ -31,17 +31,17 @@ html {
 }
 
 body {
-  background: #161513;
-  color: #efe9de;
+  background: #111213;
+  color: #ececea;
 }
 
 :focus-visible {
-  outline: 2px solid #c9a97c;
+  outline: 2px solid #d2c3a5;
   outline-offset: 2px;
 }
 
 ::selection {
-  background: rgb(201 169 124 / 0.35);
+  background: rgb(210 195 165 / 0.3);
 }
 
 /* The one entrance on load: a short fade and rise. */

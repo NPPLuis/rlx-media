@@ -83,7 +83,7 @@ export function HowItWorks() {
       <ol className="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-x-8">
         {steps.map((step, i) => (
           <li key={step.title} className="border-t border-line-strong pt-6">
-            <span className="font-display text-[40px] leading-none text-brass tabular-nums">{i + 1}</span>
+            <span className="font-display text-[40px] leading-none text-accent tabular-nums">{i + 1}</span>
             <h3 className="mt-6 text-lg font-medium text-fg">{step.title}</h3>
             <p className="mt-2 max-w-sm text-sm leading-6 text-fg-2">{step.body}</p>
             {step.example && (

@@ -6,26 +6,26 @@ const DURATION = 26;
 const at = (seconds: number) => `${(seconds / DURATION) * 100}%`;
 
 const media = [
-  { name: "pour-over.mp4", meta: "0:14", color: "#b8552f" },
-  { name: "beans-close.mp4", meta: "0:12", color: "#8f4326" },
-  { name: "voiceover.wav", meta: "0:26", color: "#6f7148" },
-  { name: "logo-light.svg", meta: "SVG", color: "#eadfc8" },
+  { name: "pour-over.mp4", meta: "0:14", color: "#5d6166" },
+  { name: "beans-close.mp4", meta: "0:12", color: "#3f4246" },
+  { name: "voiceover.wav", meta: "0:26", color: "#b4b6b9" },
+  { name: "logo-light.svg", meta: "SVG", color: "#e8e6e1" },
 ];
 
 const tracks = [
   {
     label: "Text",
     clips: [
-      { name: "Autumn roast", start: 2, end: 10.5, tone: "bg-[#eadfc8] text-[#3b2a20]" },
-      { name: "Back on 3 October", start: 11.5, end: 20.5, tone: "bg-[#eadfc8] text-[#3b2a20]" },
+      { name: "Autumn roast", start: 2, end: 10.5, tone: "bg-[#e8e6e1] text-[#1c1d1f]" },
+      { name: "Back on 3 October", start: 11.5, end: 20.5, tone: "bg-[#e8e6e1] text-[#1c1d1f]" },
     ],
   },
   {
     label: "Video",
     clips: [
-      { name: "pour-over.mp4", start: 0, end: 12.4, tone: "bg-[#b8552f] text-[#fbeee2]" },
-      { name: "beans-close.mp4", start: 12.5, end: 23.9, tone: "bg-[#8f4326] text-[#fbeee2]" },
-      { name: "Logo", start: 24, end: 26, tone: "bg-[#eadfc8] text-[#3b2a20] ring-2 ring-brass ring-offset-2 ring-offset-deep" },
+      { name: "pour-over.mp4", start: 0, end: 12.4, tone: "bg-[#5d6166] text-[#f4f4f2]" },
+      { name: "beans-close.mp4", start: 12.5, end: 23.9, tone: "bg-[#3f4246] text-[#f4f4f2]" },
+      { name: "Logo", start: 24, end: 26, tone: "bg-[#e8e6e1] text-[#1c1d1f] ring-2 ring-accent ring-offset-2 ring-offset-deep" },
     ],
   },
 ];
@@ -86,7 +86,7 @@ function BrandPanel() {
 
       <div className="mt-5">
         <PanelLabel>Colors</PanelLabel>
-        <div className="flex h-8 overflow-hidden rounded-lg">
+        <div className="flex h-8 overflow-hidden rounded-lg ring-1 ring-line-strong">
           {brand.colors.map((color) => (
             <span key={color.hex} className="flex-1" style={{ background: color.hex }} />
           ))}
@@ -167,9 +167,9 @@ function Timeline() {
 
           <div className="col-span-2 grid grid-cols-subgrid items-center">
             <span className="text-xs text-fg-3">Audio</span>
-            <div className="flex h-7 items-center gap-px overflow-hidden rounded-md bg-[#6f7148]/25 px-1">
+            <div className="flex h-7 items-center gap-px overflow-hidden rounded-md bg-card px-1">
               {waveform.map((height, i) => (
-                <span key={i} className="flex-1 rounded-full bg-[#a3a66e]" style={{ height: `${height}%` }} />
+                <span key={i} className="flex-1 rounded-full bg-[#8d9095]" style={{ height: `${height}%` }} />
               ))}
             </div>
           </div>
@@ -178,8 +178,8 @@ function Timeline() {
 
         {/* Playhead, drawn over the track column only (label column 44 + gap 12). */}
         <div className="pointer-events-none absolute top-4 -bottom-1 right-0 left-14">
-          <span className="absolute inset-y-0 w-px bg-brass" style={{ left: at(playhead) }}>
-            <span className="absolute top-0 left-1/2 size-2 -translate-x-1/2 rounded-[2px] bg-brass" />
+          <span className="absolute inset-y-0 w-px bg-accent" style={{ left: at(playhead) }}>
+            <span className="absolute top-0 left-1/2 size-2 -translate-x-1/2 rounded-[2px] bg-accent" />
           </span>
         </div>
       </div>
@@ -200,13 +200,13 @@ function AssistantPanel() {
         <p>Done, two changes to the timeline</p>
         <ul className="mt-3 space-y-2">
           <li className="flex gap-2">
-            <Check className="mt-0.5 text-brass" />
+            <Check className="mt-0.5 text-accent" />
             <span>
               Removed 4 pauses, <span className="tabular-nums">6.2 s</span> shorter
             </span>
           </li>
           <li className="flex gap-2">
-            <Check className="mt-0.5 text-brass" />
+            <Check className="mt-0.5 text-accent" />
             <span>
               Added logo-light.svg for <span className="tabular-nums">2 s</span> at{" "}
               <span className="tabular-nums">0:24</span>
