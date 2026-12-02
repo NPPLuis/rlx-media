@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The gallery service publishes designs as public templates with search, filters, likes and copies into a brand; its web pages are not built yet. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The public gallery at `/gallery` lists templates published from designs, with search, filters by category, tag, brand and author, sorts, likes and copies into a brand; publishing from the Design app is not built yet, so templates are published through the gallery service's API for now. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -18,7 +18,7 @@ You save your brand once. After that you edit video and illustrations directly i
 - **MCP connections.** The app connects to MCP servers, so the AI assistant can use external tools and act in the editor on its own, for example "cut the pauses and add the logo at the end".
 - **Brands** (available). Each brand has a name, a logo, a color scheme, a short description, a long description written in a Notion-style editor, files of any kind, and collaborators invited by email as editors or viewers. The dashboard shows every brand you work on in a grid, with totals for all of them or for the one you select.
 - **Media library** (available). Each brand's Files page: upload files into folders, rename and move files and folders, tag and untag files, and search the library by name with filters for type, tag and author and a choice of sort. The rules are in the [brands service README](services/brands/README.md#the-media-library).
-- **Templates and public gallery** (service available, pages planned). A design can be published as a template with a title, a category and tags. Anyone can browse and search the templates and filter them by type, category, brand, tag and author; members like them and copy them into their own brands as new designs. The rules are in the [gallery service README](services/gallery/README.md).
+- **Templates and public gallery** (gallery available, publishing from the Design app planned). A design can be published as a template with a title, a category and tags. Anyone can browse and search the templates at `/gallery` and filter them by category, tag, brand and author; members like them and copy them into their own brands as new designs. Images from the template's brand show as gray boxes, since a brand's files are open only to its people, and a copy into another brand keeps those boxes for the new brand's own images. The rules are in the [gallery service README](services/gallery/README.md) and the [web README](web/README.md#gallery).
 - **Other tools.** Resizing for social network formats, background removal and version history.
 
 ## Users and access
@@ -53,7 +53,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
+| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, the Design app, the gallery, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
 | **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
 | **brands** | `services/brands/` | Brands, their logos, colors, descriptions, collaborators and media library (files, folders and tags). Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
@@ -62,7 +62,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
 
-The browser never talks to the services directly. The web server calls them and keeps the session tokens in http-only cookies. Logos and downloads also pass through the web server. It finds the services through `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`, which default to `http://localhost:8081`, `:8082` and `:8083`.
+The browser never talks to the services directly. The web server calls them and keeps the session tokens in http-only cookies. Logos and downloads also pass through the web server. It finds the services through `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL`, `DESIGNS_SERVICE_URL` and `GALLERY_SERVICE_URL`, which default to `http://localhost:8081`, `:8082`, `:8083` and `:8084`.
 
 ## Getting started
 
