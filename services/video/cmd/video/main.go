@@ -1,6 +1,7 @@
 // Command video runs the video service: the projects of the video editor,
-// kept per brand, over HTTP, with project events published to Kafka
-// and brand membership events consumed from it.
+// kept per brand, over HTTP, their exports rendered with FFmpeg in the
+// background, with project and export events published to Kafka and the
+// brand events consumed from it.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -20,8 +22,10 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/video/internal/database"
 	"github.com/in-th3-l00p/rlxmedia/services/video/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/video/internal/handlers"
+	"github.com/in-th3-l00p/rlxmedia/services/video/internal/render"
 	"github.com/in-th3-l00p/rlxmedia/services/video/internal/repositories"
 	"github.com/in-th3-l00p/rlxmedia/services/video/internal/services"
+	"github.com/in-th3-l00p/rlxmedia/services/video/internal/storage"
 )
 
 func main() {
@@ -55,6 +59,31 @@ func run() error {
 	projects := services.NewProjectService(store)
 	library := services.NewMediaService(store)
 
+	files, err := storage.New(cfg.ExportDir)
+	if err != nil {
+		return err
+	}
+	renderer, err := render.New(cfg.FFmpegPath)
+	if err != nil {
+		return err
+	}
+	fonts := render.Fonts{
+		Regular:  filepath.Join(cfg.FontDir, "Geist-Regular.ttf"),
+		SemiBold: filepath.Join(cfg.FontDir, "Geist-SemiBold.ttf"),
+	}
+	if fonts.Regular, err = filepath.Abs(fonts.Regular); err != nil {
+		return err
+	}
+	if fonts.SemiBold, err = filepath.Abs(fonts.SemiBold); err != nil {
+		return err
+	}
+	queue := services.NewQueue()
+	exports := services.NewExportService(store, files, queue)
+	worker := services.NewExportWorker(store, files, renderer, fonts, queue, cfg.ExportTimeout)
+	if err := worker.Recover(ctx); err != nil {
+		return err
+	}
+
 	var wg sync.WaitGroup
 	relay := events.NewRelay(store, cfg.KafkaBrokers)
 	wg.Go(func() { relay.Run(ctx) })
@@ -62,11 +91,15 @@ func run() error {
 	wg.Go(func() { members.Run(ctx) })
 	media := events.NewConsumer(cfg.KafkaBrokers, events.GroupMedia, services.NewMediaSync(store))
 	wg.Go(func() { media.Run(ctx) })
+	for range cfg.ExportWorkers {
+		wg.Go(func() { worker.Run(ctx) })
+	}
+	wg.Go(func() { worker.RunCleanup(ctx) })
 
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(projects, library, tokens).Router(),
+		Handler:           handlers.New(projects, library, exports, tokens).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

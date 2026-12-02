@@ -184,8 +184,11 @@ services:
       DATABASE_URL: postgres://video:${VIDEO_DB_PASSWORD:-video}@video-db:5432/video?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      EXPORT_DIR: /data
     ports:
       - "8086:8086"
+    volumes:
+      - video-exports:/data
     depends_on:
       video-db:
         condition: service_healthy
@@ -219,3 +222,4 @@ volumes:
   designs-db-data:
   gallery-db-data:
   video-db-data:
+  video-exports:

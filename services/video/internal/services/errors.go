@@ -9,6 +9,15 @@ var (
 	ErrProjectNotFound = errors.New("project not found")
 	ErrForbidden       = errors.New("your role on this brand does not allow this")
 	ErrVersionConflict = errors.New("the project was changed elsewhere")
+	ErrExportNotFound  = errors.New("export not found")
+	// ErrExportUnfinished means the project already has an export that is
+	// not finished.
+	ErrExportUnfinished = errors.New("this video is already being exported")
+	ErrExportNotWaiting = errors.New("the export does not take files any more")
+	ErrExportNotDone    = errors.New("the export is not finished")
+	ErrAlreadySaved     = errors.New("the export was already saved to the brand's files")
+	ErrSourceNotFound   = errors.New("the export does not use this file")
+	ErrSourceSize       = errors.New("the file is not the size the brands service announced")
 	// ErrInvalidDocument is wrapped by DocumentError.
 	ErrInvalidDocument = errors.New("the timeline breaks its rules")
 )

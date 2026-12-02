@@ -32,6 +32,15 @@ func TestFail(t *testing.T) {
 		}}), http.StatusUnprocessableEntity, "validation_failed", map[string]string{
 			"document.tracks[0].items[0].end": "must be after start",
 		}},
+		{"missing export", services.ErrExportNotFound, http.StatusNotFound, "export_not_found", nil},
+		{"file not used", services.ErrSourceNotFound, http.StatusNotFound, "source_not_found", nil},
+		{"export running", services.ErrExportUnfinished, http.StatusConflict, "export_in_progress", nil},
+		{"files already in", services.ErrExportNotWaiting, http.StatusConflict, "export_not_waiting", nil},
+		{"not rendered yet", services.ErrExportNotDone, http.StatusConflict, "export_not_done", nil},
+		{"saved twice", services.ErrAlreadySaved, http.StatusConflict, "already_saved", nil},
+		{"wrong file size", services.ErrSourceSize, http.StatusUnprocessableEntity, "validation_failed", map[string]string{
+			"file": "is not the size the brands service announced",
+		}},
 		{"internal", errors.New("connection refused to db at 10.0.0.3"), http.StatusInternalServerError, "internal_error", nil},
 	}
 	for _, tt := range tests {
