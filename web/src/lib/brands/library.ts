@@ -232,3 +232,23 @@ export function checkTag(raw: string) {
   if (!normalizeTag(raw)) return "Use letters, digits, spaces, hyphens and underscores, starting with a letter or digit";
   return undefined;
 }
+
+/** A media length as the library shows it: 0:07, 3:20 or 1:02:03. */
+export function formatDuration(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+type MediaFields = { duration_ms: number | null; width: number | null; height: number | null; has_audio: boolean | null; has_video: boolean | null };
+
+/** The length, size and silence of a probed file, for the line under its name. Empty when it was not probed. */
+export function mediaDetails(file: MediaFields): string[] {
+  const out: string[] = [];
+  if (file.duration_ms !== null) out.push(formatDuration(file.duration_ms));
+  if (file.width !== null && file.height !== null) out.push(`${file.width} × ${file.height}`);
+  if (file.has_video === true && file.has_audio === false) out.push("no sound");
+  return out;
+}

@@ -6,7 +6,7 @@ import { serviceRequest, type RequestOptions, type Result } from "@/lib/http";
 export const BRANDS_SERVICE_URL = process.env.BRANDS_SERVICE_URL ?? "http://localhost:8082";
 
 /** Upload limits, kept in step with the service's defaults. */
-export const MAX_RESOURCE_BYTES = 25 * 1024 * 1024;
+export const MAX_RESOURCE_BYTES = 100 * 1024 * 1024;
 export const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 export const MAX_COLORS = 12;
 export const MAX_SHORT_DESCRIPTION = 280;
@@ -47,6 +47,14 @@ export type Resource = {
   tags: string[];
   uploaded_by: { id: string; name: string };
   created_at: string;
+  /** What FFprobe found in a video, audio or image file; null when not probed or not applicable. */
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  has_video: boolean | null;
+  has_audio: boolean | null;
+  /** Videos get a JPEG frame, served by the thumbnail route. */
+  has_thumbnail: boolean;
 };
 
 export type Collaborator = {

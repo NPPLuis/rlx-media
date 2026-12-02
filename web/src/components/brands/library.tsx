@@ -20,6 +20,7 @@ import {
   folderPath,
   isFiltered,
   kindNames,
+  mediaDetails,
   libraryHref,
   moveTargets,
   resourcesPath,
@@ -209,18 +210,38 @@ export async function Library({
             ))}
             {rows.map((file) => {
               const Icon = kindIcons[file.kind] ?? FileIcon;
+              const details = mediaDetails(file);
               return (
                 <TableRow key={file.id}>
                   <TableCell className="w-full max-w-0">
                     <div className="flex items-center gap-3">
-                      <Icon aria-label={kindNames[file.kind] ?? "File"} className="size-4 shrink-0 text-muted-foreground" />
+                      {file.has_thumbnail ? (
+                        // A small JPEG from the brands service; next/image would only re-encode it.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={`/dashboard/brands/${brandId}/files/${file.id}/thumbnail`}
+                          alt={kindNames[file.kind] ?? "File"}
+                          width={64}
+                          height={36}
+                          loading="lazy"
+                          className="h-9 w-16 shrink-0 rounded-sm bg-muted object-cover"
+                        />
+                      ) : (
+                        <Icon aria-label={kindNames[file.kind] ?? "File"} className="size-4 shrink-0 text-muted-foreground" />
+                      )}
                       <div className="min-w-0">
                         <span className="block truncate font-medium">{file.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           <span className="tabular-nums sm:hidden">{formatBytes(file.size_bytes)}</span>
+                          {details.length > 0 && (
+                            <span className="tabular-nums">
+                              <span className="sm:hidden">, </span>
+                              {details.join(", ")}
+                            </span>
+                          )}
                           {filtered && (
                             <>
-                              <span className="sm:hidden">, </span>
+                              <span className={details.length > 0 ? undefined : "sm:hidden"}>, </span>
                               <Link
                                 href={libraryHref(brandId, { folder: file.folder_id, sort: query.sort })}
                                 className="hover:text-foreground hover:underline"

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  formatDuration,
+  mediaDetails,
   DEFAULT_SORT,
   FILES_PER_PAGE,
   MAX_QUERY_LENGTH,
@@ -214,5 +216,29 @@ describe("name checks", () => {
     assert.equal(checkTag(""), "Enter a tag");
     assert.match(checkTag("x".repeat(41)) ?? "", /at most/);
     assert.match(checkTag("#hash") ?? "", /letters/);
+  });
+});
+
+describe("media details", () => {
+  it("formats durations", () => {
+    const cases: [number, string][] = [
+      [0, "0:00"],
+      [499, "0:00"],
+      [7_400, "0:07"],
+      [12_500, "0:13"],
+      [200_100, "3:20"],
+      [3_723_000, "1:02:03"],
+      [-5, "0:00"],
+    ];
+    for (const [ms, want] of cases) assert.equal(formatDuration(ms), want);
+  });
+
+  it("lists what was probed", () => {
+    const none = { duration_ms: null, width: null, height: null, has_audio: null, has_video: null };
+    assert.deepEqual(mediaDetails(none), []);
+    assert.deepEqual(mediaDetails({ ...none, width: 40, height: 30 }), ["40 × 30"]);
+    assert.deepEqual(mediaDetails({ ...none, duration_ms: 200_100, has_audio: true, has_video: false }), ["3:20"]);
+    assert.deepEqual(mediaDetails({ duration_ms: 12_500, width: 1080, height: 1920, has_audio: true, has_video: true }), ["0:13", "1080 × 1920"]);
+    assert.deepEqual(mediaDetails({ duration_ms: 400, width: 640, height: 360, has_audio: false, has_video: true }), ["0:00", "640 × 360", "no sound"]);
   });
 });
