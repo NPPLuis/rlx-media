@@ -131,10 +131,14 @@ func TestProcessedEventRecord(t *testing.T) {
 	s := NewStore(databasetest.Open(t))
 	ctx := context.Background()
 	id := uuid.New()
-	for i, want := range []bool{true, false} {
-		fresh, err := s.Processed.Record(ctx, id, time.Now().UTC())
-		if err != nil || fresh != want {
-			t.Fatalf("record #%d: fresh = %v, %v; want %v", i+1, fresh, err, want)
+	// Each consumer group keeps its own record of one event.
+	for i, step := range []struct {
+		group string
+		want  bool
+	}{{"video", true}, {"video", false}, {"video-media", true}, {"video-media", false}} {
+		fresh, err := s.Processed.Record(ctx, step.group, id, time.Now().UTC())
+		if err != nil || fresh != step.want {
+			t.Fatalf("record #%d (%s): fresh = %v, %v; want %v", i+1, step.group, fresh, err, step.want)
 		}
 	}
 }

@@ -57,11 +57,11 @@ func (r *MemberRepository) DeleteAllForBrand(ctx context.Context, brandID uuid.U
 // ProcessedEventRepository remembers consumed event IDs.
 type ProcessedEventRepository struct{ db *gorm.DB }
 
-// Record stores the event ID. It reports false when the ID was already
-// recorded, which means the event is a redelivery.
-func (r *ProcessedEventRepository) Record(ctx context.Context, id uuid.UUID, at time.Time) (bool, error) {
+// Record stores the event ID for the consumer group. It reports false when
+// the group already recorded the ID, which means the event is a redelivery.
+func (r *ProcessedEventRepository) Record(ctx context.Context, consumer string, id uuid.UUID, at time.Time) (bool, error) {
 	res := r.db.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&models.ProcessedEvent{ID: id, ProcessedAt: at})
+		Create(&models.ProcessedEvent{Consumer: consumer, ID: id, ProcessedAt: at})
 	return res.RowsAffected == 1, translate(res.Error)
 }

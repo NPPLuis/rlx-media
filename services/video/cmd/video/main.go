@@ -53,17 +53,20 @@ func run() error {
 	store := repositories.NewStore(db)
 	tokens := services.NewTokenVerifier(cfg.JWTSecret)
 	projects := services.NewProjectService(store)
+	library := services.NewMediaService(store)
 
 	var wg sync.WaitGroup
 	relay := events.NewRelay(store, cfg.KafkaBrokers)
 	wg.Go(func() { relay.Run(ctx) })
-	consumer := events.NewConsumer(cfg.KafkaBrokers, services.NewMembershipSync(store))
-	wg.Go(func() { consumer.Run(ctx) })
+	members := events.NewConsumer(cfg.KafkaBrokers, events.GroupMembers, services.NewMembershipSync(store))
+	wg.Go(func() { members.Run(ctx) })
+	media := events.NewConsumer(cfg.KafkaBrokers, events.GroupMedia, services.NewMediaSync(store))
+	wg.Go(func() { media.Run(ctx) })
 
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(projects, tokens).Router(),
+		Handler:           handlers.New(projects, library, tokens).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

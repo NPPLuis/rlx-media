@@ -1,8 +1,8 @@
 # video service
 
-Video projects for rlx media: the timelines of the video editor, each made for one brand. It owns the `video` PostgreSQL database, checks every timeline against the rules below before storing it, publishes every project change to Kafka and reads the brand events of the brands service to know who may open which brand's projects.
+Video projects for rlx media: the timelines of the video editor, each made for one brand. It owns the `video` PostgreSQL database, checks every timeline against the rules below before storing it, publishes every project change to Kafka and reads the brand events of the brands service to know who may open which brand's projects and which video, audio and image files each brand has.
 
-The service stores projects only. Uploading and probing source clips, the editor in the web app and the export to a video file are not built yet.
+The files themselves stay in the brands service's media library, which probes them with FFprobe when they are uploaded; this service keeps a copy of what it announced (name, kind, length, size, streams) to check the clips of a timeline and to list the files the editor can use. The editor in the web app and the export to a video file are not built yet.
 
 ## Layout
 
@@ -10,8 +10,8 @@ The service stores projects only. Uploading and probing source clips, the editor
 | --- | --- |
 | `cmd/video` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses. |
-| `internal/services` | Business rules: roles, projects and saving, the membership copy. |
-| `internal/timeline` | The timeline document and its rules. |
+| `internal/services` | Business rules: roles, projects and saving, the membership copy, the media copy and listing. |
+| `internal/timeline` | The timeline document, its rules, and the check of its clips against the brand's files. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the brand events. |
 | `internal/models` | Database records. |
@@ -26,7 +26,7 @@ Access follows the caller's role on the project's brand, as the brands service r
 
 | Role | What they can do |
 | --- | --- |
-| `viewer` | List and open the brand's projects. |
+| `viewer` | List and open the brand's projects, and list its media. |
 | `editor`, `owner` | Everything a viewer can, and create, change and delete projects. |
 
 An administrator (token role `admin`) acts as the owner of every brand the service knows. Someone who is not a member gets `404 brand_not_found` on the brand routes and `404 project_not_found` on the project routes, so they cannot tell whether either exists. A member whose role is too low gets `403 forbidden`.
@@ -40,6 +40,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/healthz` | anyone | Liveness check. |
 | `GET` | `/brands/:brandId/projects` | viewer | The brand's projects, without their timelines. Query: `q`, `sort`, `page`, `per_page`. |
 | `POST` | `/brands/:brandId/projects` | editor | Create a project. Body: `name`, `width`, `height`, optional `fps` and `document`. |
+| `GET` | `/brands/:brandId/media` | viewer | The brand's files a timeline can use. Query: `q`, `kind`, `sort`, `page`, `per_page`. |
 | `GET` | `/projects/:id` | viewer | One project with its timeline. |
 | `PATCH` | `/projects/:id` | editor | Body: `version`, and any of `name`, `width`, `height`, `fps`, `document`. |
 | `DELETE` | `/projects/:id` | editor | Delete the project. |
@@ -66,6 +67,30 @@ A project in a list:
 ```
 
 `duration` is where the timeline's last item ends, in milliseconds; the service works it out from the timeline on every save. A single project adds `document`.
+
+### Media
+
+`GET /brands/:brandId/media` lists the brand's files that can go on a timeline: videos and sound with a known length, and images with a known size. Documents, SVG images (the export draws raster images only) and files uploaded before the brands service probed media are left out. `kind` is `video`, `audio` or `image`; `sort` accepts `name`, `added_at`, `duration` or `size_bytes`, with a leading `-` for descending, and defaults to `-added_at`; `q` matches the name.
+
+```json
+{
+  "id": "01a226fa-11b2-7c44-9e10-3f6d2a8b5c90",
+  "brand_id": "01a226f8-6a08-7c32-a783-403cff4dc1f2",
+  "name": "Roasting, close up.mp4",
+  "content_type": "video/mp4",
+  "kind": "video",
+  "size_bytes": 18350012,
+  "duration_ms": 12480,
+  "width": 1920,
+  "height": 1080,
+  "has_video": true,
+  "has_audio": true,
+  "has_thumbnail": true,
+  "added_at": "2026-12-02T10:02:11.540218Z"
+}
+```
+
+`id` is the file's ID in the brands service: it is the `resource_id` of a clip, and the file and its thumbnail are fetched from the brands service under that ID. The details are what FFprobe found (see the [brands service README](../brands/README.md#media-files)); a video holding only sound has `has_video: false` and no size. A file uploaded a moment ago appears once the brands event arrives.
 
 ### Saving
 
@@ -139,7 +164,7 @@ Every item has an `id` (same rule as a track's), a `type`, a `start` and an `end
 
 | Field | Rule |
 | --- | --- |
-| `resource_id` | Required. The ID of the file in the brand's media library. The service does not look the file up. |
+| `resource_id` | Required. The ID of a file in the brand's media library (see [Clips and files](#clips-and-files)). |
 | `media` | Required. On a video track `video` or `image`; on an audio track `audio`, or `video` for the sound of a video file. |
 | `offset` | Optional, default 0. Where in the source file the clip begins. Not for images. |
 | `volume` | Optional, from 0 to 2, default 1. Not for images. |
@@ -160,6 +185,18 @@ A transition's `kind` is `fade`, `dissolve`, `wipe` or `slide`, and its `duratio
 | `weight` | Optional. 400 or 600, default 400. |
 | `align` | Optional. `left`, `center` or `right`, default `center`. |
 | `fade_in`, `fade_out` | Optional. Together no longer than the text. |
+
+### Clips and files
+
+Every clip is checked against the service's copy of the brand's files:
+
+- The file must be a video, audio or image file of the project's brand. A file of another brand, a document, an SVG image or a file not yet announced by the brands service is refused.
+- `media` must be what the file is: `video` for a video file (also on an audio track), `audio` for sound, `image` for an image.
+- A video on a video track must have a picture (`has_video`), and a video on an audio track must have sound (`has_audio`).
+- A video or sound file must have a known length and an image a known size; a file uploaded before probing must be uploaded again.
+- A video or sound clip must end within its file: `offset` + (`end` - `start`) is at most the file's `duration_ms`.
+
+These checks run when a project is created with a timeline and when a save changes the timeline. A save that sends the stored timeline again, such as a rename or an autosave of an unchanged timeline, is not refused because a file it uses was deleted since; the editor should show such clips as missing.
 
 Unknown fields are refused. A timeline that breaks a rule gets `422 validation_failed` with one message per problem (at most 50), keyed by the path of the value:
 
@@ -186,7 +223,7 @@ The timeline is never sent. Events are written to an `outbox_events` table in th
 
 ### Consumed
 
-The service reads `brands.brands` as the consumer group `video`, from the first offset, and keeps a copy of every brand membership in its `brand_members` table. A brand created or a collaborator added a moment ago may not be in it yet; their requests get `404` until the event arrives.
+The service reads `brands.brands` from the first offset as two consumer groups. The group `video` keeps a copy of every brand membership in its `brand_members` table. A brand created or a collaborator added a moment ago may not be in it yet; their requests get `404` until the event arrives.
 
 | Type | What the service does |
 | --- | --- |
@@ -195,7 +232,15 @@ The service reads `brands.brands` as the consumer group `video`, from the first 
 | `brand.collaborator_removed` | Removes the member. |
 | `brand.deleted` | Removes the brand's members and deletes its projects, emitting `project.deleted` for each. |
 
-Each event ID is recorded in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, or missing an ID) is logged and skipped. Other brand events are ignored.
+The group `video-media` keeps a copy of the brands' video, audio and image files in its `media` table. The kind is judged from `content_type`: `video/*` is a video, `audio/*` and `application/ogg` are sound, and `image/*` other than SVG is an image; other files are not kept.
+
+| Type | What the service does |
+| --- | --- |
+| `brand.resource_added`, `brand.resource_updated` | Stores the file with its name, type, size and probed details. A file seen before keeps the time it was first added. |
+| `brand.resource_removed` | Removes the file. |
+| `brand.deleted` | Removes the brand's files. |
+
+Each group records the event IDs it handled in `processed_events`, keyed by group and ID, in the same transaction as its change, and an ID the group already recorded is skipped. Because each group keeps its own record, a group added later replays every brand event from the start. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, or missing an ID) is logged and skipped. Other brand events are ignored.
 
 ## Configuration
 
@@ -210,7 +255,7 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 
 ## Tests
 
-`go test ./...` runs the unit tests, including every timeline rule. The tests of projects, access per role, versioned saves, listings, the outbox, the brand events (a redelivered event ID is ignored) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests, including every timeline rule and the check of clips against files. The tests of projects, access per role, versioned saves, listings, the outbox, the brand events for members and media (a redelivered event ID is ignored), the media list, the timeline check against stored files and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db

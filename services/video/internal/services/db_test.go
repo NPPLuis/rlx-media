@@ -24,12 +24,20 @@ type fixture struct {
 	store    *repositories.Store
 	projects *ProjectService
 	sync     *MembershipSync
+	media    *MediaSync
+	library  *MediaService
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	store := repositories.NewStore(databasetest.Open(t))
-	return &fixture{store: store, projects: NewProjectService(store), sync: NewMembershipSync(store)}
+	return &fixture{
+		store:    store,
+		projects: NewProjectService(store),
+		sync:     NewMembershipSync(store),
+		media:    NewMediaSync(store),
+		library:  NewMediaService(store),
+	}
 }
 
 func brandEvent(t *testing.T, eventType string, data any) events.Incoming {
@@ -62,6 +70,25 @@ func (f *fixture) brand(t *testing.T, owner Caller, members map[Caller]string) u
 		f.apply(t, brandEvent(t, events.TypeCollaboratorAdded, events.CollaboratorData{BrandID: id, UserID: c.ID, Role: role}))
 	}
 	return id
+}
+
+// sampleClip is the file timelineOf uses.
+var sampleClip = uuid.MustParse("01a22700-3c1e-7b45-9d0a-6f2e8c1b4a77")
+
+// addMedia announces a file of the brand the way the brands service does.
+func (f *fixture) addMedia(t *testing.T, data events.ResourceData) {
+	t.Helper()
+	if err := f.media.HandleBrandEvent(context.Background(), brandEvent(t, events.TypeResourceAdded, data)); err != nil {
+		t.Fatalf("add %s: %v", data.Name, err)
+	}
+}
+
+// video is a probed video file with picture and sound.
+func video(brandID, id uuid.UUID, name string, durationMS int64) events.ResourceData {
+	return events.ResourceData{
+		BrandID: brandID, ResourceID: id, Name: name, ContentType: "video/mp4", SizeBytes: 2 << 20,
+		DurationMS: &durationMS, Width: ptr(1920), Height: ptr(1080), HasVideo: ptr(true), HasAudio: ptr(true), HasThumbnail: true,
+	}
 }
 
 func (f *fixture) project(t *testing.T, caller Caller, brandID uuid.UUID, name string) *models.Project {
@@ -230,6 +257,7 @@ func TestUpdateProject(t *testing.T) {
 	ana, ben := caller(), caller()
 	b := f.brand(t, ana, map[Caller]string{ben: models.RoleEditor})
 	d := f.project(t, ana, b, "Autumn post")
+	f.addMedia(t, video(b, sampleClip, "roast.mp4", 20000))
 	f.drain(t)
 
 	doc := json.RawMessage(timelineOf(4000))
@@ -300,6 +328,7 @@ func TestCreateProjectWithTimeline(t *testing.T) {
 	ctx := context.Background()
 	ana := caller()
 	b := f.brand(t, ana, nil)
+	f.addMedia(t, video(b, sampleClip, "roast.mp4", 20000))
 
 	p, err := f.projects.Create(ctx, ana, b, ProjectInput{Name: "Reel", Width: 1080, Height: 1920, FPS: 60, Document: json.RawMessage(timelineOf(12500))})
 	if err != nil || p.Duration != 12500 || p.FPS != 60 {
@@ -446,7 +475,7 @@ func TestMembershipSync(t *testing.T) {
 			if err := f.sync.HandleBrandEvent(ctx, e); !errors.Is(err, events.ErrMalformed) {
 				t.Fatalf("%s: err = %v, want ErrMalformed", e.Type, err)
 			}
-			if fresh, err := f.store.Processed.Record(ctx, e.ID, time.Now().UTC()); err != nil || !fresh {
+			if fresh, err := f.store.Processed.Record(ctx, events.GroupMembers, e.ID, time.Now().UTC()); err != nil || !fresh {
 				t.Fatalf("%s was recorded as processed (%v)", e.Type, err)
 			}
 		}
