@@ -7,8 +7,9 @@ import { NextResponse } from "next/server";
 import { ACCESS_COOKIE } from "@/lib/auth/api";
 import { brandsFile } from "@/lib/brands/api";
 
-// Headers the service sets for safety (no sniffing, a sandbox for SVG) and
-// for the download name. Everything else is dropped.
+// Headers the service sets for safety (no sniffing, a sandbox for SVG), for
+// the download name, and for range requests, which let the video editor seek
+// in a clip. Everything else is dropped.
 const forwarded = [
   "content-type",
   "content-length",
@@ -16,21 +17,40 @@ const forwarded = [
   "content-security-policy",
   "x-content-type-options",
   "cache-control",
+  "accept-ranges",
+  "content-range",
+  "last-modified",
 ];
 
-export async function passThrough(cookies: { get(name: string): { value: string } | undefined }, path: string) {
+// Request headers passed on so the browser's range and revalidation requests work.
+const requestHeaders = ["range", "if-range", "if-modified-since"];
+
+// Statuses passed on as they are; any other failure becomes a 404.
+const passed = new Set([200, 206, 304, 416]);
+
+export async function passThrough(
+  cookies: { get(name: string): { value: string } | undefined },
+  path: string,
+  incoming?: Headers,
+) {
   const token = cookies.get(ACCESS_COOKIE)?.value;
   if (!token) return new NextResponse(null, { status: 401 });
 
-  const upstream = await brandsFile(path, token);
+  const headers: Record<string, string> = {};
+  for (const name of requestHeaders) {
+    const value = incoming?.get(name);
+    if (value) headers[name] = value;
+  }
+  const upstream = await brandsFile(path, token, headers);
   if (!upstream) return new NextResponse(null, { status: 502 });
-  if (!upstream.ok) return new NextResponse(null, { status: upstream.status === 401 ? 401 : 404 });
+  if (!passed.has(upstream.status)) return new NextResponse(null, { status: upstream.status === 401 ? 401 : 404 });
 
-  const headers = new Headers();
+  const out = new Headers();
   for (const name of forwarded) {
     const value = upstream.headers.get(name);
-    if (value) headers.set(name, value);
+    if (value) out.set(name, value);
   }
-  headers.set("x-content-type-options", "nosniff");
-  return new NextResponse(upstream.body, { status: 200, headers });
+  out.set("x-content-type-options", "nosniff");
+  const empty = upstream.status === 304 || upstream.status === 416;
+  return new NextResponse(empty ? null : upstream.body, { status: upstream.status, headers: out });
 }

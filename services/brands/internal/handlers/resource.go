@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -103,12 +105,26 @@ func (h *Handler) downloadResource(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	c.DataFromReader(http.StatusOK, resource.SizeBytes, resource.ContentType, file, map[string]string{
+	serveFile(c, file, resource.ContentType, resource.CreatedAt, map[string]string{
 		"Content-Disposition":     attachment(resource.Name),
 		"X-Content-Type-Options":  "nosniff",
 		"Content-Security-Policy": fileCSP,
 		"Cache-Control":           "private, no-cache",
 	})
+}
+
+// serveFile answers with a stored file and honours Range requests, so the
+// video editor can play a long clip and seek in it without downloading all of
+// it first. The content never changes after upload, so the upload time serves
+// as its modification time for conditional requests.
+func serveFile(c *gin.Context, content io.ReadSeeker, contentType string, modified time.Time, headers map[string]string) {
+	header := c.Writer.Header()
+	for name, value := range headers {
+		header.Set(name, value)
+	}
+	// Set beforehand so ServeContent neither sniffs nor guesses from a name.
+	header.Set("Content-Type", contentType)
+	http.ServeContent(c.Writer, c.Request, "", modified, content)
 }
 
 func (h *Handler) getThumbnail(c *gin.Context) {
