@@ -26,6 +26,7 @@
       "designs": "cd services/designs && DATABASE_URL=postgres://designs:designs@localhost:5436/designs?sslmode=disable go run ./cmd/designs",
       "web": "cd web && npm install && npm run dev",
       "test": "(cd services/auth && go vet ./... && go test ./...) && (cd services/brands && go vet ./... && go test ./...) && (cd services/designs && go vet ./... && go test ./...)",
+      "test-db": "docker compose up -d --wait auth-db && (cd services/auth && TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://auth:auth@localhost:5433/auth?sslmode=disable} go test -count=1 ./...)",
       "lint": "cd web && npm run lint"
     }
   }
