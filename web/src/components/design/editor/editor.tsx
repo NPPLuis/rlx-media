@@ -1,0 +1,522 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeftIcon,
+  CircleIcon,
+  DownloadIcon,
+  HandIcon,
+  ImageIcon,
+  MinusIcon,
+  MousePointer2Icon,
+  PenToolIcon,
+  PlusIcon,
+  Redo2Icon,
+  SlashIcon,
+  SquareIcon,
+  TypeIcon,
+  Undo2Icon,
+  type LucideIcon,
+} from "lucide-react";
+
+import { saveDesign, type BrandImage } from "@/app/design/actions";
+import { BrandLogo } from "@/components/brands/brand-logo";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { BrandColor } from "@/lib/brands/api";
+import { zoomSteps } from "@/lib/design/formats";
+import { baseNode, newId, readDocument, selectionBounds, toDocument, type DesignNode, type Scene } from "@/lib/design/scene";
+import { cn } from "@/lib/utils";
+
+import { Canvas, MAX_ZOOM, MIN_ZOOM, type Defaults, type Viewport } from "./canvas";
+import { buildPng, buildSvg, download, fileName } from "./export";
+import { ImagePicker } from "./image-picker";
+import { LayersPanel, PropertiesPanel } from "./panels";
+import { relayout, updateNodes, useSceneHistory, type Tool } from "./state";
+import "./design.css";
+
+type Props = {
+  brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[] };
+  design: { id: string; name: string; width: number; height: number; version: number; document: unknown };
+  readOnly: boolean;
+};
+
+type SaveState = { status: "saved" | "saving" | "unsaved" | "error"; message?: string; blocked?: boolean };
+
+const tools: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
+  { id: "select", label: "Select", key: "V", icon: MousePointer2Icon },
+  { id: "hand", label: "Hand", key: "H", icon: HandIcon },
+  { id: "rect", label: "Rectangle", key: "R", icon: SquareIcon },
+  { id: "ellipse", label: "Ellipse", key: "O", icon: CircleIcon },
+  { id: "line", label: "Line", key: "L", icon: SlashIcon },
+  { id: "pen", label: "Pen", key: "P", icon: PenToolIcon },
+  { id: "text", label: "Text", key: "T", icon: TypeIcon },
+];
+
+const FIT_MARGIN = 48;
+const SAVE_DELAY = 800;
+
+/** Picks dark or light text for a background. */
+function contrastText(hex: string) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#111111" : "#ffffff";
+}
+
+export function DesignEditor({ brand, design, readOnly }: Props) {
+  const initial = useMemo(() => readDocument(design.document, design.width, design.height), [design]);
+  const history = useSceneHistory(initial);
+  const { scene } = history;
+  const [selection, setSelection] = useState<string[]>([]);
+  const [tool, setTool] = useState<Tool>("select");
+  const [viewport, setViewport] = useState<Viewport>({ zoom: 0.5, x: 0, y: 0 });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [space, setSpace] = useState(false);
+  const [name, setName] = useState(design.name);
+  const [save, setSave] = useState<SaveState>({ status: "saved" });
+  const [picker, setPicker] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const clipboard = useRef<DesignNode[]>([]);
+
+  const defaults: Defaults = useMemo(() => {
+    const colors = brand.colors.map((c) => c.hex);
+    const different = colors.find((c) => c.toLowerCase() !== scene.background.toLowerCase());
+    return { fill: different ?? "#d4d4d4", stroke: contrastText(scene.background), text: contrastText(scene.background) };
+  }, [brand.colors, scene.background]);
+
+  // Viewport ------------------------------------------------------------------------
+
+  const fit = useCallback(() => {
+    const element = stage.current;
+    if (!element) return;
+    const { width, height } = element.getBoundingClientRect();
+    const zoom = Math.max(
+      MIN_ZOOM,
+      Math.min(4, (width - FIT_MARGIN * 2) / scene.width, (height - FIT_MARGIN * 2) / scene.height),
+    );
+    setViewport({ zoom, x: (width - scene.width * zoom) / 2, y: (height - scene.height * zoom) / 2 });
+  }, [scene.width, scene.height]);
+
+  // Fit once on open and whenever the artboard changes size.
+  useLayoutEffect(() => {
+    fit();
+  }, [fit]);
+
+  const zoomTo = useCallback((zoom: number) => {
+    const element = stage.current;
+    if (!element) return;
+    const { width, height } = element.getBoundingClientRect();
+    setViewport((v) => {
+      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+      const cx = width / 2;
+      const cy = height / 2;
+      return { zoom: z, x: cx - ((cx - v.x) / v.zoom) * z, y: cy - ((cy - v.y) / v.zoom) * z };
+    });
+  }, []);
+
+  const step = useCallback(
+    (direction: 1 | -1) => {
+      const z = viewport.zoom;
+      const next = direction > 0 ? zoomSteps.find((s) => s > z + 0.001) : [...zoomSteps].reverse().find((s) => s < z - 0.001);
+      zoomTo(next ?? (direction > 0 ? z * 1.25 : z / 1.25));
+    },
+    [viewport.zoom, zoomTo],
+  );
+
+  // Text heights depend on the font, so lay text out again once it has loaded.
+  useEffect(() => {
+    let live = true;
+    document.fonts.load('16px "Geist Design"').then(() => {
+      if (live) history.silent((s) => ({ ...s, nodes: s.nodes.map(relayout) }));
+    });
+    return () => {
+      live = false;
+    };
+    // Only on open: later changes lay text out as they happen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Editing commands ----------------------------------------------------------------
+
+  const selectedNodes = scene.nodes.filter((n) => selection.includes(n.id));
+
+  const remove = useCallback(() => {
+    if (selection.length === 0) return;
+    history.commit((s) => ({ ...s, nodes: s.nodes.filter((n) => !selection.includes(n.id) || n.locked) }));
+    setSelection([]);
+  }, [history, selection]);
+
+  const paste = useCallback(
+    (nodes: DesignNode[], offset: number) => {
+      if (nodes.length === 0) return;
+      const copies = nodes.map((n) => ({ ...n, id: newId(), name: `${n.name} copy`, x: n.x + offset, y: n.y + offset, locked: false }));
+      history.commit((s) => ({ ...s, nodes: [...s.nodes, ...copies] }));
+      setSelection(copies.map((n) => n.id));
+    },
+    [history],
+  );
+
+  const reorder = useCallback(
+    (how: "forward" | "backward" | "front" | "back") => {
+      if (selection.length === 0) return;
+      history.commit((s) => {
+        const chosen = s.nodes.filter((n) => selection.includes(n.id));
+        const rest = s.nodes.filter((n) => !selection.includes(n.id));
+        if (how === "front") return { ...s, nodes: [...rest, ...chosen] };
+        if (how === "back") return { ...s, nodes: [...chosen, ...rest] };
+        const nodes = [...s.nodes];
+        const indexes = nodes.map((n, i) => (selection.includes(n.id) ? i : -1)).filter((i) => i >= 0);
+        const order = how === "forward" ? [...indexes].reverse() : indexes;
+        for (const i of order) {
+          const j = how === "forward" ? i + 1 : i - 1;
+          if (j < 0 || j >= nodes.length || selection.includes(nodes[j].id)) continue;
+          [nodes[i], nodes[j]] = [nodes[j], nodes[i]];
+        }
+        return { ...s, nodes };
+      });
+    },
+    [history, selection],
+  );
+
+  const nudge = useCallback(
+    (dx: number, dy: number) => {
+      history.commit((s) => updateNodes(s, selection, (n) => (n.locked ? n : { ...n, x: n.x + dx, y: n.y + dy })));
+    },
+    [history, selection],
+  );
+
+  const placeImage = (image: BrandImage, size: { width: number; height: number }) => {
+    // Fit inside half the artboard, centered, keeping the image's proportions.
+    const scale = Math.min(1, (scene.width * 0.5) / size.width, (scene.height * 0.5) / size.height);
+    const width = Math.round(size.width * scale);
+    const height = Math.round(size.height * scale);
+    const box = { x: Math.round((scene.width - width) / 2), y: Math.round((scene.height - height) / 2), width, height };
+    let id = "";
+    history.commit((s) => {
+      const node: DesignNode = {
+        ...baseNode(s.nodes, "image", box, image.name.replace(/\.[^.]+$/, "").slice(0, 60) || undefined),
+        type: "image",
+        brandId: brand.id,
+        resourceId: image.id,
+      };
+      id = node.id;
+      return { ...s, nodes: [...s.nodes, node] };
+    });
+    setSelection([id]);
+    setTool("select");
+  };
+
+  // Keyboard ------------------------------------------------------------------------
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]")) return;
+      const mod = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+
+      if (key === " " && !space) {
+        setSpace(true);
+        event.preventDefault();
+        return;
+      }
+      if (mod && (key === "=" || key === "+")) return void (event.preventDefault(), step(1));
+      if (mod && key === "-") return void (event.preventDefault(), step(-1));
+      if (mod && key === "0") return void (event.preventDefault(), fit());
+      if (mod && key === "1") return void (event.preventDefault(), zoomTo(1));
+      if (readOnly) return;
+
+      if (mod && key === "z") return void (event.preventDefault(), event.shiftKey ? history.redo() : history.undo());
+      if (mod && key === "y") return void (event.preventDefault(), history.redo());
+      if (mod && key === "a") {
+        event.preventDefault();
+        setSelection(scene.nodes.filter((n) => n.visible && !n.locked).map((n) => n.id));
+        return;
+      }
+      if (mod && key === "c") {
+        clipboard.current = selectedNodes;
+        return;
+      }
+      if (mod && key === "x") {
+        clipboard.current = selectedNodes;
+        remove();
+        return;
+      }
+      if (mod && key === "v") return void (event.preventDefault(), paste(clipboard.current, 20));
+      if (mod && key === "d") return void (event.preventDefault(), paste(selectedNodes, 20));
+      if (mod && event.key === "]") return void (event.preventDefault(), reorder(event.shiftKey ? "front" : "forward"));
+      if (mod && event.key === "[") return void (event.preventDefault(), reorder(event.shiftKey ? "back" : "backward"));
+
+      if (key === "delete" || key === "backspace") return void (event.preventDefault(), remove());
+      if (key === "escape") {
+        setSelection([]);
+        setTool("select");
+        return;
+      }
+      if (key === "enter" && selectedNodes.length === 1 && selectedNodes[0].type === "text") {
+        event.preventDefault();
+        setEditingId(selectedNodes[0].id);
+        return;
+      }
+      const arrows: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+      if (arrows[key] && selection.length > 0) {
+        event.preventDefault();
+        const d = event.shiftKey ? 10 : 1;
+        nudge(arrows[key][0] * d, arrows[key][1] * d);
+        return;
+      }
+      if (!mod && !event.altKey) {
+        const found = tools.find((t) => t.key.toLowerCase() === key);
+        if (found) setTool(found.id);
+        else if (key === "i") setPicker(true);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === " ") setSpace(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [fit, history, nudge, paste, readOnly, remove, reorder, scene.nodes, selectedNodes, selection, space, step, zoomTo]);
+
+  // Saving ----------------------------------------------------------------------------
+
+  const version = useRef(design.version);
+  const saved = useRef({ scene: initial, name: design.name });
+  const inFlight = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [retry, setRetry] = useState(0);
+
+  const latestScene = history.current;
+  const flush = useCallback(async () => {
+    if (inFlight.current || readOnly) return;
+    const currentScene = latestScene.current;
+    const currentName = name;
+    const last = saved.current;
+    const change: Parameters<typeof saveDesign>[2] = {};
+    if (currentScene.width !== last.scene.width) change.width = currentScene.width;
+    if (currentScene.height !== last.scene.height) change.height = currentScene.height;
+    if (currentScene.nodes !== last.scene.nodes || currentScene.background !== last.scene.background) {
+      change.document = toDocument(currentScene) as unknown as Record<string, unknown>;
+    }
+    if (currentName !== last.name) change.name = currentName;
+    if (Object.keys(change).length === 0) {
+      setSave({ status: "saved" });
+      return;
+    }
+    inFlight.current = true;
+    setSave({ status: "saving" });
+    const result = await saveDesign(design.id, version.current, change);
+    inFlight.current = false;
+    if (result.ok) {
+      version.current = result.version;
+      saved.current = { scene: currentScene, name: currentName };
+      const stillChanged = latestScene.current !== currentScene;
+      setSave({ status: stillChanged ? "unsaved" : "saved" });
+    } else {
+      const blocked = result.reason === "conflict" || result.reason === "forbidden";
+      setSave({ status: "error", message: result.message, blocked });
+      // Try again shortly; the autosave effect below picks up the retry.
+      if (!blocked) timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+    }
+  }, [design.id, latestScene, name, readOnly]);
+
+  // Save a moment after the last change.
+  useEffect(() => {
+    if (readOnly || save.blocked) return;
+    if (scene === saved.current.scene && name === saved.current.name) return;
+    setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY);
+    return () => clearTimeout(timer.current);
+  }, [scene, name, flush, readOnly, save.blocked, retry]);
+
+  // Warn before leaving with changes that are not saved yet.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (save.status === "unsaved" || save.status === "saving" || (save.status === "error" && !save.blocked)) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [save]);
+
+  // Export ------------------------------------------------------------------------------
+
+  const runExport = async (kind: "svg" | "png1" | "png2") => {
+    const content = stage.current?.querySelector<SVGGElement>("#artboard-content");
+    if (!content) return;
+    setExporting(true);
+    try {
+      const svg = await buildSvg(content, scene);
+      if (kind === "svg") download(new Blob([svg], { type: "image/svg+xml" }), fileName(name, "svg"));
+      else download(await buildPng(svg, scene, kind === "png2" ? 2 : 1), fileName(name, "png"));
+    } catch {
+      setSave((s) => ({ ...s, status: "error", message: "The export failed. Try again" }));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Layout --------------------------------------------------------------------------------
+
+  const saveText =
+    save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
+
+  return (
+    <div className="flex h-dvh flex-col bg-background">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
+        <Link
+          href={`/design/${brand.id}`}
+          aria-label="All designs"
+          title="All designs"
+          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <BrandLogo brand={brand} size="xs" />
+          <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
+          <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
+            /
+          </span>
+          <span className="truncate text-sm font-medium">{name}</span>
+        </div>
+        <span
+          aria-live="polite"
+          className={cn("hidden truncate text-xs sm:inline", save.status === "error" ? "text-destructive" : "text-muted-foreground")}
+        >
+          {readOnly ? "View only" : saveText}
+        </span>
+        {save.blocked && (
+          <Button size="xs" variant="outline" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        )}
+
+        <div className="ml-auto flex items-center gap-1">
+          {!readOnly && (
+            <>
+              <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
+                <Undo2Icon />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
+                <Redo2Icon />
+              </Button>
+            </>
+          )}
+          <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => step(-1)}>
+            <MinusIcon />
+          </Button>
+          <Button variant="ghost" size="sm" className="w-14 tabular-nums" aria-label="Fit the artboard to the window" title="Fit (⌘0)" onClick={fit}>
+            {Math.round(viewport.zoom * 100)}%
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => step(1)}>
+            <PlusIcon />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button size="sm" className="ml-1" disabled={exporting} />}>
+              <DownloadIcon data-icon="inline-start" />
+              {exporting ? "Exporting" : "Export"}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Download the artboard</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => runExport("png1")}>PNG</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runExport("png2")}>PNG at 2x</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runExport("svg")}>SVG</DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {!readOnly && (
+          <nav aria-label="Tools" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
+            {tools.map((t) => (
+              <Button
+                key={t.id}
+                variant="ghost"
+                size="icon"
+                aria-label={`${t.label} (${t.key})`}
+                title={`${t.label} (${t.key})`}
+                aria-pressed={tool === t.id}
+                onClick={() => setTool(t.id)}
+                className={cn(tool === t.id && "bg-muted text-foreground")}
+              >
+                <t.icon />
+              </Button>
+            ))}
+            <span className="my-1 h-px w-6 bg-border" aria-hidden="true" />
+            <Button variant="ghost" size="icon" aria-label="Place an image (I)" title="Place an image (I)" onClick={() => setPicker(true)}>
+              <ImageIcon />
+            </Button>
+          </nav>
+        )}
+
+        <aside aria-label="Layers" className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r lg:flex">
+          <h2 className="px-4 pt-4 pb-3 text-xs font-medium text-muted-foreground">Layers</h2>
+          <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />
+        </aside>
+
+        <div ref={stage} className="min-w-0 flex-1 bg-muted/30">
+          <Canvas
+            history={history}
+            selection={selection}
+            onSelect={setSelection}
+            tool={tool}
+            onTool={setTool}
+            viewport={viewport}
+            onViewport={setViewport}
+            editingId={editingId}
+            onEdit={setEditingId}
+            defaults={defaults}
+            panning={space}
+            readOnly={readOnly}
+          />
+        </div>
+
+        <aside aria-label="Properties" className="hidden w-64 shrink-0 overflow-y-auto border-l lg:block">
+          <PropertiesPanel
+            history={history}
+            selection={selection}
+            colors={brand.colors}
+            name={name}
+            onRename={setName}
+            readOnly={readOnly}
+          />
+        </aside>
+      </div>
+
+      <ImagePicker brandId={brand.id} open={picker} onOpenChange={setPicker} onPick={placeImage} />
+      <SelectionStatus scene={scene} selection={selection} />
+    </div>
+  );
+}
+
+/** Announces the size of the selection to screen readers. */
+function SelectionStatus({ scene, selection }: { scene: Scene; selection: string[] }) {
+  const nodes = scene.nodes.filter((n) => selection.includes(n.id));
+  const b = selectionBounds(nodes);
+  return (
+    <p className="sr-only" aria-live="polite">
+      {nodes.length === 0
+        ? "Nothing selected"
+        : `${nodes.length === 1 ? nodes[0].name : `${nodes.length} layers`} selected, ${Math.round(b!.width)} by ${Math.round(b!.height)} pixels`}
+    </p>
+  );
+}
+
