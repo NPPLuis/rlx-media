@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -27,7 +27,7 @@ You save your brand once. After that you edit video and illustrations directly i
 | --- | --- |
 | **Visitor** | Read-only access to the landing page, the public gallery and public profiles. |
 | **Member** | Has an account and a profile (name, email, bio, picture). Creates, edits and deletes their own brands and files, and works on the brands they were invited to. |
-| **Administrator** | Full rights over any resource. Manages users and roles. |
+| **Administrator** | Full rights over any resource. Manages users and roles on the Users page (`/dashboard/admin`), which only administrators see. |
 
 Authentication uses JWT, and passwords are hashed with bcrypt. A Go middleware checks the token and the role on every route.
 
@@ -53,7 +53,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, profiles and account settings. Built with stock shadcn/ui in its dark theme. |
+| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
 | **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
 | **brands** | `services/brands/` | Brands, their logos, colors, descriptions, files and collaborators. Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |

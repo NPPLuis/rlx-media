@@ -1,10 +1,14 @@
 # web
 
-The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, profiles and account settings.
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, profiles, account settings and the admin area.
 
 ### Profiles
 
 `/u/[id]` is a member's profile, open to visitors too: picture, name, bio, join date, follower and following counts, and the followers and following lists (`?list=following`, `?page=2`). The button next to the name follows, asks to follow a private profile, withdraws a pending request or unfollows; visitors get a link to sign in, and the owner a link to account settings. A private profile shows only the name, picture and counts until the viewer's request is accepted. On their own private profile the owner also sees the requests waiting on them (`?list=requests`) to accept or decline, and can remove followers. The account menu links to your own profile. The rules for what to show are in `src/lib/auth/profiles.ts`, with unit tests.
+
+### Admin area
+
+`/dashboard/admin` lists every account for administrators, 25 per page: search by name or email (`?q=`), filter by role (`?role=member` or `admin`) and sort by join date, name or email (`?sort=`, the values the auth service accepts). Each row links to the profile and has a role menu and a delete button that asks first. An administrator's own row has neither; they change their own account from account settings. The service refuses to demote or delete the last administrator, and the page shows its message. The account menu shows the Users link only to administrators, and members get a 404 for the page; the auth service checks the role on every call anyway. The query rules are in `src/lib/auth/admin.ts`, with unit tests.
 
 Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
 
