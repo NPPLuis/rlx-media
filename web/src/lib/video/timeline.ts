@@ -381,12 +381,20 @@ export function updateText(timeline: Timeline, id: string, change: TextChange): 
     if (change.align === "center") delete next.align;
     else next.align = change.align;
   }
-  const length = item.end - item.start;
+  setFades(next, change);
+  return replaceItem(timeline, found.track, item, next);
+}
+
+/**
+ * Sets the fades of an item from a change, keeping them within the item:
+ * the fade-in keeps what was asked and the fade-out gives way.
+ */
+function setFades(next: Item, change: { fade_in?: number; fade_out?: number }) {
+  const length = next.end - next.start;
   if (change.fade_in !== undefined) {
     const fade = clamp(Math.round(change.fade_in), 0, length);
     if (fade) next.fade_in = fade;
     else delete next.fade_in;
-    // The fade-in keeps what was asked; the fade-out gives way.
     if (next.fade_out !== undefined && fade + next.fade_out > length) next.fade_out = length - fade;
     if (!next.fade_out) delete next.fade_out;
   }
@@ -395,9 +403,116 @@ export function updateText(timeline: Timeline, id: string, change: TextChange): 
     if (fade) next.fade_out = fade;
     else delete next.fade_out;
   }
-  const same = (Object.keys(next) as (keyof TextItem)[]).every((k) => next[k] === item[k]) && Object.keys(next).length === Object.keys(item).length;
-  if (same) return timeline;
-  return replaceTrack(timeline, { ...found.track, items: found.track.items.map((i) => (i.id === id ? next : i)) });
+}
+
+/** Puts a changed item in place of the old one, or returns the timeline as it is when nothing changed. */
+function replaceItem(timeline: Timeline, track: Track, item: Item, next: Item): Timeline {
+  if (JSON.stringify(next) === JSON.stringify(item)) return timeline;
+  return replaceTrack(timeline, { ...track, items: fixTransitions(track.items.map((i) => (i.id === item.id ? next : i))) });
+}
+
+export const MIN_TRANSITION = 100;
+export const MAX_TRANSITION = 5000;
+export const MAX_VOLUME = 2;
+/** How long a transition is when it is picked. */
+export const TRANSITION_LENGTH = 500;
+
+/** Transitions that come from the previous clip rather than from the tracks below. */
+export const needsPrevious = (kind: TransitionKind) => kind !== "fade";
+
+/** The clip on a track that ends exactly where an item starts. */
+function previousClip(items: Item[], item: Item): Clip | null {
+  return items.find((i): i is Clip => i.type === "clip" && i !== item && i.id !== item.id && i.end === item.start) ?? null;
+}
+
+/**
+ * How long a transition into a clip can be: a fade at most as long as the
+ * clip, the others also no longer than the clip right before it (0 when there
+ * is none). Null when the clip cannot have a transition at all.
+ */
+export function transitionRoom(timeline: Timeline, id: string): { fade: number; previous: number } | null {
+  const found = findItem(timeline, id);
+  if (!found || found.item.type !== "clip" || found.track.kind !== "video") return null;
+  const fade = Math.min(MAX_TRANSITION, found.item.end - found.item.start);
+  if (fade < MIN_TRANSITION) return null;
+  const previous = previousClip(found.track.items, found.item);
+  const fromPrevious = previous ? Math.min(fade, previous.end - previous.start) : 0;
+  return { fade, previous: fromPrevious >= MIN_TRANSITION ? fromPrevious : 0 };
+}
+
+/** What can change on a clip; `transition: null` takes it away. */
+export type ClipChange = { volume?: number; fade_in?: number; fade_out?: number; transition?: Transition | null };
+
+/**
+ * Changes a clip's sound and how it comes in. Volume goes from 0 to 2 (1 is
+ * stored as absent) and is not for images; fades are for clips on audio
+ * tracks and stay within the clip; transitions are for clips on video tracks
+ * and are shortened to fit (see `transitionRoom`). A transition that cannot
+ * be had leaves the timeline as it is.
+ */
+export function updateClip(timeline: Timeline, id: string, change: ClipChange): Timeline {
+  const found = findItem(timeline, id);
+  if (!found || found.item.type !== "clip") return timeline;
+  const { track, item } = found;
+  const next: Clip = { ...item };
+  if (change.volume !== undefined && item.media !== "image" && Number.isFinite(change.volume)) {
+    const volume = clamp(Math.round(change.volume * 100) / 100, 0, MAX_VOLUME);
+    if (volume === 1) delete next.volume;
+    else next.volume = volume;
+  }
+  if (track.kind === "audio") setFades(next, change);
+  if (change.transition !== undefined && track.kind === "video") {
+    if (change.transition === null) delete next.transition;
+    else {
+      const room = transitionRoom(timeline, id);
+      const { kind, duration } = change.transition;
+      const max = room ? (needsPrevious(kind) ? room.previous : room.fade) : 0;
+      if (!max || !Number.isFinite(duration)) return timeline;
+      next.transition = { kind, duration: clamp(Math.round(duration), MIN_TRANSITION, max) };
+    }
+  }
+  return replaceItem(timeline, track, item, next);
+}
+
+/** A clip coming in with its transition at a time on a track, and how far along it is (0 to 1). */
+export type TransitionState = { clip: Clip; kind: TransitionKind; progress: number; previous: Clip | null };
+
+/**
+ * The transition playing on a track at `time`, if any. The previous clip is
+ * there for the kinds that come from it.
+ */
+export function transitionAt(track: Track, time: number): TransitionState | null {
+  const item = itemAt(track.items, time);
+  if (!item || item.type !== "clip" || !item.transition) return null;
+  const { kind, duration } = item.transition;
+  if (time >= item.start + duration) return null;
+  const previous = needsPrevious(kind) ? previousClip(track.items, item) : null;
+  return { clip: item, kind, progress: clamp((time - item.start) / duration, 0, 1), previous };
+}
+
+/** How a layer is drawn during a transition, as CSS values. */
+export type Look = { opacity?: number; clipPath?: string; transform?: string };
+
+/**
+ * How the incoming clip and the previous one look partway through a
+ * transition. A fade and a dissolve raise the incoming clip's opacity (a fade
+ * over the tracks below, a dissolve over the previous clip's last frame); a
+ * wipe uncovers it from left to right; a slide pushes the previous clip out
+ * to the left. Null for the previous clip means it is not drawn.
+ */
+export function transitionLooks(kind: TransitionKind, progress: number): { incoming: Look; outgoing: Look | null } {
+  const p = clamp(progress, 0, 1);
+  const pct = (v: number) => `${Math.round(v * 10000) / 100}%`;
+  switch (kind) {
+    case "fade":
+      return { incoming: { opacity: p }, outgoing: null };
+    case "dissolve":
+      return { incoming: { opacity: p }, outgoing: {} };
+    case "wipe":
+      return { incoming: { clipPath: `inset(0 ${pct(1 - p)} 0 0)` }, outgoing: {} };
+    case "slide":
+      return { incoming: { transform: `translateX(${pct(1 - p)})` }, outgoing: { transform: `translateX(${pct(-p)})` } };
+  }
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;

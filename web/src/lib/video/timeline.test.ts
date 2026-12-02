@@ -6,6 +6,10 @@ import {
   addText,
   fadeLevel,
   updateText,
+  updateClip,
+  transitionAt,
+  transitionLooks,
+  transitionRoom,
   addTrack,
   cutItems,
   duration,
@@ -542,4 +546,114 @@ describe("fadeLevel", () => {
   ];
   for (const [time, want] of cases) it(`is ${want} at ${time}`, () => assert.equal(fadeLevel(item, time), want));
   it("is 1 without fades", () => assert.equal(fadeLevel(text("y", 0, 1000), 0), 1));
+});
+
+describe("updateClip", () => {
+  const base: Timeline = {
+    tracks: [
+      {
+        id: "v",
+        kind: "video",
+        name: "Video",
+        items: [clip("a", 0, 2000), clip("b", 2000, 6000), clip("i", 7000, 7050, { resource_id: "i1", media: "image" }), clip("c", 8000, 9000, { volume: 0.5 })],
+      },
+      { id: "s", kind: "audio", name: "Audio", items: [clip("m", 0, 4000, { resource_id: "a1", media: "audio", fade_in: 500 })] },
+    ],
+  };
+  const get = (t: Timeline, id: string) => findItem(t, id)!.item as Clip;
+  const cases: [string, string, Parameters<typeof updateClip>[2], Partial<Clip> | "same"][] = [
+    ["sets the volume", "a", { volume: 0.4 }, { volume: 0.4 }],
+    ["keeps the volume within 0 to 2", "a", { volume: 3 }, { volume: 2 }],
+    ["rounds the volume to hundredths", "a", { volume: 0.333 }, { volume: 0.33 }],
+    ["leaves out the default volume", "c", { volume: 1 }, { volume: undefined }],
+    ["ignores the volume of an image", "i", { volume: 0.5 }, "same"],
+    ["fades a clip on an audio track", "m", { fade_out: 1000 }, { fade_in: 500, fade_out: 1000 }],
+    ["shortens the fade-out for a long fade-in", "m", { fade_in: 3500, fade_out: 1000 }, { fade_in: 3500, fade_out: 500 }],
+    ["does not fade a clip on a video track", "a", { fade_in: 500 }, "same"],
+    ["adds a fade", "a", { transition: { kind: "fade", duration: 400 } }, { transition: { kind: "fade", duration: 400 } }],
+    ["keeps a fade within the clip", "a", { transition: { kind: "fade", duration: 4000 } }, { transition: { kind: "fade", duration: 2000 } }],
+    ["keeps a transition at least 100 ms", "a", { transition: { kind: "fade", duration: 10 } }, { transition: { kind: "fade", duration: 100 } }],
+    ["adds a dissolve from the clip before", "b", { transition: { kind: "dissolve", duration: 500 } }, { transition: { kind: "dissolve", duration: 500 } }],
+    ["keeps a wipe within the clip before", "b", { transition: { kind: "wipe", duration: 3000 } }, { transition: { kind: "wipe", duration: 2000 } }],
+    ["refuses a slide without a clip right before", "a", { transition: { kind: "slide", duration: 500 } }, "same"],
+    ["refuses a transition on a clip under 100 ms", "i", { transition: { kind: "fade", duration: 100 } }, "same"],
+    ["does not put a transition on an audio track", "m", { transition: { kind: "fade", duration: 500 } }, "same"],
+  ];
+  for (const [name, id, change, want] of cases) {
+    it(name, () => {
+      const next = updateClip(base, id, change);
+      if (want === "same") {
+        assert.equal(next, base);
+        return;
+      }
+      const item = get(next, id);
+      for (const [k, v] of Object.entries(want)) {
+        if (v === undefined) assert.ok(!(k in item), `${k} should be left out`);
+        else assert.deepEqual(item[k as keyof Clip], v);
+      }
+    });
+  }
+
+  it("takes a transition away", () => {
+    const withOne = updateClip(base, "b", { transition: { kind: "slide", duration: 500 } });
+    assert.ok(!("transition" in get(updateClip(withOne, "b", { transition: null }), "b")));
+  });
+
+  it("returns the same timeline when nothing changes and for texts or unknown IDs", () => {
+    assert.equal(updateClip(base, "c", { volume: 0.5 }), base);
+    assert.equal(updateClip(base, "nope", { volume: 0.5 }), base);
+    const t: Timeline = { tracks: [{ id: "t", kind: "text", name: "Text", items: [text("x", 0, 1000)] }] };
+    assert.equal(updateClip(t, "x", { volume: 0.5 }), t);
+  });
+});
+
+describe("transitionRoom", () => {
+  const t: Timeline = {
+    tracks: [
+      { id: "v", kind: "video", name: "Video", items: [clip("a", 0, 300), clip("b", 300, 9000), clip("c", 9500, 9550), clip("d", 10000, 11000)] },
+      { id: "s", kind: "audio", name: "Audio", items: [clip("m", 0, 4000, { media: "audio" })] },
+    ],
+  };
+  const cases: [string, string, ReturnType<typeof transitionRoom>][] = [
+    ["a first clip can only fade", "a", { fade: 300, previous: 0 }],
+    ["the clip before limits the others", "b", { fade: 5000, previous: 300 }],
+    ["a clip under 100 ms has none", "c", null],
+    ["a clip after a gap can only fade", "d", { fade: 1000, previous: 0 }],
+    ["clips on audio tracks have none", "m", null],
+  ];
+  for (const [name, id, want] of cases) it(name, () => assert.deepEqual(transitionRoom(t, id), want));
+});
+
+describe("transitionAt", () => {
+  const track = {
+    id: "v",
+    kind: "video" as const,
+    name: "Video",
+    items: [clip("a", 0, 2000), clip("b", 2000, 4000, { transition: { kind: "dissolve", duration: 1000 } }), clip("c", 5000, 6000, { transition: { kind: "fade", duration: 500 } })],
+  };
+  it("is halfway through a dissolve with the clip before", () => {
+    const state = transitionAt(track, 2500)!;
+    assert.equal(state.clip.id, "b");
+    assert.equal(state.kind, "dissolve");
+    assert.equal(state.progress, 0.5);
+    assert.equal(state.previous?.id, "a");
+  });
+  it("starts at 0", () => assert.equal(transitionAt(track, 2000)?.progress, 0));
+  it("is over once the transition has played", () => assert.equal(transitionAt(track, 3000), null));
+  it("has no previous clip for a fade", () => assert.equal(transitionAt(track, 5250)?.previous, null));
+  it("is nothing where no clip has one", () => {
+    assert.equal(transitionAt(track, 1000), null);
+    assert.equal(transitionAt(track, 4500), null);
+  });
+});
+
+describe("transitionLooks", () => {
+  const cases: [Parameters<typeof transitionLooks>[0], number, ReturnType<typeof transitionLooks>][] = [
+    ["fade", 0.25, { incoming: { opacity: 0.25 }, outgoing: null }],
+    ["dissolve", 0.5, { incoming: { opacity: 0.5 }, outgoing: {} }],
+    ["wipe", 0.25, { incoming: { clipPath: "inset(0 75% 0 0)" }, outgoing: {} }],
+    ["slide", 0.25, { incoming: { transform: "translateX(75%)" }, outgoing: { transform: "translateX(-25%)" } }],
+    ["fade", 2, { incoming: { opacity: 1 }, outgoing: null }],
+  ];
+  for (const [kind, progress, want] of cases) it(`${kind} at ${progress}`, () => assert.deepEqual(transitionLooks(kind, progress), want));
 });
