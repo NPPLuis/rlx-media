@@ -86,7 +86,7 @@ const holds = [
     title: "Description",
     body: "Written in an editor that works like a document, with headings, lists, quotes and checklists",
   },
-  { title: "Files", body: "Fonts, photos, guidelines and anything else the brand needs, up to 25 MB each" },
+  { title: "Files", body: "Fonts, photos, guidelines and anything else the brand needs, up to 100 MB each. Videos and sound show their length" },
   { title: "Collaborators", body: "Invite people by email as editors, who can change things, or viewers, who can look" },
 ];
 

@@ -6,10 +6,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    // Brand files go up to 25 MB and travel through Server Actions, which
+    // Brand files go up to 100 MB and travel through Server Actions, which
     // also pass the proxy. The extra megabyte covers the multipart overhead.
-    serverActions: { bodySizeLimit: "26mb" },
-    proxyClientMaxBodySize: "26mb",
+    serverActions: { bodySizeLimit: "101mb" },
+    proxyClientMaxBodySize: "101mb",
   },
   turbopack: {
     rules: {
