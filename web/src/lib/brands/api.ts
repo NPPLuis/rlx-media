@@ -39,7 +39,12 @@ export type Resource = {
   id: string;
   name: string;
   content_type: string;
+  kind: "image" | "video" | "audio" | "document" | "other";
   size_bytes: number;
+  /** Null at the top of the library. */
+  folder_id: string | null;
+  /** Lowercase, alphabetical. */
+  tags: string[];
   uploaded_by: { id: string; name: string };
   created_at: string;
 };

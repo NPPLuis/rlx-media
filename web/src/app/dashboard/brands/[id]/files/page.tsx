@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 
-import { Files } from "@/components/brands/files";
+import { Library } from "@/components/brands/library";
 import { PageSection } from "@/components/brands/page-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBrand } from "@/lib/brands/data";
+import { parseLibraryQuery } from "@/lib/brands/library";
 
 export default function BrandFilesPage({ params, searchParams }: PageProps<"/dashboard/brands/[id]/files">) {
   return (
@@ -13,13 +14,29 @@ export default function BrandFilesPage({ params, searchParams }: PageProps<"/das
   );
 }
 
+function one(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 async function Content({ params, searchParams }: PageProps<"/dashboard/brands/[id]/files">) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const [{ id }, raw] = await Promise.all([params, searchParams]);
   const { brand, token, allowed } = await getBrand(id);
-  const page = Math.max(1, Number.parseInt(String(query.page ?? "1"), 10) || 1);
+  const query = parseLibraryQuery({
+    folder: one(raw.folder),
+    q: one(raw.q),
+    type: one(raw.type),
+    tag: one(raw.tag),
+    author: one(raw.author),
+    sort: one(raw.sort),
+    page: one(raw.page),
+  });
   return (
-    <PageSection level={1} title="Files" description="Logos in other formats, fonts, photos, guidelines and anything else the brand needs">
-      <Files brandId={brand.id} token={token} editable={allowed.edit} page={page} />
+    <PageSection
+      level={1}
+      title="Files"
+      description="Logos in other formats, fonts, photos, guidelines and anything else the brand needs, in folders and with tags"
+    >
+      <Library brandId={brand.id} token={token} editable={allowed.edit} query={query} />
     </PageSection>
   );
 }

@@ -8,7 +8,6 @@ import {
   HEX_COLOR,
   MAX_COLORS,
   MAX_LOGO_BYTES,
-  MAX_RESOURCE_BYTES,
   MAX_SHORT_DESCRIPTION,
   brandsRequest,
   formatBytes,
@@ -132,34 +131,6 @@ export async function uploadLogo(id: string, _previous: FormState, form: FormDat
 export async function removeLogo(id: string): Promise<FormState> {
   const result = await brandsRequest<Brand>(`${brandPath(id)}/logo`, { method: "DELETE", token: await token() });
   if (!result.ok) return failure(result);
-  refresh();
-  return done();
-}
-
-export async function uploadResource(id: string, _previous: FormState, form: FormData): Promise<FormState> {
-  const upload = file(form, "file");
-  if (!upload) return { fields: { file: "Choose a file" } };
-  if (upload.size > MAX_RESOURCE_BYTES) {
-    return { fields: { file: `Files can be at most ${formatBytes(MAX_RESOURCE_BYTES)}` } };
-  }
-
-  const body = new FormData();
-  body.set("file", upload, upload.name);
-  const result = await brandsRequest(`${brandPath(id)}/resources`, { method: "POST", body, token: await token() });
-  if (!result.ok) {
-    if (result.status === 413) return { fields: { file: `Files can be at most ${formatBytes(MAX_RESOURCE_BYTES)}` } };
-    return failure(result, { file: "File" });
-  }
-  refresh();
-  return done();
-}
-
-export async function deleteResource(id: string, resourceId: string): Promise<FormState> {
-  const result = await brandsRequest(`${brandPath(id)}/resources/${encodeURIComponent(resourceId)}`, {
-    method: "DELETE",
-    token: await token(),
-  });
-  if (!result.ok && result.status !== 404) return failure(result);
   refresh();
   return done();
 }
