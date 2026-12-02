@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -29,7 +31,11 @@ type fakeOpenAI struct {
 	polls int
 	fail  bool
 	got   map[string]string
+	// transcript answers a transcription; a sample SRT file when empty.
+	transcript string
 }
+
+const sampleSRT = "1\n00:00:00,000 --> 00:00:02,500\nFresh beans every Monday.\n\n"
 
 func (f *fakeOpenAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
@@ -71,6 +77,21 @@ func (f *fakeOpenAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		default:
 			json.NewEncoder(w).Encode(map[string]any{"id": "video_1", "status": "completed", "progress": 100})
 		}
+	case r.Method == http.MethodPost && r.URL.Path == "/v1/audio/transcriptions":
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			f.t.Errorf("transcription form: %v", err)
+		}
+		f.got = map[string]string{"model": r.FormValue("model"), "format": r.FormValue("response_format"), "prompt": r.FormValue("prompt"), "language": r.FormValue("language")}
+		if file, header, err := r.FormFile("file"); err == nil {
+			b, _ := io.ReadAll(file)
+			f.got["file"], f.got["file_name"] = string(b), header.Filename
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if f.transcript == "" {
+			io.WriteString(w, sampleSRT)
+		} else {
+			io.WriteString(w, f.transcript)
+		}
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/videos/video_1/content":
 		w.Header().Set("Content-Type", "video/mp4")
 		io.WriteString(w, "MP4DATA")
@@ -83,7 +104,7 @@ func newFake(t *testing.T, f *fakeOpenAI) *OpenAI {
 	f.t = t
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	return &OpenAI{APIKey: "sk-test", BaseURL: srv.URL + "/v1", ImageModel: "gpt-image-1", VideoModel: "sora-2", VoiceModel: "gpt-4o-mini-tts", PollEvery: time.Millisecond}
+	return &OpenAI{APIKey: "sk-test", BaseURL: srv.URL + "/v1", ImageModel: "gpt-image-1", VideoModel: "sora-2", VoiceModel: "gpt-4o-mini-tts", SubtitleModel: "whisper-1", PollEvery: time.Millisecond}
 }
 
 func read(t *testing.T, res *Result) string {
@@ -186,6 +207,78 @@ func TestOpenAIFailures(t *testing.T) {
 			}
 			if got := Reason(err, "fallback"); got != tt.wantReason {
 				t.Fatalf("reason = %q, want %q", got, tt.wantReason)
+			}
+		})
+	}
+}
+
+func TestOpenAISubtitles(t *testing.T) {
+	sound := filepath.Join(t.TempDir(), "sound.m4a")
+	if err := os.WriteFile(sound, []byte("M4ADATA"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	large := filepath.Join(t.TempDir(), "large.m4a")
+	if err := os.WriteFile(large, make([]byte, MaxTranscriptionBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	vtt := "WEBVTT\n\n00:00.000 --> 00:02.500\nFresh beans every Monday.\n\n"
+	tests := []struct {
+		name       string
+		transcript string
+		req        Request
+		wantType   string
+		wantBody   string
+		wantSent   map[string]string
+		wantReason string
+	}{
+		{
+			name:     "srt with a prompt and a language",
+			req:      Request{Kind: models.KindSubtitles, Prompt: "Northwind Coffee. Oslo", Source: sound, Options: models.JobOptions{Format: "srt", Language: "nb"}},
+			wantType: "application/x-subrip", wantBody: sampleSRT,
+			wantSent: map[string]string{"model": "whisper-1", "format": "srt", "prompt": "Northwind Coffee. Oslo", "language": "nb", "file": "M4ADATA", "file_name": "sound.m4a"},
+		},
+		{
+			name:       "vtt without a language",
+			transcript: vtt,
+			req:        Request{Kind: models.KindSubtitles, Source: sound, Options: models.JobOptions{Format: "vtt"}},
+			wantType:   "text/vtt", wantBody: vtt,
+			wantSent: map[string]string{"format": "vtt", "prompt": "", "language": ""},
+		},
+		{
+			name:       "no speech",
+			transcript: "WEBVTT\n\n",
+			req:        Request{Kind: models.KindSubtitles, Source: sound, Options: models.JobOptions{Format: "vtt"}},
+			wantReason: "No speech was found in the file.",
+		},
+		{
+			name:       "too long",
+			req:        Request{Kind: models.KindSubtitles, Source: large, Options: models.JobOptions{Format: "srt"}},
+			wantReason: "The recording is too long for the provider: about 100 minutes can be transcribed at once.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &fakeOpenAI{transcript: tt.transcript}
+			res, err := newFake(t, fake).Subtitles().Generate(context.Background(), tt.req, nil)
+			if tt.wantReason != "" {
+				if got := Reason(err, "fallback"); got != tt.wantReason {
+					t.Fatalf("reason = %q, want %q (err %v)", got, tt.wantReason, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.ContentType != tt.wantType {
+				t.Errorf("content type = %q, want %q", res.ContentType, tt.wantType)
+			}
+			if body := read(t, res); body != tt.wantBody {
+				t.Errorf("body = %q, want %q", body, tt.wantBody)
+			}
+			for k, v := range tt.wantSent {
+				if fake.got[k] != v {
+					t.Errorf("sent %s = %q, want %q", k, fake.got[k], v)
+				}
 			}
 		})
 	}

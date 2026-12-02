@@ -69,6 +69,8 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusServiceUnavailable, "not_configured", err.Error())
 	case errors.Is(err, services.ErrJobNotDone):
 		respondError(c, http.StatusConflict, "job_not_done", err.Error())
+	case errors.Is(err, services.ErrJobNotWaiting):
+		respondError(c, http.StatusConflict, "job_not_waiting", err.Error())
 	case errors.Is(err, services.ErrAlreadySaved):
 		respondError(c, http.StatusConflict, "already_saved", err.Error())
 	case errors.Is(err, services.ErrInvalid):
@@ -123,13 +125,29 @@ func fieldMessage(fe validator.FieldError) string {
 	case "required":
 		return "is required"
 	case "max":
+		if isNumber(fe.Kind()) {
+			return "must be at most " + fe.Param()
+		}
 		return "must be at most " + fe.Param() + " characters"
+	case "min":
+		if isNumber(fe.Kind()) {
+			return "must be at least " + fe.Param()
+		}
+		return "must be at least " + fe.Param() + " characters"
+	case "len", "lowercase", "alpha":
+		if fe.Field() == "language" {
+			return "must be a two-letter ISO 639-1 code, such as en"
+		}
 	case "uuid":
 		return "must be a UUID"
 	case "oneof":
 		return "must be one of " + strings.ReplaceAll(fe.Param(), " ", ", ")
 	}
 	return "is invalid"
+}
+
+func isNumber(k reflect.Kind) bool {
+	return k >= reflect.Int && k <= reflect.Float64
 }
 
 func uuidParam(c *gin.Context, name string, notFound error) (uuid.UUID, bool) {

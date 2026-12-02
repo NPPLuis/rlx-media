@@ -42,6 +42,19 @@ func TestCompose(t *testing.T) {
 			want:   "A bicycle\n\nThis is for the brand “Lumen”. About the brand: Lights.\nBrand colors: #FFCC00.\nFollow the brand's look and use these colors where they fit.",
 		},
 		{
+			name:   "subtitles: the brand's name, then the words to spell right",
+			kind:   models.KindSubtitles,
+			prompt: " Ingrid Dahl,\nGrünerløkka ",
+			brand:  northwind,
+			want:   "Northwind Coffee. Ingrid Dahl, Grünerløkka",
+		},
+		{
+			name:  "subtitles without words",
+			kind:  models.KindSubtitles,
+			brand: northwind,
+			want:  "Northwind Coffee.",
+		},
+		{
 			name:   "voice is read as written",
 			kind:   models.KindVoice,
 			prompt: " Fresh beans every Monday. ",

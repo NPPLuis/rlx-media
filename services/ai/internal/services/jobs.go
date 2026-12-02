@@ -3,11 +3,14 @@ package services
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -26,6 +29,14 @@ const (
 	MaxPromptRunes = 2000
 	// MaxVoiceRunes caps the text a voice reads.
 	MaxVoiceRunes = 4096
+	// MaxSubtitleRunes caps the words a subtitle job is told to spell
+	// right; a transcription provider reads only a short prompt.
+	MaxSubtitleRunes = 500
+	// MaxSourceBytes caps the file a subtitle job transcribes.
+	MaxSourceBytes = 512 << 20
+	// MaxSourceNameBytes caps the name of that file, as the brands service
+	// does.
+	MaxSourceNameBytes = 255
 )
 
 // Settings each kind accepts.
@@ -33,25 +44,32 @@ var (
 	ImageSizes        = []string{"square", "portrait", "landscape"}
 	VideoOrientations = []string{"landscape", "portrait"}
 	VideoSeconds      = []int{4, 8, 12}
+	SubtitleFormats   = []string{"srt", "vtt"}
 )
+
+// languageCode is an ISO 639-1 code.
+var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
 
 // JobService starts generation jobs and hands out their results. The
 // generation itself is done by the Worker.
 //
 // The results are kept here. The web app, which holds the caller's session,
 // saves a result to the brand's files in the brands service and records
-// that with SetResource.
+// that with SetResource. A subtitle job transcribes a brand's file, which
+// the web app hands over the same way with PutSource.
 type JobService struct {
 	store     *repositories.Store
 	files     *storage.Results
+	sources   *storage.Results
 	providers *providers.Set
 	queue     *Queue
 }
 
-// NewJobService builds the service. queue wakes the workers when a job is
+// NewJobService builds the service. files holds the results and sources the
+// files handed over to be transcribed. queue wakes the workers when a job is
 // queued.
-func NewJobService(store *repositories.Store, files *storage.Results, set *providers.Set, queue *Queue) *JobService {
-	return &JobService{store: store, files: files, providers: set, queue: queue}
+func NewJobService(store *repositories.Store, files, sources *storage.Results, set *providers.Set, queue *Queue) *JobService {
+	return &JobService{store: store, files: files, sources: sources, providers: set, queue: queue}
 }
 
 // Queue tells idle workers that a job is ready, so they need not wait for
@@ -83,6 +101,8 @@ type Capability struct {
 	Provider   string
 	// Voices are the voices a voice job may use.
 	Voices []string
+	// Formats are the formats subtitles can be made in.
+	Formats []string
 }
 
 // Capabilities lists every kind of generation and whether it is configured.
@@ -95,6 +115,9 @@ func (s *JobService) Capabilities() []Capability {
 		if ok && kind == models.KindVoice {
 			out[i].Voices = s.providers.Voices()
 		}
+		if ok && kind == models.KindSubtitles {
+			out[i].Formats = SubtitleFormats
+		}
 	}
 	return out
 }
@@ -104,10 +127,21 @@ type NewJob struct {
 	Kind    string
 	Prompt  string
 	Options models.JobOptions
+	// Source is the brands file a subtitle job transcribes.
+	Source *Source
 }
 
-// Create queues a job for the brand. Editors and owners may. A kind without
-// a provider gets ErrNotConfigured.
+// Source describes a brands file to transcribe, as the web app read it from
+// the brands service.
+type Source struct {
+	ResourceID uuid.UUID
+	Name       string
+	SizeBytes  int64
+}
+
+// Create queues a job for the brand. A subtitle job waits for its file
+// instead, until PutSource. Editors and owners may. A kind without a
+// provider gets ErrNotConfigured.
 func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUID, req NewJob) (*models.Job, error) {
 	if _, err := access(ctx, s.store, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
 		return nil, err
@@ -146,6 +180,12 @@ func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUI
 			CreatedBy:  caller.ID,
 			CreatedAt:  now,
 		}
+		if req.Kind == models.KindSubtitles {
+			job.Status = models.JobWaiting
+			job.SourceResourceID = &req.Source.ResourceID
+			job.SourceName = &req.Source.Name
+			job.SourceSizeBytes = &req.Source.SizeBytes
+		}
 		if err := tx.Jobs.Create(ctx, job); err != nil {
 			return err
 		}
@@ -154,8 +194,57 @@ func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	s.queue.Notify()
+	if job.Status == models.JobQueued {
+		s.queue.Notify()
+	}
 	return job, nil
+}
+
+// PutSource stores the file a waiting subtitle job transcribes, read from
+// body, and queues the job. The file must be exactly the size given when
+// the job was made. Editors and owners may.
+func (s *JobService) PutSource(ctx context.Context, caller Caller, id uuid.UUID, body io.Reader) (*models.Job, error) {
+	job, err := s.find(ctx, caller, id, models.RoleEditor)
+	if err != nil {
+		return nil, err
+	}
+	if job.Status != models.JobWaiting {
+		return nil, ErrJobNotWaiting
+	}
+	want := *job.SourceSizeBytes
+	wrongSize := &ValidationError{Fields: map[string]string{"file": "must be exactly " + strconv.FormatInt(want, 10) + " bytes"}}
+	n, err := s.sources.Write(id, body, want)
+	switch {
+	case errors.Is(err, storage.ErrTooLarge), errors.Is(err, storage.ErrEmpty):
+		return nil, wrongSize
+	case err != nil:
+		return nil, err
+	case n != want:
+		_ = s.sources.Remove(id)
+		return nil, wrongSize
+	}
+	var queued *models.Job
+	err = s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		var err error
+		queued, err = tx.Jobs.Queue(ctx, id)
+		if errors.Is(err, repositories.ErrStale) {
+			// Deleted, failed by the cleanup or queued by another call
+			// meanwhile.
+			if _, findErr := tx.Jobs.Find(ctx, id); errors.Is(findErr, repositories.ErrNotFound) {
+				return ErrJobNotFound
+			}
+			return ErrJobNotWaiting
+		}
+		return err
+	})
+	if err != nil {
+		if !errors.Is(err, ErrJobNotWaiting) {
+			_ = s.sources.Remove(id)
+		}
+		return nil, err
+	}
+	s.queue.Notify()
+	return queued, nil
 }
 
 // checkJob trims the prompt, checks it and the settings against the kind
@@ -164,17 +253,23 @@ func (s *JobService) checkJob(req *NewJob) (models.JobOptions, error) {
 	fields := map[string]string{}
 	req.Prompt = strings.TrimSpace(req.Prompt)
 	limit := MaxPromptRunes
-	if req.Kind == models.KindVoice {
+	switch req.Kind {
+	case models.KindVoice:
 		limit = MaxVoiceRunes
+	case models.KindSubtitles:
+		limit = MaxSubtitleRunes
 	}
 	switch n := utf8.RuneCountInString(req.Prompt); {
-	case n == 0:
+	case n == 0 && req.Kind != models.KindSubtitles:
 		fields["prompt"] = "must not be blank"
 	case n > limit:
 		fields["prompt"] = "must be at most " + strconv.Itoa(limit) + " characters"
 	}
 	in, out := req.Options, models.JobOptions{}
-	notFor := "does not apply to " + map[string]string{models.KindImage: "an image", models.KindVideo: "a video", models.KindVoice: "a voice"}[req.Kind]
+	notFor := "does not apply to " + map[string]string{models.KindImage: "an image", models.KindVideo: "a video", models.KindVoice: "a voice", models.KindSubtitles: "subtitles"}[req.Kind]
+	if req.Kind != models.KindSubtitles {
+		rejectSet(fields, notFor, "format", in.Format != "", "language", in.Language != "", "source", req.Source != nil)
+	}
 	switch req.Kind {
 	case models.KindImage:
 		out.Size = orDefault(in.Size, ImageSizes[0])
@@ -206,11 +301,46 @@ func (s *JobService) checkJob(req *NewJob) (models.JobOptions, error) {
 			out.Voice = in.Voice
 		}
 		rejectSet(fields, notFor, "size", in.Size != "", "orientation", in.Orientation != "", "seconds", in.Seconds != 0)
+	case models.KindSubtitles:
+		out.Format = orDefault(in.Format, SubtitleFormats[0])
+		if !slices.Contains(SubtitleFormats, out.Format) {
+			fields["format"] = "must be one of " + strings.Join(SubtitleFormats, ", ")
+		}
+		out.Language = strings.ToLower(strings.TrimSpace(in.Language))
+		if out.Language != "" && !languageCode.MatchString(out.Language) {
+			fields["language"] = "must be a two-letter ISO 639-1 code, such as en"
+		}
+		checkSource(fields, req.Source)
+		rejectSet(fields, notFor, "size", in.Size != "", "orientation", in.Orientation != "", "seconds", in.Seconds != 0, "voice", in.Voice != "")
 	}
 	if len(fields) > 0 {
 		return out, &ValidationError{Fields: fields}
 	}
 	return out, nil
+}
+
+// checkSource checks the description of the file a subtitle job
+// transcribes, trimming its name.
+func checkSource(fields map[string]string, src *Source) {
+	if src == nil {
+		fields["source"] = "is required"
+		return
+	}
+	src.Name = strings.TrimSpace(src.Name)
+	switch {
+	case src.Name == "":
+		fields["source.name"] = "must not be blank"
+	case len(src.Name) > MaxSourceNameBytes:
+		fields["source.name"] = "must be at most " + strconv.Itoa(MaxSourceNameBytes) + " bytes"
+	case !utf8.ValidString(src.Name) || strings.ContainsFunc(src.Name, unicode.IsControl):
+		fields["source.name"] = "must be plain text"
+	}
+	if src.ResourceID == uuid.Nil {
+		fields["source.resource_id"] = "is required"
+	}
+	if src.SizeBytes < 1 || src.SizeBytes > MaxSourceBytes {
+		fields["source.size_bytes"] = "must be from 1 to " + strconv.Itoa(MaxSourceBytes) + " bytes"
+	}
 }
 
 // rejectSet records notFor for each named setting that was given.
@@ -302,9 +432,11 @@ func (s *JobService) Delete(ctx context.Context, caller Caller, id uuid.UUID) er
 	if err != nil {
 		return err
 	}
-	if err := s.files.Remove(id); err != nil {
-		// The cleanup removes what is left of jobs that are gone.
-		slog.Warn("could not remove the result of a deleted job", "job", id, "error", err)
+	for _, store := range []*storage.Results{s.files, s.sources} {
+		if err := store.Remove(id); err != nil {
+			// The cleanup removes what is left of jobs that are gone.
+			slog.Warn("could not remove a file of a deleted job", "job", id, "error", err)
+		}
 	}
 	return nil
 }

@@ -13,6 +13,9 @@ var (
 	ErrNotConfigured = errors.New("this kind of generation is not configured")
 	ErrJobNotDone    = errors.New("the job is not finished")
 	ErrAlreadySaved  = errors.New("the result was already saved to the brand's files")
+	// ErrJobNotWaiting means a file was handed over for a job that is not
+	// waiting for one.
+	ErrJobNotWaiting = errors.New("the job is not waiting for its file")
 	// ErrInvalid is wrapped by ValidationError.
 	ErrInvalid = errors.New("some fields are invalid")
 )

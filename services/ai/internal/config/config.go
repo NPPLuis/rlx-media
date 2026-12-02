@@ -23,12 +23,17 @@ type Config struct {
 	JWTSecret    string
 	// ResultDir holds the generated files.
 	ResultDir string
-	// ImageProvider, VideoProvider and VoiceProvider name the provider of
-	// each kind of generation, or are empty when it is not configured.
-	ImageProvider string
-	VideoProvider string
-	VoiceProvider string
-	OpenAI        OpenAI
+	// ImageProvider, VideoProvider, VoiceProvider and SubtitleProvider name
+	// the provider of each kind of generation, or are empty when it is not
+	// configured.
+	ImageProvider    string
+	VideoProvider    string
+	VoiceProvider    string
+	SubtitleProvider string
+	OpenAI           OpenAI
+	// FFmpegPath is the FFmpeg program that takes the sound out of a file
+	// before it is transcribed.
+	FFmpegPath string
 	// Workers is how many jobs run at once.
 	Workers int
 	// JobTimeout caps one generation.
@@ -42,26 +47,31 @@ type OpenAI struct {
 	ImageModel string
 	VideoModel string
 	VoiceModel string
+	// SubtitleModel transcribes; it must answer in SRT and WebVTT.
+	SubtitleModel string
 }
 
 // Load reads the configuration and fails when a required value is missing.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:          env("PORT", "8087"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		KafkaBrokers:  splitList(env("KAFKA_BROKERS", "localhost:29092")),
-		JWTSecret:     os.Getenv("JWT_SECRET"),
-		ResultDir:     os.Getenv("RESULT_DIR"),
-		ImageProvider: strings.TrimSpace(os.Getenv("IMAGE_PROVIDER")),
-		VideoProvider: strings.TrimSpace(os.Getenv("VIDEO_PROVIDER")),
-		VoiceProvider: strings.TrimSpace(os.Getenv("VOICE_PROVIDER")),
+		Port:             env("PORT", "8087"),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		KafkaBrokers:     splitList(env("KAFKA_BROKERS", "localhost:29092")),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		ResultDir:        os.Getenv("RESULT_DIR"),
+		ImageProvider:    strings.TrimSpace(os.Getenv("IMAGE_PROVIDER")),
+		VideoProvider:    strings.TrimSpace(os.Getenv("VIDEO_PROVIDER")),
+		VoiceProvider:    strings.TrimSpace(os.Getenv("VOICE_PROVIDER")),
+		SubtitleProvider: strings.TrimSpace(os.Getenv("SUBTITLE_PROVIDER")),
 		OpenAI: OpenAI{
-			APIKey:     strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
-			BaseURL:    strings.TrimRight(env("OPENAI_BASE_URL", "https://api.openai.com/v1"), "/"),
-			ImageModel: env("OPENAI_IMAGE_MODEL", "gpt-image-1"),
-			VideoModel: env("OPENAI_VIDEO_MODEL", "sora-2"),
-			VoiceModel: env("OPENAI_VOICE_MODEL", "gpt-4o-mini-tts"),
+			APIKey:        strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
+			BaseURL:       strings.TrimRight(env("OPENAI_BASE_URL", "https://api.openai.com/v1"), "/"),
+			ImageModel:    env("OPENAI_IMAGE_MODEL", "gpt-image-1"),
+			VideoModel:    env("OPENAI_VIDEO_MODEL", "sora-2"),
+			VoiceModel:    env("OPENAI_VOICE_MODEL", "gpt-4o-mini-tts"),
+			SubtitleModel: env("OPENAI_SUBTITLE_MODEL", "whisper-1"),
 		},
+		FFmpegPath: env("FFMPEG_PATH", "ffmpeg"),
 	}
 	var err error
 	if cfg.Workers, err = positive("AI_WORKERS", 2, 16); err != nil {
@@ -89,6 +99,7 @@ func Load() (*Config, error) {
 		{"IMAGE_PROVIDER", cfg.ImageProvider},
 		{"VIDEO_PROVIDER", cfg.VideoProvider},
 		{"VOICE_PROVIDER", cfg.VoiceProvider},
+		{"SUBTITLE_PROVIDER", cfg.SubtitleProvider},
 	} {
 		if p.value != "" && !slices.Contains(Providers, p.value) {
 			return nil, fmt.Errorf("%s must be empty or one of %s, got %q", p.key, strings.Join(Providers, ", "), p.value)

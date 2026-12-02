@@ -1,5 +1,6 @@
-// Package storage keeps the generated files on local disk, one file per job
-// named by the job's ID.
+// Package storage keeps the files of the jobs on local disk, one file per
+// job named by the job's ID: the generated results in one directory and the
+// files handed over to be transcribed in another.
 package storage
 
 import (
@@ -13,8 +14,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// ErrTooLarge means a result was larger than the limit.
-var ErrTooLarge = errors.New("the file is larger than the limit")
+var (
+	// ErrTooLarge means a file was larger than the limit.
+	ErrTooLarge = errors.New("the file is larger than the limit")
+	// ErrEmpty means a file had no content.
+	ErrEmpty = errors.New("the file is empty")
+)
 
 // Results is the directory of the generated files.
 type Results struct {
@@ -58,7 +63,7 @@ func (s *Results) Write(id uuid.UUID, r io.Reader, limit int64) (int64, error) {
 		return 0, ErrTooLarge
 	}
 	if n == 0 {
-		return 0, errors.New("the file is empty")
+		return 0, ErrEmpty
 	}
 	return n, os.Rename(tmp.Name(), s.Path(id))
 }

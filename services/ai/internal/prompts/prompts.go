@@ -11,9 +11,23 @@ import (
 // Compose returns the prompt sent to the provider for a job of kind. Images
 // and videos get the brand's name, short description and colors after the
 // person's prompt. A voice job's prompt is the text to read, so it is sent
-// as it is.
+// as it is. A subtitle job's prompt guides the transcription's spelling, so
+// it is the brand's name followed by the words the person gave.
 func Compose(kind, prompt string, brand *models.Brand) string {
 	prompt = strings.TrimSpace(prompt)
+	if kind == models.KindSubtitles {
+		name := ""
+		if brand != nil {
+			name = oneLine(brand.Name)
+		}
+		switch {
+		case name == "":
+			return oneLine(prompt)
+		case prompt == "":
+			return name + "."
+		}
+		return name + ". " + oneLine(prompt)
+	}
 	if kind == models.KindVoice || brand == nil {
 		return prompt
 	}

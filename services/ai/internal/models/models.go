@@ -72,13 +72,17 @@ const (
 	KindImage = "image"
 	KindVideo = "video"
 	KindVoice = "voice"
+	// KindSubtitles transcribes a brand's video or sound file.
+	KindSubtitles = "subtitles"
 )
 
 // Kinds lists every kind of generation, in the order they are shown.
-var Kinds = []string{KindImage, KindVideo, KindVoice}
+var Kinds = []string{KindImage, KindVideo, KindVoice, KindSubtitles}
 
 // Statuses of a job, in the order they are reached.
 const (
+	// JobWaiting is a subtitle job whose file has not been handed over yet.
+	JobWaiting = "waiting"
 	JobQueued  = "queued"
 	JobRunning = "running"
 	JobDone    = "done"
@@ -95,6 +99,11 @@ type JobOptions struct {
 	Seconds int `json:"seconds,omitempty"`
 	// Voice that reads a voice job's text.
 	Voice string `json:"voice,omitempty"`
+	// Format of subtitles: srt or vtt.
+	Format string `json:"format,omitempty"`
+	// Language spoken in the file transcribed, as an ISO 639-1 code, or
+	// empty to let the provider tell.
+	Language string `json:"language,omitempty"`
 }
 
 // Value implements driver.Valuer.
@@ -138,10 +147,15 @@ type Job struct {
 	SizeBytes   *int64
 	// ResourceID is the brands file the result was saved as.
 	ResourceID *uuid.UUID `gorm:"type:uuid"`
-	CreatedBy  uuid.UUID  `gorm:"type:uuid"`
-	CreatedAt  time.Time
-	StartedAt  *time.Time
-	FinishedAt *time.Time
+	// The brands file a subtitle job transcribes, as it was when the job
+	// was made. Unset for the other kinds.
+	SourceResourceID *uuid.UUID `gorm:"type:uuid"`
+	SourceName       *string
+	SourceSizeBytes  *int64
+	CreatedBy        uuid.UUID `gorm:"type:uuid"`
+	CreatedAt        time.Time
+	StartedAt        *time.Time
+	FinishedAt       *time.Time
 }
 
 // ProcessedEvent records an event a consumer group handled, so a redelivery

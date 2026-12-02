@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/services"
 )
 
-var jobStatuses = []string{models.JobQueued, models.JobRunning, models.JobDone, models.JobFailed}
+var jobStatuses = []string{models.JobWaiting, models.JobQueued, models.JobRunning, models.JobDone, models.JobFailed}
 
 // jobView is a job as the API shows it.
 type jobView struct {
@@ -33,10 +34,18 @@ type jobView struct {
 	SizeBytes   *int64            `json:"size_bytes"`
 	FileName    *string           `json:"file_name"`
 	ResourceID  *uuid.UUID        `json:"resource_id"`
+	Source      *sourceView       `json:"source"`
 	CreatedBy   uuid.UUID         `json:"created_by"`
 	CreatedAt   time.Time         `json:"created_at"`
 	StartedAt   *time.Time        `json:"started_at"`
 	FinishedAt  *time.Time        `json:"finished_at"`
+}
+
+// sourceView is the brands file a subtitle job transcribes.
+type sourceView struct {
+	ResourceID uuid.UUID `json:"resource_id"`
+	Name       string    `json:"name"`
+	SizeBytes  int64     `json:"size_bytes"`
 }
 
 func newJobView(j *models.Job) jobView {
@@ -64,6 +73,9 @@ func newJobView(j *models.Job) jobView {
 		name := fileName(j)
 		v.FileName = &name
 	}
+	if j.SourceResourceID != nil && j.SourceName != nil && j.SourceSizeBytes != nil {
+		v.Source = &sourceView{ResourceID: *j.SourceResourceID, Name: *j.SourceName, SizeBytes: *j.SourceSizeBytes}
+	}
 	return v
 }
 
@@ -72,15 +84,28 @@ type capabilityView struct {
 	Configured bool     `json:"configured"`
 	Provider   *string  `json:"provider"`
 	Voices     []string `json:"voices,omitempty"`
+	Formats    []string `json:"formats,omitempty"`
 }
 
+// createJobRequest checks the shape of each field; whether a field applies
+// to the kind and the prompt's length per kind are the service's rules.
 type createJobRequest struct {
-	Kind        string `json:"kind" binding:"required,oneof=image video voice"`
-	Prompt      string `json:"prompt" binding:"required,max=4096"`
-	Size        string `json:"size" binding:"omitempty,oneof=square portrait landscape"`
-	Orientation string `json:"orientation" binding:"omitempty,oneof=landscape portrait"`
-	Seconds     int    `json:"seconds" binding:"omitempty,oneof=4 8 12"`
-	Voice       string `json:"voice" binding:"omitempty,max=40"`
+	Kind        string         `json:"kind" binding:"required,oneof=image video voice subtitles"`
+	Prompt      string         `json:"prompt" binding:"max=4096"`
+	Size        string         `json:"size" binding:"omitempty,oneof=square portrait landscape"`
+	Orientation string         `json:"orientation" binding:"omitempty,oneof=landscape portrait"`
+	Seconds     int            `json:"seconds" binding:"omitempty,oneof=4 8 12"`
+	Voice       string         `json:"voice" binding:"omitempty,max=40"`
+	Format      string         `json:"format" binding:"omitempty,oneof=srt vtt"`
+	Language    string         `json:"language" binding:"omitempty,len=2,lowercase,alpha"`
+	Source      *sourceRequest `json:"source"`
+}
+
+// sourceRequest describes the brands file a subtitle job transcribes.
+type sourceRequest struct {
+	ResourceID string `json:"resource_id" binding:"required,uuid"`
+	Name       string `json:"name" binding:"required,max=255"`
+	SizeBytes  int64  `json:"size_bytes" binding:"required,min=1,max=536870912"`
 }
 
 type setResourceRequest struct {
@@ -91,7 +116,7 @@ func (h *Handler) capabilities(c *gin.Context) {
 	caps := h.jobs.Capabilities()
 	out := make([]capabilityView, len(caps))
 	for i, cp := range caps {
-		out[i] = capabilityView{Kind: cp.Kind, Configured: cp.Configured, Voices: cp.Voices}
+		out[i] = capabilityView{Kind: cp.Kind, Configured: cp.Configured, Voices: cp.Voices, Formats: cp.Formats}
 		if cp.Configured {
 			name := cp.Provider
 			out[i].Provider = &name
@@ -142,7 +167,7 @@ func (h *Handler) createJob(c *gin.Context) {
 	if !bind(c, &req) {
 		return
 	}
-	job, err := h.jobs.Create(c.Request.Context(), caller(c), brandID, services.NewJob{
+	newJob := services.NewJob{
 		Kind:   req.Kind,
 		Prompt: req.Prompt,
 		Options: models.JobOptions{
@@ -150,8 +175,14 @@ func (h *Handler) createJob(c *gin.Context) {
 			Orientation: req.Orientation,
 			Seconds:     req.Seconds,
 			Voice:       req.Voice,
+			Format:      req.Format,
+			Language:    req.Language,
 		},
-	})
+	}
+	if req.Source != nil {
+		newJob.Source = &services.Source{ResourceID: uuid.MustParse(req.Source.ResourceID), Name: req.Source.Name, SizeBytes: req.Source.SizeBytes}
+	}
+	job, err := h.jobs.Create(c.Request.Context(), caller(c), brandID, newJob)
 	if err != nil {
 		fail(c, err)
 		return
@@ -187,6 +218,21 @@ func (h *Handler) downloadJob(c *gin.Context) {
 	}
 	// FileAttachment serves ranges and conditional requests too.
 	c.FileAttachment(path, fileName(job))
+}
+
+// putJobSource takes the file a waiting subtitle job transcribes as the raw
+// request body.
+func (h *Handler) putJobSource(c *gin.Context) {
+	id, ok := uuidParam(c, "id", services.ErrJobNotFound)
+	if !ok {
+		return
+	}
+	job, err := h.jobs.PutSource(c.Request.Context(), caller(c), id, c.Request.Body)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, newJobView(job))
 }
 
 func (h *Handler) setJobResource(c *gin.Context) {
@@ -226,21 +272,29 @@ var extensions = map[string]string{
 	"audio/mpeg": ".mp3",
 	"audio/wav":  ".wav",
 	"video/mp4":  ".mp4",
+	// Subtitles.
+	"application/x-subrip": ".srt",
+	"text/vtt":             ".vtt",
 }
 
 // maxNameRunes caps the part of a file name taken from the prompt.
 const maxNameRunes = 60
 
 // fileName names a result after the start of its prompt, cut at a word,
-// with the extension of its type. Control characters, path separators and
-// quotes become spaces.
+// with the extension of its type. Subtitles are named after the file they
+// transcribe instead. Control characters, path separators and quotes become
+// spaces.
 func fileName(j *models.Job) string {
+	base := j.Prompt
+	if j.Kind == models.KindSubtitles && j.SourceName != nil {
+		base = strings.TrimSuffix(*j.SourceName, filepath.Ext(*j.SourceName))
+	}
 	clean := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || strings.ContainsRune(`/\"`, r) {
 			return ' '
 		}
 		return r
-	}, j.Prompt)
+	}, base)
 	words := strings.Fields(clean)
 	name := ""
 	for _, w := range words {

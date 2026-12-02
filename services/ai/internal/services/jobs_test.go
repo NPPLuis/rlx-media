@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/providers"
 )
@@ -16,6 +18,11 @@ type stubVoice struct{}
 func (stubVoice) Voices() []string { return []string{"alloy", "coral"} }
 func (stubVoice) Generate(context.Context, providers.Request, func(float64)) (*providers.Result, error) {
 	return nil, errors.New("not used")
+}
+
+// clip describes a brand's video file to transcribe.
+func clip() *Source {
+	return &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: " Interview.mp4 ", SizeBytes: 1 << 20}
 }
 
 func TestCheckJob(t *testing.T) {
@@ -38,6 +45,15 @@ func TestCheckJob(t *testing.T) {
 		{"size on a voice", NewJob{Kind: models.KindVoice, Prompt: "x", Options: models.JobOptions{Size: "square"}}, models.JobOptions{}, "", map[string]string{"size": "does not apply to a voice"}},
 		{"unknown voice", NewJob{Kind: models.KindVoice, Prompt: "x", Options: models.JobOptions{Voice: "nova"}}, models.JobOptions{}, "", map[string]string{"voice": "must be one of alloy, coral"}},
 		{"video length", NewJob{Kind: models.KindVideo, Prompt: "x", Options: models.JobOptions{Seconds: 6}}, models.JobOptions{}, "", map[string]string{"seconds": "must be one of 4, 8, 12"}},
+		{"subtitles default to srt, prompt optional", NewJob{Kind: models.KindSubtitles, Source: clip()}, models.JobOptions{Format: "srt"}, "", nil},
+		{"subtitles keep format and language", NewJob{Kind: models.KindSubtitles, Prompt: " Ingrid Dahl ", Source: clip(), Options: models.JobOptions{Format: "vtt", Language: " NB "}}, models.JobOptions{Format: "vtt", Language: "nb"}, "Ingrid Dahl", nil},
+		{"subtitles need a file", NewJob{Kind: models.KindSubtitles}, models.JobOptions{}, "", map[string]string{"source": "is required"}},
+		{"subtitles file described badly", NewJob{Kind: models.KindSubtitles, Source: &Source{Name: " \t", SizeBytes: MaxSourceBytes + 1}}, models.JobOptions{}, "", map[string]string{"source.name": "must not be blank", "source.resource_id": "is required", "source.size_bytes": "must be from 1 to 536870912 bytes"}},
+		{"subtitles file name with a line break", NewJob{Kind: models.KindSubtitles, Source: &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: "a\nb.mp4", SizeBytes: 1}}, models.JobOptions{}, "", map[string]string{"source.name": "must be plain text"}},
+		{"subtitles prompt too long", NewJob{Kind: models.KindSubtitles, Prompt: strings.Repeat("a", 501), Source: clip()}, models.JobOptions{}, "", map[string]string{"prompt": "must be at most 500 characters"}},
+		{"subtitles language not a code", NewJob{Kind: models.KindSubtitles, Source: clip(), Options: models.JobOptions{Language: "eng"}}, models.JobOptions{}, "", map[string]string{"language": "must be a two-letter ISO 639-1 code, such as en"}},
+		{"settings of other kinds on subtitles", NewJob{Kind: models.KindSubtitles, Source: clip(), Options: models.JobOptions{Size: "square", Voice: "alloy"}}, models.JobOptions{}, "", map[string]string{"size": "does not apply to subtitles", "voice": "does not apply to subtitles"}},
+		{"subtitle settings on an image", NewJob{Kind: models.KindImage, Prompt: "x", Source: clip(), Options: models.JobOptions{Format: "srt", Language: "en"}}, models.JobOptions{}, "", map[string]string{"format": "does not apply to an image", "language": "does not apply to an image", "source": "does not apply to an image"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
