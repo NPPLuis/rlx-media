@@ -21,14 +21,15 @@
       "up": "docker compose up -d --build",
       "down": "docker compose down",
       "logs": "docker compose logs -f",
-      "infra": "docker compose up -d kafka auth-db brands-db designs-db gallery-db",
+      "infra": "docker compose up -d kafka auth-db brands-db designs-db gallery-db video-db",
       "auth": "cd services/auth && go run ./cmd/auth",
       "brands": "cd services/brands && DATABASE_URL=postgres://brands:brands@localhost:5435/brands?sslmode=disable STORAGE_DIR=${STORAGE_DIR:-.data} go run ./cmd/brands",
       "designs": "cd services/designs && DATABASE_URL=postgres://designs:designs@localhost:5436/designs?sslmode=disable go run ./cmd/designs",
       "gallery": "cd services/gallery && DATABASE_URL=postgres://gallery:gallery@localhost:5437/gallery?sslmode=disable go run ./cmd/gallery",
+      "video": "cd services/video && DATABASE_URL=postgres://video:video@localhost:5438/video?sslmode=disable go run ./cmd/video",
       "web": "cd web && npm install && npm run dev",
-      "test": "(cd services/auth && go vet ./... && go test ./...) && (cd services/brands && go vet ./... && go test ./...) && (cd services/designs && go vet ./... && go test ./...) && (cd services/gallery && go vet ./... && go test ./...) && (cd tools/seed && go vet ./... && go test ./...)",
-      "test-db": "docker compose up -d --wait auth-db brands-db designs-db gallery-db && (cd services/auth && TEST_DATABASE_URL=${AUTH_TEST_DATABASE_URL:-postgres://auth:auth@localhost:5433/auth?sslmode=disable} go test -count=1 ./...) && (cd services/brands && TEST_DATABASE_URL=${BRANDS_TEST_DATABASE_URL:-postgres://brands:brands@localhost:5435/brands?sslmode=disable} go test -count=1 ./...) && (cd services/designs && TEST_DATABASE_URL=${DESIGNS_TEST_DATABASE_URL:-postgres://designs:designs@localhost:5436/designs?sslmode=disable} go test -count=1 ./...) && (cd services/gallery && TEST_DATABASE_URL=${GALLERY_TEST_DATABASE_URL:-postgres://gallery:gallery@localhost:5437/gallery?sslmode=disable} go test -count=1 ./...)",
+      "test": "(cd services/auth && go vet ./... && go test ./...) && (cd services/brands && go vet ./... && go test ./...) && (cd services/designs && go vet ./... && go test ./...) && (cd services/gallery && go vet ./... && go test ./...) && (cd services/video && go vet ./... && go test ./...) && (cd tools/seed && go vet ./... && go test ./...)",
+      "test-db": "docker compose up -d --wait auth-db brands-db designs-db gallery-db video-db && (cd services/auth && TEST_DATABASE_URL=${AUTH_TEST_DATABASE_URL:-postgres://auth:auth@localhost:5433/auth?sslmode=disable} go test -count=1 ./...) && (cd services/brands && TEST_DATABASE_URL=${BRANDS_TEST_DATABASE_URL:-postgres://brands:brands@localhost:5435/brands?sslmode=disable} go test -count=1 ./...) && (cd services/designs && TEST_DATABASE_URL=${DESIGNS_TEST_DATABASE_URL:-postgres://designs:designs@localhost:5436/designs?sslmode=disable} go test -count=1 ./...) && (cd services/gallery && TEST_DATABASE_URL=${GALLERY_TEST_DATABASE_URL:-postgres://gallery:gallery@localhost:5437/gallery?sslmode=disable} go test -count=1 ./...) && (cd services/video && TEST_DATABASE_URL=${VIDEO_TEST_DATABASE_URL:-postgres://video:video@localhost:5438/video?sslmode=disable} go test -count=1 ./...)",
       "seed": "cd tools/seed && go run .",
       "lint": "cd web && npm run lint"
     }
