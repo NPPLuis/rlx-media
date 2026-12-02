@@ -20,6 +20,7 @@ type Store struct {
 	Users         *UserRepository
 	RefreshTokens *RefreshTokenRepository
 	Outbox        *OutboxRepository
+	Follows       *FollowRepository
 }
 
 func NewStore(db *gorm.DB) *Store {
@@ -28,6 +29,7 @@ func NewStore(db *gorm.DB) *Store {
 		Users:         &UserRepository{db: db},
 		RefreshTokens: &RefreshTokenRepository{db: db},
 		Outbox:        &OutboxRepository{db: db},
+		Follows:       &FollowRepository{db: db},
 	}
 }
 

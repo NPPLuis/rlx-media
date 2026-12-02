@@ -94,22 +94,23 @@ func (h *Handler) deleteMe(c *gin.Context) {
 }
 
 // getProfile shows a profile to anyone. The owner and administrators get the
-// full account; everyone else gets the public view.
+// full account; everyone else gets the view their follow allows.
 func (h *Handler) getProfile(c *gin.Context) {
 	id, ok := userIDParam(c)
 	if !ok {
 		return
 	}
-	user, err := h.users.Get(c.Request.Context(), id)
+	p, err := h.follows.Profile(c.Request.Context(), currentViewer(c), id)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	if claims := currentClaims(c); claims != nil && (claims.UserID() == id || claims.Role == models.RoleAdmin) {
-		c.JSON(http.StatusOK, newAccountView(user))
+	stats := followStats{Followers: p.Followers, Following: p.Following, FollowStatus: p.FollowStatus}
+	if p.Full {
+		c.JSON(http.StatusOK, fullProfileView{accountView: newAccountView(p.User), followStats: stats})
 		return
 	}
-	c.JSON(http.StatusOK, newProfileView(user))
+	c.JSON(http.StatusOK, newProfileView(p, stats))
 }
 
 func (h *Handler) listUsers(c *gin.Context) {

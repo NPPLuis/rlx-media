@@ -15,10 +15,20 @@ import (
 // events of one user stay in order.
 const TopicUsers = "auth.users"
 
+// TopicFollows carries every change to a follow, keyed by the follow's ID.
+const TopicFollows = "auth.follows"
+
+// Topics lists every topic the service publishes to.
+var Topics = []string{TopicUsers, TopicFollows}
+
 const (
 	TypeUserRegistered = "user.registered"
 	TypeUserUpdated    = "user.updated"
 	TypeUserDeleted    = "user.deleted"
+
+	TypeFollowCreated  = "follow.created"
+	TypeFollowAccepted = "follow.accepted"
+	TypeFollowDeleted  = "follow.deleted"
 )
 
 // Envelope is the JSON value of every message. Delivery is at least once, so
@@ -50,7 +60,7 @@ type UserDeletedData struct {
 
 // UserChanged builds the outbox row for a registered or updated user.
 func UserChanged(eventType string, user *models.User, at time.Time) (*models.OutboxEvent, error) {
-	return newEvent(eventType, user.ID, at, UserData{
+	return newEvent(eventType, TopicUsers, user.ID, at, UserData{
 		ID:        user.ID,
 		Email:     user.Email,
 		Name:      user.Name,
@@ -65,10 +75,34 @@ func UserChanged(eventType string, user *models.User, at time.Time) (*models.Out
 
 // UserDeleted builds the outbox row for a deleted user.
 func UserDeleted(userID uuid.UUID, at time.Time) (*models.OutboxEvent, error) {
-	return newEvent(TypeUserDeleted, userID, at, UserDeletedData{ID: userID})
+	return newEvent(TypeUserDeleted, TopicUsers, userID, at, UserDeletedData{ID: userID})
 }
 
-func newEvent(eventType string, userID uuid.UUID, at time.Time, data any) (*models.OutboxEvent, error) {
+// FollowData is the follow snapshot sent with every follow event. A deleted
+// event carries the follow as it was just before it was removed.
+type FollowData struct {
+	ID         uuid.UUID  `json:"id"`
+	FollowerID uuid.UUID  `json:"follower_id"`
+	FolloweeID uuid.UUID  `json:"followee_id"`
+	Status     string     `json:"status"`
+	CreatedAt  time.Time  `json:"created_at"`
+	AcceptedAt *time.Time `json:"accepted_at"`
+}
+
+// FollowChanged builds the outbox row for a created, accepted or deleted
+// follow.
+func FollowChanged(eventType string, f *models.Follow, at time.Time) (*models.OutboxEvent, error) {
+	return newEvent(eventType, TopicFollows, f.ID, at, FollowData{
+		ID:         f.ID,
+		FollowerID: f.FollowerID,
+		FolloweeID: f.FolloweeID,
+		Status:     f.Status,
+		CreatedAt:  f.CreatedAt,
+		AcceptedAt: f.AcceptedAt,
+	})
+}
+
+func newEvent(eventType, topic string, key uuid.UUID, at time.Time, data any) (*models.OutboxEvent, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, err
@@ -79,8 +113,8 @@ func newEvent(eventType string, userID uuid.UUID, at time.Time, data any) (*mode
 	}
 	return &models.OutboxEvent{
 		ID:        id,
-		Topic:     TopicUsers,
-		Key:       userID.String(),
+		Topic:     topic,
+		Key:       key.String(),
 		Type:      eventType,
 		Payload:   payload,
 		CreatedAt: at,

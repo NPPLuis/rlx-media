@@ -71,7 +71,7 @@ func run() error {
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(authService, userService, tokens).Router(),
+		Handler:           handlers.New(authService, userService, services.NewFollowService(store), tokens).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

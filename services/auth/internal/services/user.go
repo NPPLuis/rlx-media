@@ -41,7 +41,7 @@ func (s *UserService) List(ctx context.Context, filter repositories.UserFilter) 
 }
 
 func (s *UserService) UpdateProfile(ctx context.Context, id uuid.UUID, in ProfileUpdate) (*models.User, error) {
-	return s.change(ctx, id, func(_ *repositories.Store, user *models.User) error {
+	return s.change(ctx, id, func(tx *repositories.Store, user *models.User) error {
 		if in.Name != nil {
 			user.Name = strings.TrimSpace(*in.Name)
 		}
@@ -52,6 +52,12 @@ func (s *UserService) UpdateProfile(ctx context.Context, id uuid.UUID, in Profil
 			user.AvatarURL = strings.TrimSpace(*in.AvatarURL)
 		}
 		if in.IsPrivate != nil {
+			// Going public lets in everyone who was waiting.
+			if user.IsPrivate && !*in.IsPrivate {
+				if err := acceptPending(ctx, tx, user.ID, time.Now().UTC().Truncate(time.Microsecond)); err != nil {
+					return err
+				}
+			}
 			user.IsPrivate = *in.IsPrivate
 		}
 		return nil

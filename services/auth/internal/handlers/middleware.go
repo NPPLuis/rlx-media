@@ -56,3 +56,13 @@ func currentClaims(c *gin.Context) *services.Claims {
 	}
 	return nil
 }
+
+// currentViewer returns the caller as a services.Viewer; a visitor is the
+// zero value.
+func currentViewer(c *gin.Context) services.Viewer {
+	claims := currentClaims(c)
+	if claims == nil {
+		return services.Viewer{}
+	}
+	return services.Viewer{ID: claims.UserID(), Role: claims.Role}
+}

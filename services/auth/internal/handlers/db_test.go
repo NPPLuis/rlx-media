@@ -35,7 +35,7 @@ func newTestServer(t *testing.T) *testServer {
 	if _, err := auth.EnsureAdmin(context.Background(), "admin@example.com", "admin-password"); err != nil {
 		t.Fatal(err)
 	}
-	return &testServer{t: t, router: New(auth, services.NewUserService(store), tokens).Router()}
+	return &testServer{t: t, router: New(auth, services.NewUserService(store), services.NewFollowService(store), tokens).Router()}
 }
 
 func (s *testServer) do(method, path, token string, body any) (int, map[string]any) {

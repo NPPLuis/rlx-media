@@ -12,13 +12,14 @@ import (
 )
 
 type Handler struct {
-	auth   *services.AuthService
-	users  *services.UserService
-	tokens *services.TokenService
+	auth    *services.AuthService
+	users   *services.UserService
+	follows *services.FollowService
+	tokens  *services.TokenService
 }
 
-func New(auth *services.AuthService, users *services.UserService, tokens *services.TokenService) *Handler {
-	return &Handler{auth: auth, users: users, tokens: tokens}
+func New(auth *services.AuthService, users *services.UserService, follows *services.FollowService, tokens *services.TokenService) *Handler {
+	return &Handler{auth: auth, users: users, follows: follows, tokens: tokens}
 }
 
 func (h *Handler) Router() *gin.Engine {
@@ -43,8 +44,16 @@ func (h *Handler) Router() *gin.Engine {
 	me.PATCH("", h.updateMe)
 	me.PUT("/password", h.changeMyPassword)
 	me.DELETE("", h.deleteMe)
+	me.GET("/follow-requests", h.listFollowRequests)
+	me.POST("/follow-requests/:id/accept", h.acceptFollowRequest)
+	me.DELETE("/follow-requests/:id", h.declineFollowRequest)
+	me.DELETE("/followers/:id", h.removeFollower)
 
 	r.GET("/users/:id", h.authenticate(true), h.getProfile)
+	r.GET("/users/:id/followers", h.authenticate(true), h.listFollowers)
+	r.GET("/users/:id/following", h.authenticate(true), h.listFollowing)
+	r.PUT("/users/:id/follow", h.authenticate(false), h.follow)
+	r.DELETE("/users/:id/follow", h.authenticate(false), h.unfollow)
 
 	admin := r.Group("/admin/users", h.authenticate(false), requireRole(models.RoleAdmin))
 	admin.GET("", h.listUsers)

@@ -55,6 +55,12 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusUnprocessableEntity, "wrong_password", err.Error())
 	case errors.Is(err, services.ErrLastAdmin):
 		respondError(c, http.StatusConflict, "last_admin", err.Error())
+	case errors.Is(err, services.ErrCannotFollowSelf):
+		respondError(c, http.StatusUnprocessableEntity, "cannot_follow_self", err.Error())
+	case errors.Is(err, services.ErrFollowNotFound):
+		respondError(c, http.StatusNotFound, "follow_not_found", err.Error())
+	case errors.Is(err, services.ErrProfilePrivate):
+		respondError(c, http.StatusForbidden, "profile_private", err.Error())
 	default:
 		slog.Error("request failed", "method", c.Request.Method, "path", c.FullPath(), "error", err)
 		respondError(c, http.StatusInternalServerError, "internal_error", "something went wrong")
@@ -132,8 +138,23 @@ func newAccountView(u *models.User) accountView {
 	}
 }
 
+// followStats are the follow counts of a profile and the viewer's follow of
+// it. FollowStatus is omitted for visitors and for the owner.
+type followStats struct {
+	Followers    int64  `json:"followers_count"`
+	Following    int64  `json:"following_count"`
+	FollowStatus string `json:"follow_status,omitempty"`
+}
+
+// fullProfileView is the profile shown to its owner and to administrators.
+type fullProfileView struct {
+	accountView
+	followStats
+}
+
 // profileView is what everyone else sees. A private profile shows only the
-// name and picture; Bio and CreatedAt stay empty.
+// name and picture, unless the viewer is an accepted follower; Bio and
+// CreatedAt stay empty otherwise.
 type profileView struct {
 	ID        uuid.UUID  `json:"id"`
 	Name      string     `json:"name"`
@@ -141,15 +162,48 @@ type profileView struct {
 	IsPrivate bool       `json:"is_private"`
 	Bio       *string    `json:"bio,omitempty"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
+	followStats
 }
 
-func newProfileView(u *models.User) profileView {
-	view := profileView{ID: u.ID, Name: u.Name, AvatarURL: u.AvatarURL, IsPrivate: u.IsPrivate}
-	if !u.IsPrivate {
+func newProfileView(p *services.Profile, stats followStats) profileView {
+	u := p.User
+	view := profileView{ID: u.ID, Name: u.Name, AvatarURL: u.AvatarURL, IsPrivate: u.IsPrivate, followStats: stats}
+	if p.Details {
 		view.Bio = &u.Bio
 		view.CreatedAt = &u.CreatedAt
 	}
 	return view
+}
+
+// followView is one follow, as returned to the follower.
+type followView struct {
+	ID         uuid.UUID  `json:"id"`
+	FollowerID uuid.UUID  `json:"follower_id"`
+	FolloweeID uuid.UUID  `json:"followee_id"`
+	Status     string     `json:"status"`
+	CreatedAt  time.Time  `json:"created_at"`
+	AcceptedAt *time.Time `json:"accepted_at"`
+}
+
+func newFollowView(f *models.Follow) followView {
+	return followView{
+		ID:         f.ID,
+		FollowerID: f.FollowerID,
+		FolloweeID: f.FolloweeID,
+		Status:     f.Status,
+		CreatedAt:  f.CreatedAt,
+		AcceptedAt: f.AcceptedAt,
+	}
+}
+
+// personView is one entry of a followers, following or requests list. Since
+// is when the follow was accepted, or for a request when it was sent.
+type personView struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	AvatarURL string    `json:"avatar_url"`
+	IsPrivate bool      `json:"is_private"`
+	Since     time.Time `json:"since"`
 }
 
 type sessionView struct {

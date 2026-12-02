@@ -46,3 +46,19 @@ type OutboxEvent struct {
 	CreatedAt   time.Time
 	PublishedAt *time.Time
 }
+
+const (
+	FollowPending  = "pending"
+	FollowAccepted = "accepted"
+)
+
+// Follow is one member following another. AcceptedAt is set exactly when the
+// status is accepted.
+type Follow struct {
+	ID         uuid.UUID `gorm:"type:uuid;primaryKey"`
+	FollowerID uuid.UUID `gorm:"type:uuid"`
+	FolloweeID uuid.UUID `gorm:"type:uuid"`
+	Status     string
+	CreatedAt  time.Time
+	AcceptedAt *time.Time
+}
