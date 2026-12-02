@@ -1,41 +1,64 @@
 "use client";
 
-import { memo, useRef, type PointerEvent as ReactPointerEvent } from "react";
-import { AudioLinesIcon, FilmIcon, TypeIcon, type LucideIcon } from "lucide-react";
+import { memo, useCallback, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
-import { formatTime, type Item, type Timeline, type TrackKind } from "@/lib/video/timeline";
+import { formatTime, rulerStep, type Item, type Timeline } from "@/lib/video/timeline";
 import { cn } from "@/lib/utils";
 
-const kindIcons: Record<TrackKind, LucideIcon> = { video: FilmIcon, audio: AudioLinesIcon, text: TypeIcon };
-const kindNames: Record<TrackKind, string> = { video: "Video track", audio: "Audio track", text: "Text track" };
+import { TrackHeader, type TrackChange } from "./track-header";
 
-/** Pixels per second of the timeline. */
-export const SCALE = 80;
 const HEADER = "w-(--header)";
-// Room after the last item, so something can be added at the end.
+// Room after the last item, so something can be added or moved past the end.
 const TAIL = 10000;
+// How far the pointer travels before a press on an item becomes a drag.
+const DRAG_THRESHOLD = 4;
+
+export type DragMode = "move" | "start" | "end";
+
+/** A drag on an item: it starts, moves by `delta` milliseconds over a track, and ends. */
+export type Gesture =
+  | { phase: "start"; id: string; mode: DragMode }
+  | { phase: "move"; id: string; mode: DragMode; trackId: string | null; delta: number }
+  | { phase: "end" };
 
 type Props = {
   timeline: Timeline;
   time: number;
+  /** Pixels per second. */
+  scale: number;
   selected: string | null;
   names: Map<string, string>;
   available: Set<string>;
+  editable: boolean;
   onSeek: (time: number) => void;
   onSelect: (id: string | null) => void;
+  onGesture: (gesture: Gesture) => void;
+  onTrack: (id: string, change: TrackChange) => void;
 };
 
 /** The tracks and their items on a time ruler, with the playhead. */
-export function TimelineView({ timeline, time, selected, names, available, onSeek, onSelect }: Props) {
+export function TimelineView({ timeline, time, scale, selected, names, available, editable, onSeek, onSelect, onGesture, onTrack }: Props) {
   const end = timeline.tracks.reduce((m, t) => t.items.reduce((n, i) => Math.max(n, i.end), m), 0);
-  const length = Math.max(end + TAIL, 30000);
-  const width = (length / 1000) * SCALE;
+  const length = Math.max(end + Math.max(TAIL, (400 / scale) * 1000), 30000);
+  const width = (length / 1000) * scale;
   const lane = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  // Zooming keeps the playhead where it was on screen.
+  const shown = useRef({ scale, time });
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const before = shown.current;
+    shown.current = { scale, time };
+    if (!element || before.scale === scale) return;
+    const onScreen = (before.time / 1000) * before.scale - element.scrollLeft;
+    element.scrollLeft = Math.max(0, (time / 1000) * scale - onScreen);
+  }, [scale, time]);
 
   const timeAt = (clientX: number) => {
     const rect = lane.current?.getBoundingClientRect();
     if (!rect) return 0;
-    return Math.max(0, Math.round(((clientX - rect.left) / SCALE) * 1000));
+    return Math.max(0, Math.round(((clientX - rect.left) / scale) * 1000));
   };
 
   // Pressing on the ruler or an empty spot moves the playhead and drags it.
@@ -55,8 +78,52 @@ export function TimelineView({ timeline, time, selected, names, available, onSee
     target.addEventListener("pointercancel", up);
   };
 
+  // Item drags read the latest scale and callbacks through a ref, so the
+  // memoised items do not re-render on every frame of playback.
+  const live = useRef({ scale, editable, onGesture, onSelect });
+  useLayoutEffect(() => {
+    live.current = { scale, editable, onGesture, onSelect };
+  });
+
+  const press = useCallback((event: ReactPointerEvent<HTMLElement>, id: string, mode: DragMode) => {
+    if (event.button !== 0) return;
+    const { onSelect: select, editable: canEdit } = live.current;
+    select(id);
+    if (!canEdit) return;
+    event.stopPropagation();
+    // The item's element is replaced when it moves to another track, so the
+    // drag listens on the window rather than capturing the pointer.
+    const pointer = event.pointerId;
+    const startX = event.clientX;
+    let dragging = false;
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      const dx = e.clientX - startX;
+      if (!dragging) {
+        if (Math.abs(dx) < DRAG_THRESHOLD && mode === "move") {
+          // A small vertical move is enough to change tracks.
+          if (Math.abs(e.clientY - event.clientY) < DRAG_THRESHOLD * 2) return;
+        }
+        dragging = true;
+        live.current.onGesture({ phase: "start", id, mode });
+      }
+      const over = mode === "move" ? trackUnder(e.clientX, e.clientY) : null;
+      live.current.onGesture({ phase: "move", id, mode, trackId: over, delta: Math.round((dx / live.current.scale) * 1000) });
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (dragging) live.current.onGesture({ phase: "end" });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }, []);
+
   return (
-    <div className="overflow-x-auto overscroll-x-contain [--header:6rem] sm:[--header:8rem]">
+    <div ref={scroller} className="overflow-x-auto overscroll-x-contain [--header:7rem] sm:[--header:9rem]">
       <div className="relative" style={{ width: `calc(var(--header) + ${width}px)` }}>
         <div className="flex">
           <div className={cn(HEADER, "sticky left-0 z-20 shrink-0 bg-background")} />
@@ -69,7 +136,7 @@ export function TimelineView({ timeline, time, selected, names, available, onSee
               scrub(e);
             }}
           >
-            <Ruler length={length} />
+            <Ruler length={length} scale={scale} />
           </div>
         </div>
 
@@ -79,48 +146,55 @@ export function TimelineView({ timeline, time, selected, names, available, onSee
           </p>
         )}
 
-        {timeline.tracks.map((track) => {
-          const Icon = kindIcons[track.kind];
-          return (
-            <div key={track.id} className="flex border-b">
-              <div className={cn(HEADER, "sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r bg-background px-3")}>
-                <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate text-xs font-medium" title={`${kindNames[track.kind]}: ${track.name}`}>
-                  {track.name}
-                </span>
-              </div>
-              <div
-                className="relative h-14 shrink-0 touch-none"
-                style={{ width }}
-                onPointerDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  onSelect(null);
-                  scrub(e);
-                }}
-              >
-                {track.items.map((item) => (
-                  <TimelineItem
-                    key={item.id}
-                    item={item}
-                    label={label(item, names)}
-                    missing={item.type === "clip" && !available.has(item.resource_id)}
-                    selected={item.id === selected}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
+        {timeline.tracks.map((track) => (
+          <div key={track.id} className="flex border-b">
+            <div className={cn(HEADER, "sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r bg-background px-3")}>
+              <TrackHeader track={track} editable={editable} onChange={onTrack} />
             </div>
-          );
-        })}
+            <div
+              data-track={track.id}
+              className={cn("relative h-14 shrink-0 touch-none", track.hidden && "opacity-50")}
+              style={{ width }}
+              onPointerDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                onSelect(null);
+                scrub(e);
+              }}
+            >
+              {track.items.map((item) => (
+                <TimelineItem
+                  key={item.id}
+                  item={item}
+                  scale={scale}
+                  label={label(item, names)}
+                  missing={item.type === "clip" && !available.has(item.resource_id)}
+                  selected={item.id === selected}
+                  editable={editable}
+                  onSelect={onSelect}
+                  onPress={press}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
 
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-foreground"
-          style={{ left: `calc(var(--header) + ${(time / 1000) * SCALE}px)` }}
+          style={{ left: `calc(var(--header) + ${(time / 1000) * scale}px)` }}
         />
       </div>
     </div>
   );
+}
+
+/** The ID of the track lane under a point, if any. */
+function trackUnder(x: number, y: number): string | null {
+  for (const element of document.elementsFromPoint(x, y)) {
+    const lane = (element as HTMLElement).closest<HTMLElement>("[data-track]");
+    if (lane) return lane.dataset.track ?? null;
+  }
+  return null;
 }
 
 function label(item: Item, names: Map<string, string>) {
@@ -130,27 +204,35 @@ function label(item: Item, names: Map<string, string>) {
 
 const TimelineItem = memo(function TimelineItem({
   item,
+  scale,
   label,
   missing,
   selected,
+  editable,
   onSelect,
+  onPress,
 }: {
   item: Item;
+  scale: number;
   label: string;
   missing: boolean;
   selected: boolean;
+  editable: boolean;
   onSelect: (id: string) => void;
+  onPress: (event: ReactPointerEvent<HTMLElement>, id: string, mode: DragMode) => void;
 }) {
-  const left = (item.start / 1000) * SCALE;
-  const width = Math.max(4, ((item.end - item.start) / 1000) * SCALE);
+  const left = (item.start / 1000) * scale;
+  const width = Math.max(4, ((item.end - item.start) / 1000) * scale);
   return (
     <button
       type="button"
       aria-pressed={selected}
       aria-label={`${label}, ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${missing ? ", the file is missing" : ""}`}
       onClick={() => onSelect(item.id)}
+      onPointerDown={(e) => onPress(e, item.id, "move")}
       className={cn(
-        "absolute top-1.5 bottom-1.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 touch-none flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        editable && "cursor-grab active:cursor-grabbing",
         selected && "ring-2 ring-foreground",
         missing && "text-destructive",
       )}
@@ -158,31 +240,52 @@ const TimelineItem = memo(function TimelineItem({
     >
       <span className="truncate text-xs font-medium">{missing ? "Missing file" : label}</span>
       <span className="truncate text-xs text-muted-foreground tabular-nums">{formatTime(item.end - item.start, true)}</span>
+      {editable && width >= 24 && (
+        <>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
+              selected && "opacity-100",
+            )}
+            onPointerDown={(e) => onPress(e, item.id, "start")}
+          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
+              selected && "opacity-100",
+            )}
+            onPointerDown={(e) => onPress(e, item.id, "end")}
+          />
+        </>
+      )}
     </button>
   );
 });
 
-function Ruler({ length }: { length: number }) {
-  const seconds = Math.ceil(length / 1000);
-  // A label every five seconds, a tick every second.
+function Ruler({ length, scale }: { length: number; scale: number }) {
+  const step = rulerStep(scale) * 1000;
+  const tick = step / 5;
+  // A label every `step`, a small tick every fifth of it.
   return (
     <>
-      {Array.from({ length: seconds + 1 }, (_, s) => (
+      {Array.from({ length: Math.floor(length / tick) + 1 }, (_, i) => (
         <span
-          key={s}
+          key={i}
           aria-hidden="true"
-          className={cn("absolute bottom-0 w-px bg-border", s % 5 === 0 ? "h-3" : "h-1.5")}
-          style={{ left: s * SCALE }}
+          className={cn("absolute bottom-0 w-px bg-border", i % 5 === 0 ? "h-3" : "h-1.5")}
+          style={{ left: ((i * tick) / 1000) * scale }}
         />
       ))}
-      {Array.from({ length: Math.floor(seconds / 5) + 1 }, (_, i) => (
+      {Array.from({ length: Math.floor(length / step) + 1 }, (_, i) => (
         <span
           key={i}
           aria-hidden="true"
           className="absolute top-1 pl-1 text-xs text-muted-foreground tabular-nums"
-          style={{ left: i * 5 * SCALE }}
+          style={{ left: ((i * step) / 1000) * scale }}
         >
-          {formatTime(i * 5000)}
+          {formatTime(i * step)}
         </span>
       ))}
     </>

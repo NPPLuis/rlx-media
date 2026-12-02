@@ -4,14 +4,28 @@ import { describe, it } from "node:test";
 import {
   addClip,
   addTrack,
+  cutItems,
   duration,
+  edges,
+  findItem,
   findSlot,
   fixTransitions,
   formatTime,
+  joinItems,
+  joinPair,
+  moveItem,
+  nearestSlot,
   readTimeline,
   removeItems,
+  removeTrack,
+  renameTrack,
+  rulerStep,
+  setTrackFlag,
+  snapStart,
   sourceTime,
+  trimItem,
   visibleAt,
+  zoomStep,
   MAX_TIME,
   type Clip,
   type Item,
@@ -198,4 +212,202 @@ describe("formatTime", () => {
     [-5, false, "0:00"],
   ];
   for (const [ms, precise, want] of cases) it(`${ms} → ${want}`, () => assert.equal(formatTime(ms, precise), want));
+});
+
+const track = (id: string, kind: "video" | "audio" | "text", items: Item[]) => ({ id, kind, name: id, items });
+const get = (t: Timeline, id: string) => findItem(t, id)!.item as Clip;
+
+describe("nearestSlot and snapStart", () => {
+  const items: Item[] = [clip("a", 1000, 2000), clip("b", 4000, 5000)];
+  const cases: [string, number, number, number | null][] = [
+    ["free where wanted", 2500, 1000, 2500],
+    ["pulled back before a clip", 3500, 1000, 3000],
+    ["pushed after a clip", 1800, 1000, 2000],
+    ["too long for the middle gap goes before", 1500, 2500, 5000],
+    ["not before zero", -400, 500, 0],
+  ];
+  for (const [name, at, length, want] of cases) it(name, () => assert.equal(nearestSlot(items, at, length), want));
+
+  it("snaps the start or the end within the distance", () => {
+    assert.equal(snapStart(1030, 500, [1000], 50), 1000);
+    assert.equal(snapStart(480, 500, [1000], 50), 500);
+    assert.equal(snapStart(1100, 500, [1000], 50), 1100);
+  });
+});
+
+describe("moveItem", () => {
+  const t: Timeline = {
+    tracks: [
+      track("v1", "video", [clip("a", 0, 2000), clip("b", 2000, 4000, { transition: { kind: "dissolve", duration: 500 } })]),
+      track("v2", "video", [clip("c", 1000, 3000)]),
+      track("s", "audio", [clip("m", 0, 5000, { media: "audio" })]),
+    ],
+  };
+
+  it("moves along a track and drops a transition that lost its clip", () => {
+    const next = moveItem(t, "b", "v1", 1000);
+    assert.equal(get(next, "b").start, 3000);
+    assert.equal(get(next, "b").end, 5000);
+    assert.equal(get(next, "b").transition, undefined);
+  });
+
+  it("stops at a neighbour instead of overlapping", () => assert.equal(get(moveItem(t, "a", "v1", 1500), "a").start, 0));
+
+  it("moves to another track of the same kind", () => {
+    const next = moveItem(t, "a", "v2", 3000);
+    assert.equal(findItem(next, "a")!.track.id, "v2");
+    assert.equal(get(next, "a").start, 3000);
+    assert.equal(next.tracks[0].items.length, 1);
+  });
+
+  it("stays on its track when the other is of another kind", () => {
+    const next = moveItem(t, "a", "s", 6000);
+    assert.equal(findItem(next, "a")!.track.id, "v1");
+    assert.equal(get(next, "a").start, 6000);
+  });
+
+  it("snaps to edges", () => {
+    const next = moveItem(t, "c", "v2", 950, edges(t, "c"), 100);
+    assert.equal(get(next, "c").start, 2000);
+  });
+
+  it("returns the same timeline when nothing moves", () => assert.equal(moveItem(t, "a", "v1", 0), t));
+});
+
+describe("trimItem", () => {
+  const t: Timeline = {
+    tracks: [
+      track("v", "video", [
+        clip("a", 0, 2000, { offset: 500 }),
+        clip("b", 3000, 5000, { offset: 1000, transition: { kind: "fade", duration: 1500 } }),
+        clip("i", 6000, 8000, { media: "image", resource_id: "i1" }),
+      ]),
+      track("s", "audio", [clip("m", 0, 4000, { media: "audio", fade_in: 1000, fade_out: 2000 })]),
+    ],
+  };
+
+  it("moves the start and the offset together, not before the file", () => {
+    const next = trimItem(t, "b", "start", 1500, 6000);
+    assert.equal(get(next, "b").start, 2000);
+    assert.equal(get(next, "b").offset, 0);
+  });
+
+  it("stops the start at the previous clip", () => {
+    const next = trimItem(t, "b", "start", 2500, 6000);
+    assert.equal(get(next, "b").start, 2500);
+    assert.equal(trimItem(t, "a", "start", -100, 6000), t);
+  });
+
+  it("stops the end where the file ends", () => {
+    const next = trimItem(t, "a", "end", 2900, 2800);
+    assert.equal(get(next, "a").end, 2300);
+  });
+
+  it("only shortens a clip whose file length is unknown", () => {
+    assert.equal(trimItem(t, "a", "end", 2500, null), t);
+    assert.equal(get(trimItem(t, "a", "end", 1500, null), "a").end, 1500);
+  });
+
+  it("keeps a minimum length and fits the transition", () => {
+    const next = trimItem(t, "b", "end", 0, 6000);
+    assert.equal(get(next, "b").end, 3100);
+    assert.equal(get(next, "b").transition, undefined);
+  });
+
+  it("lets images run as long as there is room", () => {
+    assert.equal(get(trimItem(t, "i", "end", 20000, null), "i").end, 20000);
+    assert.equal(get(trimItem(t, "i", "start", 5000, null), "i").start, 5000);
+    assert.equal(get(trimItem(t, "i", "start", 5000, null), "i").offset, undefined);
+  });
+
+  it("shortens fades with the clip", () => {
+    const m = get(trimItem(t, "m", "end", 2500, 20000), "m");
+    assert.equal(m.fade_in, 1000);
+    assert.equal(m.fade_out, 1500);
+  });
+});
+
+describe("cutItems and joinItems", () => {
+  const t: Timeline = {
+    tracks: [
+      track("v", "video", [clip("a", 1000, 5000, { offset: 200, transition: { kind: "fade", duration: 500 } })]),
+      track("s", "audio", [clip("m", 0, 6000, { media: "audio", offset: 0, fade_in: 500, fade_out: 800 })]),
+    ],
+  };
+
+  it("cuts at the playhead and goes on in the file", () => {
+    const r = cutItems(t, ["a"], 3000);
+    assert.ok("timeline" in r);
+    const [first, second] = r.timeline.tracks[0].items as Clip[];
+    assert.deepEqual([first.start, first.end, first.offset, first.transition?.kind], [1000, 3000, 200, "fade"]);
+    assert.deepEqual([second.start, second.end, second.offset, second.transition], [3000, 5000, 2200, undefined]);
+    assert.equal(r.ids[0], second.id);
+    assert.notEqual(second.id, first.id);
+  });
+
+  it("splits the fades between the parts", () => {
+    const r = cutItems(t, ["a", "m"], 3000);
+    assert.ok("timeline" in r);
+    const [first, second] = r.timeline.tracks[1].items as Clip[];
+    assert.deepEqual([first.fade_in, first.fade_out, second.fade_in, second.fade_out], [500, undefined, undefined, 800]);
+    assert.equal(r.ids.length, 2);
+  });
+
+  it("refuses a cut at an edge or outside", () => {
+    assert.ok("error" in cutItems(t, ["a"], 1050));
+    assert.ok("error" in cutItems(t, ["a"], 7000));
+  });
+
+  it("joins the parts of a cut back into one", () => {
+    const r = cutItems(t, ["a"], 3000);
+    assert.ok("timeline" in r);
+    assert.ok(joinPair(r.timeline, r.ids[0]));
+    const j = joinItems(r.timeline, r.ids[0]);
+    assert.ok("timeline" in j);
+    assert.deepEqual(j.timeline.tracks[0].items, t.tracks[0].items);
+  });
+
+  it("does not join clips that jump in the file or do not touch", () => {
+    const jump: Timeline = { tracks: [track("v", "video", [clip("a", 0, 1000, { offset: 0 }), clip("b", 1000, 2000, { offset: 1500 })])] };
+    assert.equal(joinPair(jump, "a"), null);
+    assert.ok("error" in joinItems(jump, "b"));
+    const gap: Timeline = { tracks: [track("v", "video", [clip("a", 0, 1000), clip("b", 1200, 2000, { offset: 1000 })])] };
+    assert.equal(joinPair(gap, "a"), null);
+  });
+});
+
+describe("track changes", () => {
+  const t: Timeline = { tracks: [track("v", "video", []), track("s", "audio", []), track("x", "text", [])] };
+
+  it("renames with a real name only", () => {
+    assert.equal(renameTrack(t, "v", "  Intro  ")!.tracks[0].name, "Intro");
+    assert.equal(renameTrack(t, "v", "   "), null);
+    assert.equal(renameTrack(t, "v", "x".repeat(51)), null);
+    assert.equal(renameTrack(t, "zz", "Name"), null);
+  });
+
+  it("removes a track", () => assert.deepEqual(removeTrack(t, "s").tracks.map((x) => x.id), ["v", "x"]));
+
+  it("mutes and hides only where it means something", () => {
+    assert.equal(setTrackFlag(t, "v", "muted", true).tracks[0].muted, true);
+    assert.equal("muted" in setTrackFlag(setTrackFlag(t, "v", "muted", true), "v", "muted", false).tracks[0], false);
+    assert.equal(setTrackFlag(t, "s", "hidden", true), t);
+    assert.equal(setTrackFlag(t, "x", "muted", true), t);
+    assert.equal(setTrackFlag(t, "x", "hidden", true).tracks[2].hidden, true);
+  });
+});
+
+describe("zoom", () => {
+  it("steps through the levels and stops at the ends", () => {
+    assert.equal(zoomStep(80, 1), 160);
+    assert.equal(zoomStep(5, -1), 5);
+    assert.equal(zoomStep(320, 1), 320);
+    assert.equal(zoomStep(33, -1), 40);
+  });
+
+  it("spaces ruler labels", () => {
+    assert.equal(rulerStep(80), 1);
+    assert.equal(rulerStep(20), 5);
+    assert.equal(rulerStep(5), 15);
+  });
 });

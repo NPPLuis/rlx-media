@@ -331,6 +331,301 @@ export function fixTransitions(items: Item[]): Item[] {
   });
 }
 
+/** The shortest item a trim or a cut leaves, in milliseconds. */
+export const MIN_LENGTH = 100;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Whether an item has a place in its file that moves with its start. */
+const hasOffset = (item: Item): item is Clip => item.type === "clip" && item.media !== "image";
+
+/** Keeps fades inside the item: together they are never longer than it. */
+function fitFades<T extends Item>(item: T): T {
+  const length = item.end - item.start;
+  let fadeIn = item.fade_in;
+  let fadeOut = item.fade_out;
+  if (fadeIn !== undefined) fadeIn = Math.min(fadeIn, length);
+  if (fadeOut !== undefined) fadeOut = Math.min(fadeOut, length - (fadeIn ?? 0));
+  if (fadeIn === item.fade_in && fadeOut === item.fade_out) return item;
+  const next = { ...item, fade_in: fadeIn, fade_out: fadeOut };
+  if (!fadeIn) delete next.fade_in;
+  if (!fadeOut) delete next.fade_out;
+  return next;
+}
+
+function replaceTrack(timeline: Timeline, track: Track): Timeline {
+  return { tracks: timeline.tracks.map((t) => (t.id === track.id ? track : t)) };
+}
+
+/**
+ * The start nearest to `at` where an item of `length` fits between the other
+ * items, from 0 to four hours. Null when no gap is long enough.
+ */
+export function nearestSlot(items: Item[], at: number, length: number): number | null {
+  const sorted = [...items].sort((a, b) => a.start - b.start);
+  const want = Math.round(at);
+  let best: number | null = null;
+  let gapStart = 0;
+  for (let i = 0; i <= sorted.length; i++) {
+    const gapEnd = i < sorted.length ? sorted[i].start : MAX_TIME;
+    if (gapEnd - gapStart >= length) {
+      const start = clamp(want, gapStart, gapEnd - length);
+      if (best === null || Math.abs(start - want) < Math.abs(best - want)) best = start;
+    }
+    if (i < sorted.length) gapStart = Math.max(gapStart, sorted[i].end);
+  }
+  return best;
+}
+
+/**
+ * Moves a start so that the item's start or end lands on the nearest point
+ * within `distance`, when one is that close.
+ */
+export function snapStart(start: number, length: number, points: number[], distance: number): number {
+  let best = start;
+  let bestGap = distance;
+  for (const p of points) {
+    for (const candidate of [p, p - length]) {
+      const gap = Math.abs(candidate - start);
+      if (gap <= bestGap) {
+        bestGap = gap;
+        best = candidate;
+      }
+    }
+  }
+  return best;
+}
+
+/** Snaps one time to the nearest point within `distance`. */
+export function snapTime(time: number, points: number[], distance: number): number {
+  let best = time;
+  let bestGap = distance;
+  for (const p of points) {
+    const gap = Math.abs(p - time);
+    if (gap <= bestGap) {
+      bestGap = gap;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/** The starts and ends of every item except some, and the start of the timeline. */
+export function edges(timeline: Timeline, except: string): number[] {
+  const points = [0];
+  for (const track of timeline.tracks) {
+    for (const item of track.items) if (item.id !== except) points.push(item.start, item.end);
+  }
+  return points;
+}
+
+/**
+ * Drags an item by `delta` milliseconds, onto another track of its kind when
+ * `trackId` names one. It snaps to `points` within `distance` and lands in the
+ * nearest gap that holds it. Returns the timeline unchanged when it cannot go.
+ */
+export function moveItem(
+  timeline: Timeline,
+  id: string,
+  trackId: string,
+  delta: number,
+  points: number[] = [],
+  distance = 0,
+): Timeline {
+  const found = findItem(timeline, id);
+  if (!found) return timeline;
+  const { track: from, item } = found;
+  let to = timeline.tracks.find((t) => t.id === trackId);
+  if (!to || to.kind !== from.kind || (to !== from && to.items.length >= MAX_ITEMS)) to = from;
+  const length = item.end - item.start;
+  const wanted = snapStart(Math.round(item.start + delta), length, points, distance);
+  const others = to.items.filter((i) => i.id !== id);
+  const start = nearestSlot(others, wanted, length);
+  if (start === null || (start === item.start && to === from)) return timeline;
+  const moved = { ...item, start, end: start + length };
+  if (to === from) {
+    return replaceTrack(timeline, { ...from, items: fixTransitions(from.items.map((i) => (i.id === id ? moved : i))) });
+  }
+  const left = replaceTrack(timeline, { ...from, items: fixTransitions(from.items.filter((i) => i.id !== id)) });
+  return replaceTrack(left, { ...to, items: fixTransitions([...others, moved]) });
+}
+
+/**
+ * Moves one edge of an item to `time`. The item stays at least MIN_LENGTH
+ * long, clear of its neighbours, and inside its file: a clip's start cannot go
+ * before the file begins and its end not past where the file ends (`source`
+ * is that file's length; unknown means the clip can only get shorter).
+ */
+export function trimItem(
+  timeline: Timeline,
+  id: string,
+  edge: "start" | "end",
+  time: number,
+  source: number | null,
+  points: number[] = [],
+  distance = 0,
+): Timeline {
+  const found = findItem(timeline, id);
+  if (!found) return timeline;
+  const { track, item } = found;
+  const others = track.items.filter((i) => i.id !== id);
+  const wanted = snapTime(Math.round(time), points, distance);
+  let next: Item;
+  if (edge === "start") {
+    let lo = Math.max(0, ...others.filter((i) => i.end <= item.start).map((i) => i.end));
+    if (hasOffset(item)) lo = Math.max(lo, item.start - (item.offset ?? 0));
+    const hi = item.end - MIN_LENGTH;
+    if (lo > hi) return timeline;
+    const start = clamp(wanted, lo, hi);
+    if (start === item.start) return timeline;
+    next = { ...item, start };
+    if (hasOffset(item)) (next as Clip).offset = (item.offset ?? 0) + (start - item.start);
+  } else {
+    let hi = Math.min(MAX_TIME, ...others.filter((i) => i.start >= item.end).map((i) => i.start));
+    if (hasOffset(item)) hi = Math.min(hi, source === null ? item.end : item.start + source - (item.offset ?? 0));
+    const lo = item.start + MIN_LENGTH;
+    if (lo > hi) return timeline;
+    const end = clamp(wanted, lo, hi);
+    if (end === item.end) return timeline;
+    next = { ...item, end };
+  }
+  next = fitFades(next);
+  return replaceTrack(timeline, { ...track, items: fixTransitions(track.items.map((i) => (i.id === id ? next : i))) });
+}
+
+export type CutResult = { timeline: Timeline; ids: string[] } | { error: string };
+
+/**
+ * Cuts items in two at `time`. The second part goes on where the first stops
+ * in the file; the first keeps the transition and the fade-in, the second the
+ * fade-out. Items the time does not cut at least MIN_LENGTH from an edge are
+ * left alone; when none is cut, the result says why.
+ */
+export function cutItems(timeline: Timeline, ids: Iterable<string>, time: number): CutResult {
+  const t = Math.round(time);
+  const wanted = new Set(ids);
+  const made: string[] = [];
+  let full = false;
+  const tracks = timeline.tracks.map((track) => {
+    const cut = track.items.filter((i) => wanted.has(i.id) && i.start + MIN_LENGTH <= t && t <= i.end - MIN_LENGTH);
+    if (cut.length === 0) return track;
+    if (track.items.length + cut.length > MAX_ITEMS) {
+      full = true;
+      return track;
+    }
+    const items: Item[] = [];
+    for (const item of track.items) {
+      if (!cut.includes(item)) {
+        items.push(item);
+        continue;
+      }
+      const first = { ...item, end: t };
+      delete first.fade_out;
+      const second = { ...item, id: newId(item.type === "clip" ? "c" : "x"), start: t };
+      delete second.fade_in;
+      if (second.type === "clip") delete second.transition;
+      if (hasOffset(second)) second.offset = (second.offset ?? 0) + (t - item.start);
+      items.push(fitFades(first), fitFades(second));
+      made.push(second.id);
+    }
+    return { ...track, items: fixTransitions(items) };
+  });
+  if (made.length === 0) {
+    if (full) return { error: "The track is full. Remove a clip first" };
+    return { error: "Move the playhead inside a clip to cut it" };
+  }
+  return { timeline: { tracks }, ids: made };
+}
+
+/**
+ * The pair of clips an item joins with: it and the clip right after it, or
+ * the one right before it, when both play the same file without a jump.
+ */
+export function joinPair(timeline: Timeline, id: string): [Clip, Clip] | null {
+  const found = findItem(timeline, id);
+  if (!found || found.item.type !== "clip") return null;
+  const item = found.item;
+  const fits = (a: Clip, b: Item): b is Clip =>
+    b.type === "clip" &&
+    b.id !== a.id &&
+    b.start === a.end &&
+    b.resource_id === a.resource_id &&
+    b.media === a.media &&
+    (a.media === "image" || (b.offset ?? 0) === (a.offset ?? 0) + (a.end - a.start));
+  const after = found.track.items.find((i) => fits(item, i));
+  if (after && after.type === "clip") return [item, after];
+  const before = found.track.items.find((i): i is Clip => i.type === "clip" && fits(i, item));
+  return before ? [before, item] : null;
+}
+
+export type JoinResult = { timeline: Timeline; id: string } | { error: string };
+
+/** Joins an item with the clip it continues into one (see `joinPair`). */
+export function joinItems(timeline: Timeline, id: string): JoinResult {
+  const pair = joinPair(timeline, id);
+  if (!pair) return { error: "Only touching clips of the same file that play on without a jump can be joined" };
+  const [first, second] = pair;
+  const joined: Clip = { ...first, end: second.end };
+  if (second.fade_out !== undefined) joined.fade_out = second.fade_out;
+  else delete joined.fade_out;
+  const found = findItem(timeline, first.id)!;
+  const items = found.track.items.filter((i) => i.id !== second.id).map((i) => (i.id === first.id ? fitFades(joined) : i));
+  return { timeline: replaceTrack(timeline, { ...found.track, items: fixTransitions(items) }), id: first.id };
+}
+
+// Tracks ----------------------------------------------------------------------------
+
+export const MAX_TRACK_NAME = 50;
+
+/** Renames a track; a blank or too long name is refused with null. */
+export function renameTrack(timeline: Timeline, id: string, name: string): Timeline | null {
+  const trimmed = name.trim();
+  if (!trimmed || [...trimmed].length > MAX_TRACK_NAME) return null;
+  const track = timeline.tracks.find((t) => t.id === id);
+  if (!track) return null;
+  if (track.name === trimmed) return timeline;
+  return replaceTrack(timeline, { ...track, name: trimmed });
+}
+
+/** Removes a track with everything on it. */
+export function removeTrack(timeline: Timeline, id: string): Timeline {
+  if (!timeline.tracks.some((t) => t.id === id)) return timeline;
+  return { tracks: timeline.tracks.filter((t) => t.id !== id) };
+}
+
+/** Whether a track of a kind can be muted (it has sound) or hidden (it has a picture). */
+export const canMute = (kind: TrackKind) => kind !== "text";
+export const canHide = (kind: TrackKind) => kind !== "audio";
+
+/** Turns a track's sound or picture on or off. Off is stored, on is the default. */
+export function setTrackFlag(timeline: Timeline, id: string, flag: "muted" | "hidden", on: boolean): Timeline {
+  const track = timeline.tracks.find((t) => t.id === id);
+  if (!track || (flag === "muted" ? !canMute(track.kind) : !canHide(track.kind))) return timeline;
+  if (!!track[flag] === on) return timeline;
+  const next = { ...track };
+  if (on) next[flag] = true;
+  else delete next[flag];
+  return replaceTrack(timeline, next);
+}
+
+// Zoom ------------------------------------------------------------------------------
+
+/** Timeline zoom levels in pixels per second. */
+export const ZOOM_LEVELS = [5, 10, 20, 40, 80, 160, 320];
+export const DEFAULT_ZOOM = 80;
+
+export function zoomStep(scale: number, direction: 1 | -1) {
+  const index = ZOOM_LEVELS.indexOf(scale);
+  const at = index < 0 ? ZOOM_LEVELS.indexOf(DEFAULT_ZOOM) : index;
+  return ZOOM_LEVELS[clamp(at + direction, 0, ZOOM_LEVELS.length - 1)];
+}
+
+/** Seconds between ruler labels at a scale, so labels stay at least 56 px apart. */
+export function rulerStep(scale: number) {
+  const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800];
+  return steps.find((s) => s * scale >= 56) ?? 3600;
+}
+
 /** Visual items playing at `time`, top track first, skipping hidden tracks. */
 export function visibleAt(timeline: Timeline, time: number): { track: Track; item: Item }[] {
   const out: { track: Track; item: Item }[] = [];
