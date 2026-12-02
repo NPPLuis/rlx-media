@@ -87,6 +87,13 @@ func TestSniffContentType(t *testing.T) {
 		{"svg", []byte("<svg></svg>"), "x.txt", "image/svg+xml"},
 		{"unknown binary falls back to the extension", []byte{0x00, 0x01, 0x02, 0xfe}, "font.woff2", "font/woff2"},
 		{"unknown binary without a known extension", []byte{0x00, 0x01, 0x02, 0xfe}, "blob.zzz", "application/octet-stream"},
+		{"mp4 by content", []byte("\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41"), "clip.bin", "video/mp4"},
+		{"quicktime by content", []byte("\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "), "clip", "video/quicktime"},
+		{"m4a is sound, not video", []byte("\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00M4A mp42isom"), "song.mp4", "audio/mp4"},
+		{"mp3 with an id3 tag", []byte("ID3\x04\x00\x00\x00\x00\x00\x00"), "song.bin", "audio/mpeg"},
+		{"media extension without a sniffable head", []byte{0x00, 0x01, 0x02, 0xfe}, "voice.M4A", "audio/mp4"},
+		{"matroska is sniffed as webm", []byte{0x1a, 0x45, 0xdf, 0xa3, 0x01}, "take.mkv", "video/webm"},
+		{"quicktime by extension", []byte{0x00, 0x01, 0x02, 0xfe}, "take.MOV", "video/quicktime"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -19,6 +19,10 @@ type Config struct {
 	StorageDir     string
 	MaxUploadBytes int64
 	MaxLogoBytes   int64
+	// FFprobePath and FFmpegPath name the media tools, by path or by a name
+	// on the PATH. Both must exist.
+	FFprobePath string
+	FFmpegPath  string
 }
 
 // Load reads the configuration and fails when a required value is missing.
@@ -29,10 +33,12 @@ func Load() (*Config, error) {
 		KafkaBrokers: splitList(env("KAFKA_BROKERS", "localhost:29092")),
 		JWTSecret:    os.Getenv("JWT_SECRET"),
 		StorageDir:   os.Getenv("STORAGE_DIR"),
+		FFprobePath:  env("FFPROBE_PATH", "ffprobe"),
+		FFmpegPath:   env("FFMPEG_PATH", "ffmpeg"),
 	}
 
 	var err error
-	if cfg.MaxUploadBytes, err = size("MAX_UPLOAD_BYTES", 25<<20); err != nil {
+	if cfg.MaxUploadBytes, err = size("MAX_UPLOAD_BYTES", 100<<20); err != nil {
 		return nil, err
 	}
 	if cfg.MaxLogoBytes, err = size("MAX_LOGO_BYTES", 5<<20); err != nil {

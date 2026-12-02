@@ -1,6 +1,119 @@
 {
   "lockfile_version": "1",
   "packages": {
+    "ffmpeg-headless@9": {
+      "last_modified": "2026-11-30T15:28:41Z",
+      "resolved": "github:NixOS/nixpkgs/19160084b0cc42000496021458929aa1b5c34f81#ffmpeg-headless",
+      "source": "devbox-search",
+      "version": "9.0.2",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "bin",
+              "path": "/nix/store/sjb1bi7vqmc18dfs48nazf5vpw0l0gza-ffmpeg-headless-9.0.2-bin",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/d4rnv7bpl1zxrh8gfgab39rl3wlbfpcb-ffmpeg-headless-9.0.2-man",
+              "default": true
+            },
+            {
+              "name": "data",
+              "path": "/nix/store/ij41ij74pqjfxlkxvvvb2xjv59a6irb5-ffmpeg-headless-9.0.2-data"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/rbc4h4gz2kblrq16dh6s2kj9ml0iznqh-ffmpeg-headless-9.0.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/pkxhm8iyas8w6vqav1cx9kkbc0a12xxx-ffmpeg-headless-9.0.2-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/jai0y4sbid8q19cm5lyrssvpkrfcr1v2-ffmpeg-headless-9.0.2-lib"
+            },
+            {
+              "name": "out",
+              "path": "/nix/store/cl8xlchc6yvkdjr5yvsblax60ivr9q8q-ffmpeg-headless-9.0.2"
+            }
+          ],
+          "store_path": "/nix/store/sjb1bi7vqmc18dfs48nazf5vpw0l0gza-ffmpeg-headless-9.0.2-bin"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "bin",
+              "path": "/nix/store/jzxy5gzfwh40l3a4p4rn6r2zyx1fyilb-ffmpeg-headless-9.0.2-bin",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/yl566dcr6g6v91fd6wk73rfxvnvk6x5f-ffmpeg-headless-9.0.2-man",
+              "default": true
+            },
+            {
+              "name": "data",
+              "path": "/nix/store/7i46yqzxxmwrxklqnp1k3ifgrbzxw456-ffmpeg-headless-9.0.2-data"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/7j4mszflgnvznq8yqn2l514fc3xfzdn8-ffmpeg-headless-9.0.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/6bnvqizkm7vyd6rv5car0mcwq6rc4icp-ffmpeg-headless-9.0.2-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/bv412jfbaff5qhw1yr5jdfnz9jshqvsh-ffmpeg-headless-9.0.2-lib"
+            },
+            {
+              "name": "out",
+              "path": "/nix/store/pkxjdfazhnlckw5kzcxwb1z0c78xc8xr-ffmpeg-headless-9.0.2"
+            }
+          ],
+          "store_path": "/nix/store/jzxy5gzfwh40l3a4p4rn6r2zyx1fyilb-ffmpeg-headless-9.0.2-bin"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "bin",
+              "path": "/nix/store/2l5nh90jpchlhzrph9pynpapd6db0nbd-ffmpeg-headless-9.0.2-bin",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/mrpbkgwwczxrhcpbfwi951zczdn02n5y-ffmpeg-headless-9.0.2-man",
+              "default": true
+            },
+            {
+              "name": "data",
+              "path": "/nix/store/msvs6p0hqr07b1qdly3ym6zgk22xdbgx-ffmpeg-headless-9.0.2-data"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/4d4kv9xzwj4jn91cfwnqkzdkqfkyp6id-ffmpeg-headless-9.0.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/3y59lqsdjrglmsbvw7k5fqmpn8vh1ash-ffmpeg-headless-9.0.2-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/ypzxbg6cq942ckyl04i2k7l6w3jmiazh-ffmpeg-headless-9.0.2-lib"
+            },
+            {
+              "name": "out",
+              "path": "/nix/store/7rx5cfzh0fwl3map0flqwfsayk1n867n-ffmpeg-headless-9.0.2"
+            }
+          ],
+          "store_path": "/nix/store/2l5nh90jpchlhzrph9pynpapd6db0nbd-ffmpeg-headless-9.0.2-bin"
+        }
+      }
+    },
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
       "last_modified": "2026-11-01T00:57:29Z",
       "resolved": "github:NixOS/nixpkgs/d357a2b54f0b6dc4aeb4e993190a52cf151b6f24?lastModified=1793494649&narHash=sha256-Thn0OE71NF80ZfOMGCgJvKtbCcnnz0fToT%2Fqsvb%2FGtc%3D"

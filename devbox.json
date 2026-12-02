@@ -3,7 +3,8 @@
   "packages": [
     "go@1.27",
     "nodejs@26",
-    "go-migrate@latest"
+    "go-migrate@latest",
+    "ffmpeg-headless@9"
   ],
   "env": {
     "DATABASE_URL": "postgres://auth:auth@localhost:5433/auth?sslmode=disable",

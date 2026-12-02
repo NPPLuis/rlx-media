@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/events"
+	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/repositories"
 )
@@ -253,7 +255,9 @@ func TestLibraryFiles(t *testing.T) {
 
 	guide := f.upload(t, ben, b.ID, "guide.pdf", "%PDF-1.7\nguide")
 	notes := f.upload(t, ana, b.ID, "notes.txt", "notes")
-	clip := f.upload(t, ben, b.ID, "intro.mp4", "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")
+	const clipContent = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"
+	f.media.infos = map[string]media.Info{clipContent: {Duration: 3 * time.Second, Width: 640, Height: 360, HasVideo: true}}
+	clip := f.upload(t, ben, b.ID, "intro.mp4", clipContent)
 	archive := f.upload(t, ana, b.ID, "old.zip", "PK\x03\x04archive")
 	f.drain(t)
 

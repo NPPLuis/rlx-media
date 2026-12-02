@@ -111,6 +111,34 @@ func (h *Handler) downloadResource(c *gin.Context) {
 	})
 }
 
+func (h *Handler) getThumbnail(c *gin.Context) {
+	brandID, ok := brandIDParam(c)
+	if !ok {
+		return
+	}
+	id, ok := resourceIDParam(c)
+	if !ok {
+		return
+	}
+	file, err := h.resources.OpenThumbnail(c.Request.Context(), caller(c), brandID, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	defer file.Close()
+	stat, err := file.Stat()
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	// A file's thumbnail never changes, so it may be kept for a day.
+	c.DataFromReader(http.StatusOK, stat.Size(), "image/jpeg", file, map[string]string{
+		"X-Content-Type-Options":  "nosniff",
+		"Content-Security-Policy": fileCSP,
+		"Cache-Control":           "private, max-age=86400",
+	})
+}
+
 func (h *Handler) deleteResource(c *gin.Context) {
 	brandID, ok := brandIDParam(c)
 	if !ok {

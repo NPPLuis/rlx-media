@@ -12,6 +12,7 @@ func TestResourceKind(t *testing.T) {
 		{"IMAGE/JPEG", KindImage},
 		{"video/mp4", KindVideo},
 		{"audio/mpeg", KindAudio},
+		{"application/ogg", KindAudio},
 		{"text/plain; charset=utf-8", KindDocument},
 		{"application/pdf", KindDocument},
 		{"application/vnd.openxmlformats-officedocument.wordprocessingml.document", KindDocument},

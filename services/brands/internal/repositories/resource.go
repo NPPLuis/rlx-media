@@ -61,7 +61,8 @@ var kindPrefixes = []struct {
 }{
 	{KindImage, []string{"image/"}},
 	{KindVideo, []string{"video/"}},
-	{KindAudio, []string{"audio/"}},
+	// Ogg is sniffed as application/ogg and almost always holds sound.
+	{KindAudio, []string{"audio/", "application/ogg"}},
 	{KindDocument, []string{
 		"text/",
 		"application/pdf",
@@ -339,16 +340,31 @@ func (r *ResourceRepository) CountTags(ctx context.Context, resourceID uuid.UUID
 	return n, translate(err)
 }
 
-// StorageKeys returns the file keys of every resource of the brands.
+// StorageKeys returns the keys of every stored file of the brands' resources:
+// the files themselves and their thumbnails.
 func (r *ResourceRepository) StorageKeys(ctx context.Context, brandIDs ...uuid.UUID) ([]string, error) {
 	if len(brandIDs) == 0 {
 		return nil, nil
 	}
-	var keys []string
+	var rows []struct {
+		StorageKey   string
+		ThumbnailKey *string
+	}
 	err := r.db.WithContext(ctx).Model(&models.Resource{}).
+		Select("storage_key, thumbnail_key").
 		Where("brand_id IN ?", brandIDs).
-		Pluck("storage_key", &keys).Error
-	return keys, translate(err)
+		Scan(&rows).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	var keys []string
+	for _, row := range rows {
+		keys = append(keys, row.StorageKey)
+		if row.ThumbnailKey != nil {
+			keys = append(keys, *row.ThumbnailKey)
+		}
+	}
+	return keys, nil
 }
 
 func (r *ResourceRepository) rows(ctx context.Context) *gorm.DB {

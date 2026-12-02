@@ -88,6 +88,16 @@ type Resource struct {
 	FolderID   *uuid.UUID `gorm:"type:uuid"`
 	UploadedBy uuid.UUID  `gorm:"type:uuid"`
 	CreatedAt  time.Time
+	// What FFprobe found in a video, audio or image file. Each is nil when
+	// the file was not probed or the value does not apply (a still image
+	// has no duration, a sound has no size).
+	DurationMS *int64 `gorm:"column:duration_ms"`
+	Width      *int
+	Height     *int
+	HasVideo   *bool
+	HasAudio   *bool
+	// ThumbnailKey names a JPEG frame of a video in storage.
+	ThumbnailKey *string
 }
 
 // Folder groups files of a brand. Folders nest; ParentID is nil for a folder
