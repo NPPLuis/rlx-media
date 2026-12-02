@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The gallery service publishes designs as public templates with search, filters, likes and copies into a brand; its web pages are not built yet. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -18,7 +18,7 @@ You save your brand once. After that you edit video and illustrations directly i
 - **MCP connections.** The app connects to MCP servers, so the AI assistant can use external tools and act in the editor on its own, for example "cut the pauses and add the logo at the end".
 - **Brands** (available). Each brand has a name, a logo, a color scheme, a short description, a long description written in a Notion-style editor, files of any kind, and collaborators invited by email as editors or viewers. The dashboard shows every brand you work on in a grid, with totals for all of them or for the one you select.
 - **Media library** (available). Each brand's Files page: upload files into folders, rename and move files and folders, tag and untag files, and search the library by name with filters for type, tag and author and a choice of sort. The rules are in the [brands service README](services/brands/README.md#the-media-library).
-- **Templates and public gallery.** Work can be published as templates that others can view, like and copy.
+- **Templates and public gallery** (service available, pages planned). A design can be published as a template with a title, a category and tags. Anyone can browse and search the templates and filter them by type, category, brand, tag and author; members like them and copy them into their own brands as new designs. The rules are in the [gallery service README](services/gallery/README.md).
 - **Other tools.** Resizing for social network formats, background removal and version history.
 
 ## Users and access
@@ -41,7 +41,7 @@ Templates, brands and files can be:
 - **filtered** by type, brand, tag and author,
 - **sorted** by date, alphabetically or by popularity.
 
-Lists are paginated. The landing page shows the newest and the most liked templates, plus the main categories.
+Lists are paginated. The landing page will show the newest and the most liked templates, plus the main categories.
 
 Forms are validated in both the frontend and the backend, with rules for each data type. A clip cannot end before it starts, and a color has to be a valid hex code.
 
@@ -57,6 +57,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 | **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
 | **brands** | `services/brands/` | Brands, their logos, colors, descriptions, collaborators and media library (files, folders and tags). Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
+| **gallery** | `services/gallery/` | Templates published from designs, their likes and copy counts. Keeps copies of accounts, brands, memberships and designs from the other services' events. See [its README](services/gallery/README.md). |
 | **Kafka** | `docker-compose.yml` | The event bus between services. |
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
@@ -79,10 +80,12 @@ devbox run up
 | http://localhost:8081 | auth service |
 | http://localhost:8082 | brands service |
 | http://localhost:8083 | designs service |
+| http://localhost:8084 | gallery service |
 | `localhost:29092` | Kafka, from the host |
 | `localhost:5433` | auth database (user `auth`, password `auth`) |
 | `localhost:5435` | brands database (user `brands`, password `brands`) |
 | `localhost:5436` | designs database (user `designs`, password `designs`) |
+| `localhost:5437` | gallery database (user `gallery`, password `gallery`) |
 
 An administrator is created on first start: `admin@rlxmedia.local` with the password `admin-password`. These and the other development defaults can be overridden in a `.env` file; see `.env.example`.
 
@@ -93,6 +96,7 @@ devbox run infra   # Kafka and the databases
 devbox run auth    # auth service on :8081
 devbox run brands  # brands service on :8082
 devbox run designs # designs service on :8083
+devbox run gallery # gallery service on :8084
 devbox run web     # Next.js dev server on :3000
 ```
 

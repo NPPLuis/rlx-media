@@ -1,6 +1,6 @@
 # designs service
 
-Designs for rlx media: the documents of the design editor, each made for one brand. It owns the `designs` PostgreSQL database, publishes every design change to Kafka and reads the brand events of the brands service to know who may open which brand's designs.
+Designs for rlx media: the documents of the design editor, each made for one brand. It owns the `designs` PostgreSQL database, publishes every design change to Kafka and reads the brand events of the brands service to know who may open which brand's designs. A design can be a copy of a template from the [gallery service](../gallery/README.md).
 
 ## Layout
 
@@ -36,7 +36,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | --- | --- | --- | --- |
 | `GET` | `/healthz` | anyone | Liveness check. |
 | `GET` | `/brands/:brandId/designs` | viewer | The brand's designs, without their documents. Query: `q`, `sort`, `page`, `per_page`. |
-| `POST` | `/brands/:brandId/designs` | editor | Create a design. Body: `name`, `width`, `height`, optional `document`. |
+| `POST` | `/brands/:brandId/designs` | editor | Create a design. Body: `name`, `width`, `height`, optional `document` and `template_id`. |
 | `GET` | `/designs/:id` | viewer | One design with its document. |
 | `PATCH` | `/designs/:id` | editor | Body: `version`, and any of `name`, `width`, `height`, `document`. |
 | `DELETE` | `/designs/:id` | editor | Delete the design. |
@@ -53,6 +53,7 @@ A design in a list:
   "width": 1080,
   "height": 1920,
   "version": 7,
+  "template_id": null,
   "created_by": "01a21c3a-bcfd-7570-a85d-f17e0326d932",
   "updated_by": "01a21c3a-bcfd-7570-a85d-f17e0326d932",
   "created_at": "2026-11-29T14:02:11.418203Z",
@@ -61,6 +62,10 @@ A design in a list:
 ```
 
 A single design adds `document`.
+
+### Copies of templates
+
+To copy a gallery template into a brand, the client reads the template from the gallery service and creates a design with its size and document, passing the template's ID as `template_id`. The designs service stores the ID as given and does not look the template up; it only says where the design came from. It is sent with every event of the design, and the gallery service counts the copy from `design.created`.
 
 ### Saving
 
@@ -73,6 +78,7 @@ Concurrent saves of one design are serialized on its row, and the write itself i
 - **Name:** 1 to 100 characters, not blank. Surrounding spaces are trimmed.
 - **Width, height:** whole pixels from 1 to 10000.
 - **Document:** a JSON object of at most 2 MiB, the editor's scene. The service stores it as sent and does not interpret it. It defaults to `{}`.
+- **Template ID:** an ID, or absent. It cannot be changed later.
 - A request body larger than the document limit plus 64 KiB gets `413 body_too_large`.
 
 ## Events
@@ -83,7 +89,7 @@ The service publishes to the Kafka topic `designs.designs`. The message key is t
 
 | Type | When | `data` |
 | --- | --- | --- |
-| `design.created` | A design is created. | `id`, `brand_id`, `name`, `width`, `height`, `version`, `updated_at` |
+| `design.created` | A design is created. | `id`, `brand_id`, `name`, `width`, `height`, `version`, `template_id` (or `null`), `created_by`, `updated_at` |
 | `design.updated` | A save changes the design. | The same fields, after the change. |
 | `design.deleted` | A design is deleted, or its brand is. | The same fields, as they were. |
 
