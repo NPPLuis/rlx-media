@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeftIcon,
   CombineIcon,
@@ -20,8 +21,9 @@ import {
 } from "lucide-react";
 
 import { saveProject } from "@/app/video/actions";
+import { startExport } from "@/app/video/export-actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +60,7 @@ import {
   type Timeline,
   type TrackKind,
 } from "@/lib/video/timeline";
+import { exportsPath } from "@/lib/video/exports";
 import type { Frame } from "@/lib/video/projects";
 import { cn } from "@/lib/utils";
 
@@ -460,6 +463,36 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [save]);
 
+  // Exporting -----------------------------------------------------------------------
+
+  const router = useRouter();
+  const [exporting, setExporting] = useState(false);
+
+  // The export renders the saved version, so whatever is unsaved goes first.
+  const exportVideo = useCallback(async () => {
+    if (readOnly || exporting) return;
+    setExporting(true);
+    setNotice("");
+    clearTimeout(timer.current);
+    let saved = false;
+    for (let i = 0; i < 50 && !saved; i++) {
+      if (inFlight.current) await new Promise((r) => setTimeout(r, 200));
+      else if (!(saved = await flush()) && !inFlight.current) break;
+    }
+    if (!saved) {
+      setExporting(false);
+      setNotice("The video could not be saved, so it was not exported");
+      return;
+    }
+    const result = await startExport(brand.id, project.id, version.current);
+    if (!result.ok) {
+      setExporting(false);
+      setNotice(result.message);
+      return;
+    }
+    router.push(exportsPath(brand.id, project.id));
+  }, [brand.id, exporting, flush, project.id, readOnly, router]);
+
   const saveText =
     save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
 
@@ -494,16 +527,32 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             Reload
           </Button>
         )}
-        {!readOnly && (
-          <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
-              <Undo2Icon />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {!readOnly && (
+            <>
+              <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
+                <Undo2Icon />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
+                <Redo2Icon />
+              </Button>
+            </>
+          )}
+          <Link href={exportsPath(brand.id, project.id)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            Exports
+          </Link>
+          {!readOnly && (
+            <Button
+              size="sm"
+              title="Save and render the video to an MP4 file"
+              disabled={total === 0 || exporting || save.blocked === true}
+              aria-busy={exporting}
+              onClick={() => void exportVideo()}
+            >
+              {exporting ? "Exporting" : "Export"}
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
-              <Redo2Icon />
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
       </header>
       {save.status === "error" && (
         <p role="alert" className="border-b px-4 py-2 text-xs text-destructive sm:hidden">

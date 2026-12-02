@@ -1,6 +1,7 @@
-// Hands a file from the brands service to the browser. The browser never
-// talks to the service, so logos and downloads come through the web server
-// with the member's token attached here.
+// Hands a file from a service to the browser. The browser never talks to the
+// services, so logos and downloads come through the web server with the
+// member's token attached here. Files come from the brands service unless
+// another fetcher is given (the video service's exports).
 
 import { NextResponse } from "next/server";
 
@@ -32,6 +33,7 @@ export async function passThrough(
   cookies: { get(name: string): { value: string } | undefined },
   path: string,
   incoming?: Headers,
+  fetchFile: (path: string, token: string, headers: Record<string, string>) => Promise<Response | null> = brandsFile,
 ) {
   const token = cookies.get(ACCESS_COOKIE)?.value;
   if (!token) return new NextResponse(null, { status: 401 });
@@ -41,7 +43,7 @@ export async function passThrough(
     const value = incoming?.get(name);
     if (value) headers[name] = value;
   }
-  const upstream = await brandsFile(path, token, headers);
+  const upstream = await fetchFile(path, token, headers);
   if (!upstream) return new NextResponse(null, { status: 502 });
   if (!passed.has(upstream.status)) return new NextResponse(null, { status: upstream.status === 401 ? 401 : 404 });
 
