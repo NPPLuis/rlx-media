@@ -1,10 +1,18 @@
 # web
 
-The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, profiles, account settings and the admin area.
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the public gallery, profiles, account settings and the admin area.
 
 ### Profiles
 
 `/u/[id]` is a member's profile, open to visitors too: picture, name, bio, join date, follower and following counts, and the followers and following lists (`?list=following`, `?page=2`). The button next to the name follows, asks to follow a private profile, withdraws a pending request or unfollows; visitors get a link to sign in, and the owner a link to account settings. A private profile shows only the name, picture and counts until the viewer's request is accepted. On their own private profile the owner also sees the requests waiting on them (`?list=requests`) to accept or decline, and can remove followers. The account menu links to your own profile. The rules for what to show are in `src/lib/auth/profiles.ts`, with unit tests.
+
+### Gallery
+
+`/gallery` is the public gallery of templates, open to visitors, 24 per page. Search by title, description or tag (`?q=`), filter by category (`?category=post`, `story`, `banner`, `presentation`, `print`, `other`) and tag (`?tag=`), and sort by date, likes, copies or title (`?sort=`, the values the gallery service accepts). A template's page links to its brand's templates (`?brand=<id>`) and its author's (`?author=<account id>`); those two filters show above the grid with a button to remove them. `?type=design` is accepted too, though designs are the only type so far. All of it lives in the URL, and changing a filter starts again at page one. Every page header links to the gallery.
+
+`/gallery/[id]` shows one template large, with its category, description, brand, author, date, size, likes, copies and tags. Members like it and copy it into a brand they own or edit, which creates a design from it in the designs service and opens it in the Design app; visitors get a link to sign in. Those who may change the template also get a link to the design it came from.
+
+The previews are drawn in the browser from the template's document with the Design app's own node renderer. A listing from the gallery service has no documents, so the web server reads each template on the page in parallel, and leaves out a document over 256 KB, which then shows as an empty artboard. Images placed from the template brand's files cannot be shown: a brand's files are open only to its people. They show as gray boxes of the same size and place, and the page says so. A copy into the template's own brand keeps the images; a copy into any other brand keeps the gray boxes instead, as rectangles to replace with that brand's images. The query rules and the document handling are in `src/lib/gallery/templates.ts`, with unit tests, and the Server Actions in `src/app/gallery/actions.ts`.
 
 ### Admin area
 
@@ -42,6 +50,7 @@ devbox run infra    # Kafka and the databases
 devbox run auth     # auth service on :8081
 devbox run brands   # brands service on :8082
 devbox run designs  # designs service on :8083
+devbox run gallery  # gallery service on :8084
 devbox run web      # this app on :3000
 ```
 
@@ -52,11 +61,12 @@ devbox run web      # this app on :3000
 | `AUTH_SERVICE_URL` | `http://localhost:8081` | Where the auth service is. |
 | `BRANDS_SERVICE_URL` | `http://localhost:8082` | Where the brands service is. |
 | `DESIGNS_SERVICE_URL` | `http://localhost:8083` | Where the designs service is. |
+| `GALLERY_SERVICE_URL` | `http://localhost:8084` | Where the gallery service is. |
 | `SESSION_COOKIE_SECURE` | `true` in production | Set to `false` to serve the session cookies over plain http. |
 
 ## How it talks to the backend
 
-The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile pages, which visitors see too. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos and file downloads go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers.
+The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile and gallery pages, which visitors see too. The gallery is read with the member's token when there is one, so likes and edit rights show, and without it when the service no longer accepts it. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos and file downloads go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers.
 
 Uploads go through Server Actions, whose body limit is raised to 26 MB in `next.config.ts` for files of up to 25 MB.
 
