@@ -14,6 +14,12 @@ Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigat
 
 Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen.
 
+### Files
+
+`/dashboard/brands/[id]/files` is the brand's media library. It opens at the top of the library with its folders first, then its files, 20 files per page; a folder opens with `?folder=<id>` and breadcrumbs lead back up. Searching by file name (`?q=`) or filtering by type (`?type=image`, `video`, `audio`, `document`, `other`), tag (`?tag=`) or the person who added the file (`?author=<account id>`) covers the whole library and shows each file's folder; `?sort=` takes the file sorts the brands service accepts. All of it lives in the URL, and changing a filter starts again at page one. A file's tags link to that tag's filter.
+
+Editors and owners upload into the folder they are in, create folders there, and use each row's menu to rename, move or delete a file and to add or remove its tags, or to rename, move or delete a folder. A folder can only be deleted once it is empty, and a folder cannot be moved into itself or a folder inside it. Viewers browse, search and download. The query rules, the folder tree and the name and tag checks are in `src/lib/brands/library.ts`, with unit tests, and the Server Actions in `src/app/dashboard/brands/library-actions.ts`.
+
 ### The Design editor
 
 A vector editor drawn as SVG with no canvas library. The code is in `src/components/design/editor/`, and the document model and geometry are in `src/lib/design/scene.ts`, which has unit tests (`npm test`).
