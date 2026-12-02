@@ -32,6 +32,7 @@ func TestSampleDataIsConsistent(t *testing.T) {
 	}
 
 	brandNames := map[string]bool{}
+	titles := map[string]bool{}
 	for _, b := range brands {
 		t.Run(b.Name, func(t *testing.T) {
 			if brandNames[b.Name] {
@@ -97,8 +98,55 @@ func TestSampleDataIsConsistent(t *testing.T) {
 				if d.Name == "" || utf8.RuneCountInString(d.Name) > 100 {
 					t.Errorf("design name %q", d.Name)
 				}
+				if d.Template != nil {
+					checkTemplate(t, d, emails, titles)
+				}
 			}
 		})
+	}
+	if len(titles) == 0 {
+		t.Error("no design is published to the gallery")
+	}
+}
+
+var (
+	categories = map[string]bool{"post": true, "story": true, "banner": true, "presentation": true, "print": true, "other": true}
+	// galleryTag is the gallery service's rule for a normalized tag.
+	galleryTag = regexp.MustCompile(`^[\p{Ll}\p{N}_-]+( [\p{Ll}\p{N}_-]+)*$`)
+)
+
+// checkTemplate holds a sample template to the gallery's validation, and its
+// likes to accounts that exist.
+func checkTemplate(t *testing.T, d design, emails, titles map[string]bool) {
+	t.Helper()
+	tpl := d.Template
+	if titles[tpl.Title] {
+		t.Errorf("template title %q used twice", tpl.Title)
+	}
+	titles[tpl.Title] = true
+	if n := utf8.RuneCountInString(strings.TrimSpace(tpl.Title)); n < 1 || n > 100 {
+		t.Errorf("template %s: title length %d", d.Name, n)
+	}
+	if utf8.RuneCountInString(tpl.Description) > 1000 {
+		t.Errorf("template %s: description too long", d.Name)
+	}
+	if !categories[tpl.Category] {
+		t.Errorf("template %s: category %q", d.Name, tpl.Category)
+	}
+	if len(tpl.Tags) > 10 {
+		t.Errorf("template %s: %d tags", d.Name, len(tpl.Tags))
+	}
+	for _, tag := range tpl.Tags {
+		if n := utf8.RuneCountInString(tag); n > 40 || !galleryTag.MatchString(tag) {
+			t.Errorf("template %s: tag %q", d.Name, tag)
+		}
+	}
+	liked := map[string]bool{}
+	for _, email := range tpl.Likes {
+		if !emails[email] || liked[email] {
+			t.Errorf("template %s: like by %s, not a sample account or listed twice", d.Name, email)
+		}
+		liked[email] = true
 	}
 }
 

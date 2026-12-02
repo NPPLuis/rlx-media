@@ -64,6 +64,18 @@ type design struct {
 	Footer string
 	// Image is the name of one of the brand's files to place, or empty.
 	Image string
+	// Template, when set, publishes the design to the gallery.
+	Template *template
+}
+
+// template is how a sample design is published to the gallery. Likes are the
+// emails of the accounts that like it, added once when it is published.
+type template struct {
+	Title       string
+	Category    string
+	Description string
+	Tags        []string
+	Likes       []string
 }
 
 // brand is a sample brand with everything that hangs off it.
@@ -151,8 +163,8 @@ var brands = []brand{
 			{Name: "autumn-menu.txt", By: "elena.radu@example.com", Kind: textFile, Text: "Autumn menu\n\nFilter of the week\nCortado\nCardamom bun\nOat flat white\nHot chocolate with Ember spice\n"},
 		},
 		Designs: []design{
-			{Name: "Autumn roast, story", By: "elena.radu@example.com", Layout: storyLayout, Title: "Autumn roast", Body: "Washed coffees from Ethiopia and Colombia, roasted every Thursday", Footer: "Northwind Coffee, Oslo", Image: "pattern.png"},
-			{Name: "Opening hours, square post", By: "sara.lindqvist@example.com", Layout: squareLayout, Title: "Open every day", Body: "Weekdays 7 to 18, weekends 9 to 17", Footer: "Northwind Coffee"},
+			{Name: "Autumn roast, story", By: "elena.radu@example.com", Layout: storyLayout, Title: "Autumn roast", Body: "Washed coffees from Ethiopia and Colombia, roasted every Thursday", Footer: "Northwind Coffee, Oslo", Image: "pattern.png", Template: &template{Title: "Autumn roast story", Category: "story", Description: "A story for a seasonal coffee, with a pattern across the top and room for two lines about the roast.", Tags: []string{"coffee", "autumn", "seasonal"}, Likes: []string{"mihai.popescu@example.com", "ioana.stan@example.com", "tom.becker@example.com"}}},
+			{Name: "Opening hours, square post", By: "sara.lindqvist@example.com", Layout: squareLayout, Title: "Open every day", Body: "Weekdays 7 to 18, weekends 9 to 17", Footer: "Northwind Coffee", Template: &template{Title: "Opening hours post", Category: "post", Description: "A square post for opening hours on a dark background, with one accent circle.", Tags: []string{"opening hours", "cafe"}, Likes: []string{"elena.radu@example.com"}}},
 		},
 	},
 	{
@@ -185,8 +197,8 @@ var brands = []brand{
 			{Name: "service-checklist.txt", By: "mihai.popescu@example.com", Kind: textFile, Text: "Spring service checklist\n\nBrakes: pads, cables, adjustment\nGears: indexing, chain wear\nWheels: true, spoke tension, tyres\nBearings: headset, bottom bracket, hubs\nFull clean and chain lube\n"},
 		},
 		Designs: []design{
-			{Name: "Spring service, portrait post", By: "elena.radu@example.com", Layout: portraitLayout, Title: "Spring service", Body: "Brakes, gears, wheels and a full clean in one visit", Footer: "Lumen Cycling, Cluj", Image: "pattern.png"},
-			{Name: "Repair video cover", By: "mihai.popescu@example.com", Layout: wideLayout, Title: "Fixing a slipping chain", Body: "A worn chain and cassette, replaced in ten minutes", Footer: "Lumen Cycling"},
+			{Name: "Spring service, portrait post", By: "elena.radu@example.com", Layout: portraitLayout, Title: "Spring service", Body: "Brakes, gears, wheels and a full clean in one visit", Footer: "Lumen Cycling, Cluj", Image: "pattern.png", Template: &template{Title: "Seasonal service post", Category: "post", Description: "A portrait post with a light panel for an offer and a short line under it.", Tags: []string{"service", "spring", "seasonal"}, Likes: []string{"sara.lindqvist@example.com", "ioana.stan@example.com"}}},
+			{Name: "Repair video cover", By: "mihai.popescu@example.com", Layout: wideLayout, Title: "Fixing a slipping chain", Body: "A worn chain and cassette, replaced in ten minutes", Footer: "Lumen Cycling", Template: &template{Title: "Video cover", Category: "banner", Description: "A wide cover for a how-to video, with the title on the left and a colored band on the right.", Tags: []string{"video", "how-to"}, Likes: []string{"elena.radu@example.com", "tom.becker@example.com"}}},
 		},
 	},
 	{
@@ -220,7 +232,7 @@ var brands = []brand{
 			{Name: "reading-nights.txt", By: "ioana.stan@example.com", Kind: textFile, Text: "Reading nights\n\nEvery second Thursday at 19:00.\nDoors open at 18:30.\nFree entry, seats for 30 people.\n"},
 		},
 		Designs: []design{
-			{Name: "Reading night, story", By: "tom.becker@example.com", Layout: storyLayout, Title: "Reading night", Body: "A local author reads from a new novel. Thursday at 19:00", Footer: "Harbor Books, Constanța", Image: "pattern.png"},
+			{Name: "Reading night, story", By: "tom.becker@example.com", Layout: storyLayout, Title: "Reading night", Body: "A local author reads from a new novel. Thursday at 19:00", Footer: "Harbor Books, Constanța", Image: "pattern.png", Template: &template{Title: "Event night story", Category: "story", Description: "A story announcing an evening event, with the date and time in the body.", Tags: []string{"event", "books"}, Likes: []string{"elena.radu@example.com"}}},
 			{Name: "New arrivals, square post", By: "ioana.stan@example.com", Layout: squareLayout, Title: "New on the shelves", Body: "Fresh second-hand finds in Romanian and English", Footer: "Harbor Books"},
 		},
 	},
@@ -252,7 +264,7 @@ var brands = []brand{
 			{Name: "project-brief.txt", By: "tom.becker@example.com", Kind: textFile, Text: "Project brief\n\nClient:\nWhat is being made:\nWhere it will be used:\nSizes:\nDeadline:\nReferences:\n"},
 		},
 		Designs: []design{
-			{Name: "Portfolio cover", By: "tom.becker@example.com", Layout: wideLayout, Title: "Fieldnote Studio", Body: "Packaging, maps and posters, drawn by hand in Berlin", Footer: "Portfolio", Image: "pattern.png"},
+			{Name: "Portfolio cover", By: "tom.becker@example.com", Layout: wideLayout, Title: "Fieldnote Studio", Body: "Packaging, maps and posters, drawn by hand in Berlin", Footer: "Portfolio", Image: "pattern.png", Template: &template{Title: "Portfolio cover", Category: "presentation", Description: "The first slide of a portfolio, with the studio name, a short line and an image on the right.", Tags: []string{"portfolio", "illustration"}}},
 		},
 	},
 }
