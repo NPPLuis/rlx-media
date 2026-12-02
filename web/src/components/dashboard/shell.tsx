@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 
+import { AccountMenu } from "@/components/site/account-menu";
 import { Wordmark } from "@/components/site/wordmark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAccount } from "@/lib/auth/session";
 
-import { AccountMenu } from "./account-menu";
 
 export function Shell({ children }: { children: ReactNode }) {
   return (
@@ -22,5 +22,5 @@ export function Shell({ children }: { children: ReactNode }) {
 
 async function Account() {
   const { account } = await requireAccount();
-  return <AccountMenu name={account.name} email={account.email} />;
+  return <AccountMenu id={account.id} name={account.name} email={account.email} />;
 }

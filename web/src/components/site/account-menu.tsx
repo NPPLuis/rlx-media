@@ -14,9 +14,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { profilePath } from "@/lib/auth/profiles";
 import { initials } from "@/lib/initials";
 
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+export function AccountMenu({ id, name, email }: { id: string; name: string; email: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -35,6 +36,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/dashboard" />}>Brands</DropdownMenuItem>
+        <DropdownMenuItem render={<Link href={profilePath(id)} />}>Profile</DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/dashboard/account" />}>Account settings</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => signOut()}>Sign out</DropdownMenuItem>

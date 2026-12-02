@@ -51,3 +51,17 @@ export const requireAccount = cache(async (): Promise<{ account: Account; token:
   }
   throw new Error(result.error.message);
 });
+
+/**
+ * The signed-in account, or null for a visitor, on pages that both can see.
+ * A token the auth service no longer accepts counts as a visitor; the proxy
+ * renews or clears it on the next request.
+ */
+export const optionalAccount = cache(async (): Promise<{ account: Account; token: string } | null> => {
+  const token = await getAccessToken();
+  if (!token) return null;
+  const result = await authRequest<Account>("/users/me", { token });
+  if (result.ok) return { account: result.data, token };
+  if (result.status === 401) return null;
+  throw new Error(result.error.message);
+});
