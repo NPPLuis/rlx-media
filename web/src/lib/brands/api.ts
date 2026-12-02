@@ -75,11 +75,11 @@ export async function brandsRequest<T>(path: string, options?: RequestOptions): 
 }
 
 /** Fetches a file from the service as is, for a Route Handler to pass on. */
-export async function brandsFile(path: string, token: string): Promise<Response | null> {
+export async function brandsFile(path: string, token: string, headers: Record<string, string> = {}): Promise<Response | null> {
   try {
     return await fetch(`${BRANDS_SERVICE_URL}${path}`, {
       cache: "no-store",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...headers, Authorization: `Bearer ${token}` },
     });
   } catch {
     return null;

@@ -135,7 +135,7 @@ FFprobe and FFmpeg run with a timeout of one minute, read only local files (`-pr
 
 Files are stored in `STORAGE_DIR` under names the service generates, never under the client's file name. A file is written before its database row and removed again if the row cannot be saved; a deleted file is removed after the deletion commits.
 
-Logos, downloads and thumbnails are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG with a script inside cannot run it even when opened directly. Downloads are always `Content-Disposition: attachment`.
+Logos, downloads and thumbnails are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG with a script inside cannot run it even when opened directly. Downloads are always `Content-Disposition: attachment`. A download answers `Range` requests with `206 Partial Content` (and `If-Modified-Since` against the upload time with `304`), so a video can be streamed and sought in by the video editor without fetching all of it.
 
 ## Events
 
