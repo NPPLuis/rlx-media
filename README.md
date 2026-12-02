@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -45,7 +45,7 @@ Lists are paginated. The landing page shows the newest and the most liked templa
 
 Forms are validated in both the frontend and the backend, with rules for each data type. A clip cannot end before it starts, and a color has to be a valid hex code.
 
-The database ships with realistic seed data.
+`devbox run seed` fills a running stack with sample data; see [Sample data](#sample-data).
 
 ## Architecture
 
@@ -100,11 +100,26 @@ Other scripts:
 
 | Script | What it does |
 | --- | --- |
-| `devbox run test` | Vet and test the Go services. Tests that need PostgreSQL are skipped. |
+| `devbox run test` | Vet and test the Go services and the seed program. Tests that need PostgreSQL are skipped. |
 | `devbox run test-db` | Run every service's tests, including those against a real PostgreSQL. Starts the databases if they are not running; each test uses a throwaway database. |
+| `devbox run seed` | Fill the running stack with sample data. |
 | `devbox run lint` | Lint the web app. |
 | `devbox run logs` | Follow the container logs. |
 | `devbox run down` | Stop the containers. |
+
+## Sample data
+
+With the stack running, `devbox run seed` adds five sample members and four brands (Northwind Coffee, Lumen Cycling, Harbor Books and Fieldnote Studio), each with a logo, colors, a short and a long description, files, collaborators and designs. The program in `tools/seed` goes through the services' HTTP APIs like any other client, so every change emits its events and the brands and designs services fill their copies from Kafka.
+
+| Email | Name | Profile |
+| --- | --- | --- |
+| `sara.lindqvist@example.com` | Sara Lindqvist | public, owns Northwind Coffee |
+| `mihai.popescu@example.com` | Mihai Popescu | public, owns Lumen Cycling |
+| `ioana.stan@example.com` | Ioana Stan | private, owns Harbor Books |
+| `tom.becker@example.com` | Tom Becker | private, owns Fieldnote Studio |
+| `elena.radu@example.com` | Elena Radu | public, editor or viewer on three brands |
+
+They all sign in with the password `sample-password`, or the value of `SEED_PASSWORD` when it is set. Running the seed again signs in instead of registering and adds only what is missing: a brand, logo, text, collaborator, file or design that is already there is left as it is, so later edits are kept. If one of these emails is already registered with another password, the seed stops and says so. The service addresses come from `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`.
 
 ## Tech stack
 
