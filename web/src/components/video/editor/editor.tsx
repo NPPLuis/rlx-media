@@ -46,16 +46,20 @@ import {
   removeTrack,
   renameTrack,
   setTrackFlag,
+  transitionRoom,
   trimItem,
+  updateClip,
   updateText,
   zoomStep,
   ZOOM_LEVELS,
+  type ClipChange,
   type TextChange,
   type Timeline,
   type TrackKind,
 } from "@/lib/video/timeline";
 import { cn } from "@/lib/utils";
 
+import { ClipPanel } from "./clip-panel";
 import { useHistory } from "./history";
 import { MediaPanel } from "./media-panel";
 import { Preview, type TextMove } from "./preview";
@@ -299,6 +303,13 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     [history, selected],
   );
 
+  const changeClip = useCallback(
+    (change: ClipChange) => {
+      if (selected) history.commit((t) => updateClip(t, selected, change));
+    },
+    [history, selected],
+  );
+
   const { begin, preview, end } = history;
   const liveText = useMemo<LiveEdit>(
     () => ({
@@ -516,6 +527,16 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               readOnly={readOnly}
               onChange={changeText}
               live={liveText}
+              onClose={() => setSelected(null)}
+            />
+          ) : selectedItem?.item.type === "clip" ? (
+            <ClipPanel
+              item={selectedItem.item}
+              trackKind={selectedItem.track.kind}
+              name={names.get(selectedItem.item.resource_id) ?? (available.has(selectedItem.item.resource_id) ? "" : null)}
+              room={transitionRoom(timeline, selectedItem.item.id)}
+              readOnly={readOnly}
+              onChange={changeClip}
               onClose={() => setSelected(null)}
             />
           ) : (

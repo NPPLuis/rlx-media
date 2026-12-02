@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-import { fadeLevel, itemAt, sourceTime, type Clip, type TextItem, type Timeline, type Track } from "@/lib/video/timeline";
+import {
+  fadeLevel,
+  itemAt,
+  sourceTime,
+  transitionAt,
+  transitionLooks,
+  type Clip,
+  type Look,
+  type TextItem,
+  type Timeline,
+  type Track,
+} from "@/lib/video/timeline";
 import { cn } from "@/lib/utils";
 
 export const fileUrl = (brandId: string, resourceId: string) =>
@@ -123,30 +134,40 @@ export function Preview({ brandId, timeline, width, height, time, playing, avail
               />
             );
           }
-          if (!available.has(item.resource_id)) return null;
-          if (item.media === "image") {
-            return (
-              // eslint-disable-next-line @next/next/no-img-element -- a brand file through the web server, sized by the frame
-              <img
-                key={track.id}
-                src={fileUrl(brandId, item.resource_id)}
-                alt=""
-                className="absolute inset-0 size-full object-contain"
-                style={{ zIndex: i }}
-              />
-            );
-          }
+          // During a transition the clip before it stays on its last frame
+          // underneath, for the kinds that come from it.
+          const state = transitionAt(track, time);
+          const looks = state ? transitionLooks(state.kind, state.progress) : null;
+          const previous = state?.previous && looks?.outgoing ? state.previous : null;
           return (
-            <ClipPlayer
-              key={`${track.id}-${item.resource_id}`}
-              brandId={brandId}
-              clip={item}
-              track={track}
-              time={time}
-              playing={playing}
-              visual
-              z={i}
-            />
+            <Fragment key={track.id}>
+              {previous && (
+                <ClipLayer
+                  // The element that played the clip before keeps showing it, unless the same file comes in.
+                  key={`${previous.resource_id}${previous.resource_id === item.resource_id ? "-out" : ""}`}
+                  brandId={brandId}
+                  clip={previous}
+                  track={track}
+                  time={previous.end - 1}
+                  playing={false}
+                  hold
+                  available={available}
+                  z={i}
+                  look={looks?.outgoing ?? undefined}
+                />
+              )}
+              <ClipLayer
+                key={item.resource_id}
+                brandId={brandId}
+                clip={item}
+                track={track}
+                time={time}
+                playing={playing}
+                available={available}
+                z={i}
+                look={looks?.incoming}
+              />
+            </Fragment>
           );
         })}
       </div>
@@ -160,6 +181,32 @@ function SoundTrack({ brandId, track, time, playing, available }: { brandId: str
   return <ClipPlayer key={item.resource_id} brandId={brandId} clip={item} track={track} time={time} playing={playing} z={0} />;
 }
 
+type LayerProps = {
+  brandId: string;
+  clip: Clip;
+  track: Track;
+  time: number;
+  playing: boolean;
+  /** Silent, on the frame at `time`: the clip before a transition. */
+  hold?: boolean;
+  available: Set<string>;
+  z: number;
+  look?: Look;
+};
+
+/** A clip on a video track: its picture, drawn with the look of a transition when one is playing. */
+function ClipLayer({ available, ...props }: LayerProps) {
+  const { brandId, clip, z, look } = props;
+  if (!available.has(clip.resource_id)) return null;
+  if (clip.media === "image") {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a brand file through the web server, sized by the frame
+      <img src={fileUrl(brandId, clip.resource_id)} alt="" className="absolute inset-0 size-full object-contain" style={{ zIndex: z, ...look }} />
+    );
+  }
+  return <ClipPlayer {...props} visual />;
+}
+
 /** One media element following the clock. */
 function ClipPlayer({
   brandId,
@@ -167,17 +214,11 @@ function ClipPlayer({
   track,
   time,
   playing,
+  hold = false,
   visual = false,
   z,
-}: {
-  brandId: string;
-  clip: Clip;
-  track: Track;
-  time: number;
-  playing: boolean;
-  visual?: boolean;
-  z: number;
-}) {
+  look,
+}: Omit<LayerProps, "available"> & { visual?: boolean }) {
   const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
 
   useEffect(() => {
@@ -185,8 +226,8 @@ function ClipPlayer({
     if (!element) return;
     const target = sourceTime(clip, time) / 1000;
     // HTML media plays at most at full volume; louder clips are louder only in the export.
-    element.volume = Math.min(1, Math.max(0, clip.volume ?? 1));
-    element.muted = !!track.muted;
+    element.volume = Math.min(1, Math.max(0, clip.volume ?? 1)) * fadeLevel(clip, time);
+    element.muted = !!track.muted || hold;
     if (!playing) {
       if (!element.paused) element.pause();
       if (Math.abs(element.currentTime - target) > 0.02) element.currentTime = target;
@@ -200,11 +241,11 @@ function ClipPlayer({
     } else if (Math.abs(element.currentTime - target) > DRIFT) {
       element.currentTime = target;
     }
-  }, [clip, track.muted, time, playing]);
+  }, [clip, track.muted, hold, time, playing]);
 
   const src = fileUrl(brandId, clip.resource_id);
   if (!visual) return <audio ref={ref} src={src} preload="auto" />;
-  return <video ref={ref} src={src} preload="auto" playsInline className="absolute inset-0 size-full object-contain" style={{ zIndex: z }} />;
+  return <video ref={ref} src={src} preload="auto" playsInline className="absolute inset-0 size-full object-contain" style={{ zIndex: z, ...look }} />;
 }
 
 function TextLayer({

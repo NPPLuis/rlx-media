@@ -223,11 +223,12 @@ const TimelineItem = memo(function TimelineItem({
 }) {
   const left = (item.start / 1000) * scale;
   const width = Math.max(4, ((item.end - item.start) / 1000) * scale);
+  const transition = item.type === "clip" ? item.transition : undefined;
   return (
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={`${label}, ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${missing ? ", the file is missing" : ""}`}
+      aria-label={`${label}, ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${transition ? `, ${transition.kind} in over ${formatTime(transition.duration, true)}` : ""}${missing ? ", the file is missing" : ""}`}
       onClick={() => onSelect(item.id)}
       onPointerDown={(e) => onPress(e, item.id, "move")}
       className={cn(
@@ -238,6 +239,14 @@ const TimelineItem = memo(function TimelineItem({
       )}
       style={{ left, width }}
     >
+      {transition && (
+        // Marks how much of the clip its transition covers.
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 border-r border-dashed border-foreground/40"
+          style={{ width: Math.min(width, (transition.duration / 1000) * scale) }}
+        />
+      )}
       <span className="truncate text-xs font-medium">{missing ? "Missing file" : label}</span>
       <span className="truncate text-xs text-muted-foreground tabular-nums">{formatTime(item.end - item.start, true)}</span>
       {editable && width >= 24 && (
