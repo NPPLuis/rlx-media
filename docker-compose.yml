@@ -130,6 +130,37 @@ services:
       kafka:
         condition: service_healthy
 
+  gallery-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gallery
+      POSTGRES_PASSWORD: ${GALLERY_DB_PASSWORD:-gallery}
+      POSTGRES_DB: gallery
+    ports:
+      - "5437:5432"
+    volumes:
+      - gallery-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gallery -d gallery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  gallery:
+    build: ./services/gallery
+    environment:
+      PORT: 8084
+      DATABASE_URL: postgres://gallery:${GALLERY_DB_PASSWORD:-gallery}@gallery-db:5432/gallery?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+    ports:
+      - "8084:8084"
+    depends_on:
+      gallery-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   web:
     build: ./web
     environment:
@@ -151,3 +182,4 @@ volumes:
   brands-db-data:
   brands-files:
   designs-db-data:
+  gallery-db-data:

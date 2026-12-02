@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS outbox_events;
+DROP TABLE IF EXISTS processed_events;
+DROP TABLE IF EXISTS designs;
+DROP TABLE IF EXISTS brand_members;
+DROP TABLE IF EXISTS brands;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS template_copies;
+DROP TABLE IF EXISTS template_likes;
+DROP TABLE IF EXISTS template_tags;
+DROP TABLE IF EXISTS templates;
