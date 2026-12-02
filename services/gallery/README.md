@@ -33,7 +33,7 @@ A template is a snapshot of a design at the moment it was published: its size, i
 
 The service has no access to the designs database, so publishing and copying go through the web server, which holds the member's token:
 
-1. **Publish.** The web server reads the design from the designs service (`GET /designs/:id`) and sends its size and document to `POST /templates` with the design ID. The gallery checks, against its copy of the design events and brand memberships, that the design exists and that the caller is an editor or owner of its brand. A caller who could save that document into the design anyway gains nothing by sending another one.
+1. **Publish.** The web app's publishing page (`/design/<brand>/<design>/publish`) is where members do this. The web server reads the design from the designs service (`GET /designs/:id`) and sends its size and document to `POST /templates` with the design ID. The gallery checks, against its copy of the design events and brand memberships, that the design exists and that the caller is an editor or owner of its brand. A caller who could save that document into the design anyway gains nothing by sending another one.
 2. **Copy.** The web server reads the template here (`GET /templates/:id`) and creates a design from it in one of the member's brands with `POST /brands/:brandId/designs` on the designs service, passing `template_id`. The designs service checks the member's role on that brand. Its `design.created` event carries the `template_id`, and the gallery counts the copy from it. The web server replaces the template's images with gray boxes when the copy goes into another brand, since that brand cannot open the template brand's files.
 
 ### Who may do what

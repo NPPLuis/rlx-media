@@ -10,7 +10,9 @@ The Next.js app of rlx media: the landing page, sign-in and registration, the da
 
 `/gallery` is the public gallery of templates, open to visitors, 24 per page. Search by title, description or tag (`?q=`), filter by category (`?category=post`, `story`, `banner`, `presentation`, `print`, `other`) and tag (`?tag=`), and sort by date, likes, copies or title (`?sort=`, the values the gallery service accepts). A template's page links to its brand's templates (`?brand=<id>`) and its author's (`?author=<account id>`); those two filters show above the grid with a button to remove them. `?type=design` is accepted too, though designs are the only type so far. All of it lives in the URL, and changing a filter starts again at page one. Every page header links to the gallery.
 
-`/gallery/[id]` shows one template large, with its category, description, brand, author, date, size, likes, copies and tags. Members like it and copy it into a brand they own or edit, which creates a design from it in the designs service and opens it in the Design app; visitors get a link to sign in. Those who may change the template also get a link to the design it came from.
+`/gallery/[id]` shows one template large, with its category, description, brand, author, date, size, likes, copies and tags. Members like it and copy it into a brand they own or edit, which creates a design from it in the designs service and opens it in the Design app; visitors get a link to sign in. Those who may change the template (its author, an owner or editor of its brand, an administrator) also edit its title, description, category and tags in a dialog, unpublish it, and get links to the design it came from and to that design's publishing page.
+
+Publishing starts in the Design editor: the Export menu has a Gallery item, "Publish as a template", or "Manage the template" once the design is in the gallery. It saves any pending change first, then opens `/design/[brandId]/[designId]/publish`. That page shows the design as the gallery will show it and a form for the title (the design's name to start with), description, category (guessed from the artboard's shape) and tags, separated by commas; publishing opens the new template's gallery page. Once published, the same page shows the template with its likes and copies, edits its details, replaces its content with the design as it is saved now (a template is a snapshot, so later edits to the design stay out of the gallery until then), and unpublishes it. Viewers of the brand get a note that only owners and editors publish. The web server reads the saved design and sends its size and document to the gallery service, so what is published is always what the designs service holds. The form rules are in `src/lib/gallery/publishing.ts`, with unit tests.
 
 The previews are drawn in the browser from the template's document with the Design app's own node renderer. A listing from the gallery service has no documents, so the web server reads each template on the page in parallel, and leaves out a document over 256 KB, which then shows as an empty artboard. Images placed from the template brand's files cannot be shown: a brand's files are open only to its people. They show as gray boxes of the same size and place, and the page says so. A copy into the template's own brand keeps the images; a copy into any other brand keeps the gray boxes instead, as rectangles to replace with that brand's images. The query rules and the document handling are in `src/lib/gallery/templates.ts`, with unit tests, and the Server Actions in `src/app/gallery/actions.ts`.
 
@@ -20,7 +22,7 @@ The previews are drawn in the browser from the template's document with the Desi
 
 Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
 
-Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen.
+Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen, and `/design/[brandId]/[designId]/publish` puts the design in the gallery (see [Gallery](#gallery)).
 
 ### Files
 
@@ -38,6 +40,7 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Properties:** position, size, rotation, opacity, fill and stroke from the brand's colors or any hex code, corner radius, and font, weight, size, line height and alignment for text.
 - **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
 - **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
+- **Gallery:** editors publish the design as a template from the same menu; see [Gallery](#gallery).
 
 It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
 
