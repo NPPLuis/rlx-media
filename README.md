@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, follows in the auth service (no profile pages yet), and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -54,7 +54,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 | Part | Where | What it does |
 | --- | --- | --- |
 | **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages and account settings. Built with stock shadcn/ui in its dark theme. |
-| **auth** | `services/auth/` | Accounts, sign-in and roles. Publishes account events. See [its README](services/auth/README.md). |
+| **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
 | **brands** | `services/brands/` | Brands, their logos, colors, descriptions, files and collaborators. Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
 | **Kafka** | `docker-compose.yml` | The event bus between services. |

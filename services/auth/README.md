@@ -1,6 +1,6 @@
 # auth service
 
-Accounts, sign-in and roles for rlx media. It owns the `auth` PostgreSQL database and publishes every account change to Kafka.
+Accounts, sign-in, roles and follows for rlx media. It owns the `auth` PostgreSQL database and publishes every account and follow change to Kafka.
 
 ## Layout
 
@@ -8,7 +8,7 @@ Accounts, sign-in and roles for rlx media. It owns the `auth` PostgreSQL databas
 | --- | --- |
 | `cmd/auth` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, middleware, responses. |
-| `internal/services` | Business rules: registration, sessions, tokens, account changes. |
+| `internal/services` | Business rules: registration, sessions, tokens, account changes, follows. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions and the relay that publishes them to Kafka. |
 | `internal/models` | Database records. |
@@ -41,7 +41,15 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `PATCH` | `/users/me` | member | Change any of `name`, `bio`, `avatar_url`, `is_private`. |
 | `PUT` | `/users/me/password` | member | Body: `current_password`, `new_password`. Signs out every session. |
 | `DELETE` | `/users/me` | member | Delete the caller's account. |
-| `GET` | `/users/:id` | anyone | A profile. A private profile shows only the name and picture, except to its owner and to administrators. |
+| `GET` | `/users/:id` | anyone | A profile, with `followers_count`, `following_count` and, for a signed-in viewer other than the owner, `follow_status` (`none`, `pending` or `accepted`). See [Follows](#follows) for what a private profile shows. |
+| `GET` | `/users/:id/followers` | anyone who may see the profile's details | Accepted followers. Query: `sort`, `page`, `per_page`. 403 `profile_private` otherwise. |
+| `GET` | `/users/:id/following` | anyone who may see the profile's details | The people the user follows. Same query. |
+| `PUT` | `/users/:id/follow` | member | Follow, or ask to follow a private profile. Returns the follow; doing it again returns the same follow. |
+| `DELETE` | `/users/:id/follow` | member | Unfollow, or withdraw a request. 204 also when there was nothing to remove. |
+| `GET` | `/users/me/follow-requests` | member | Requests waiting on the caller. Same query. |
+| `POST` | `/users/me/follow-requests/:id/accept` | member | Accept the request from user `:id`. |
+| `DELETE` | `/users/me/follow-requests/:id` | member | Decline the request from user `:id`. |
+| `DELETE` | `/users/me/followers/:id` | member | Remove user `:id` from the caller's followers. |
 | `GET` | `/admin/users` | admin | List accounts. Query: `q`, `role`, `sort`, `page`, `per_page`. |
 | `GET` | `/admin/users/:id` | admin | One account. |
 | `PATCH` | `/admin/users/:id/role` | admin | Body: `role`, either `member` or `admin`. |
@@ -51,15 +59,45 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 
 The last administrator cannot be demoted or deleted.
 
+## Follows
+
+Members follow each other. Following a public profile takes effect at once. Following a private profile creates a pending request, which the owner accepts or declines; the follower can withdraw it with `DELETE /users/:id/follow`. When a private profile becomes public, its pending requests are accepted. Nobody can follow themselves (422 `cannot_follow_self`).
+
+What `GET /users/:id` shows depends on the viewer:
+
+| Viewer | Sees |
+| --- | --- |
+| The owner, an administrator | The whole account, including the email. |
+| Anyone, on a public profile; an accepted follower, on a private one | Name, picture, bio, join date and the followers and following lists. |
+| Anyone else, on a private profile | Name, picture and the two counts. |
+
+A follow looks like this:
+
+```json
+{
+  "id": "01a2361c-fe71-7af0-8211-33da945f68d2",
+  "follower_id": "01a23614-a604-732b-9d0a-fdf0c250ffa9",
+  "followee_id": "01a23614-a48a-727a-9496-985ecd55f4ef",
+  "status": "pending",
+  "created_at": "2026-12-02T09:36:39.537716Z",
+  "accepted_at": null
+}
+```
+
+The followers, following and request lists are `{"data": [...], "meta": {"page", "per_page", "total"}}`, where each entry is `{id, name, avatar_url, is_private, since}` and `since` is when the follow was accepted, or for a request when it was sent. `sort` accepts `date` or `name`, with a leading `-` for descending; the default is `-date`. Accepting, declining or removing a follow that does not exist is 404 `follow_not_found`.
+
 ## Events
 
-The service publishes to the Kafka topic `auth.users`. The message key is the user ID, so the events of one user arrive in order.
+The service publishes account events to the Kafka topic `auth.users` and follow events to `auth.follows`. The message key is the user ID or the follow ID, so the events of one user or one follow arrive in order.
 
 | Type | When | `data` |
 | --- | --- | --- |
 | `user.registered` | An account is created. | The account. |
 | `user.updated` | The profile or the role changes. | The account after the change. |
-| `user.deleted` | An account is deleted. | `{"id": "..."}` |
+| `user.deleted` | An account is deleted. Its follows go with it, without follow events. | `{"id": "..."}` |
+| `follow.created` | Someone follows or asks to follow. | The follow, with `status` `accepted` or `pending`. |
+| `follow.accepted` | A request is accepted, or the profile became public. | The follow after the change. |
+| `follow.deleted` | A follow or request is withdrawn, declined or removed. | The follow as it was before. |
 
 ```json
 {
@@ -100,7 +138,7 @@ Events are written to an `outbox_events` table in the same transaction as the ch
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of registration, sessions, password changes, profile visibility, the admin routes and the outbox need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of registration, sessions, password changes, profile visibility, follows, the admin routes and the outbox need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
