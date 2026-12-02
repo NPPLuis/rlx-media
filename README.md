@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The public gallery at `/gallery` lists templates published from designs, with search, filters by category, tag, brand and author, sorts, likes and copies into a brand; editors publish a design as a template from the Design app, edit its details, replace its content and unpublish it. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The landing page shows the gallery's categories, newest templates and most liked templates. The public gallery at `/gallery` lists templates published from designs, with search, filters by category, tag, brand and author, sorts, likes and copies into a brand; editors publish a design as a template from the Design app, edit its details, replace its content and unpublish it. `devbox run seed` fills the stack with sample accounts, brands, designs and templates. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -41,7 +41,7 @@ Templates, brands and files can be:
 - **filtered** by type, brand, tag and author,
 - **sorted** by date, alphabetically or by popularity.
 
-Lists are paginated. The landing page will show the newest and the most liked templates, plus the main categories.
+Lists are paginated. The landing page shows the newest and the most liked templates, plus the categories with their number of templates.
 
 Forms are validated in both the frontend and the backend, with rules for each data type. A clip cannot end before it starts, and a color has to be a valid hex code.
 
@@ -113,7 +113,7 @@ Other scripts:
 
 ## Sample data
 
-With the stack running, `devbox run seed` adds five sample members and four brands (Northwind Coffee, Lumen Cycling, Harbor Books and Fieldnote Studio), each with a logo, colors, a short and a long description, files, collaborators and designs. The program in `tools/seed` goes through the services' HTTP APIs like any other client, so every change emits its events and the brands and designs services fill their copies from Kafka.
+With the stack running, `devbox run seed` adds five sample members and four brands (Northwind Coffee, Lumen Cycling, Harbor Books and Fieldnote Studio), each with a logo, colors, a short and a long description, files, collaborators and designs. Six of the seven designs are published to the gallery as templates in four categories, and the sample members like some of them, so the landing page and `/gallery` have something to show. The program in `tools/seed` goes through the services' HTTP APIs like any other client, so every change emits its events and the brands, designs and gallery services fill their copies from Kafka.
 
 | Email | Name | Profile |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ With the stack running, `devbox run seed` adds five sample members and four bran
 | `tom.becker@example.com` | Tom Becker | private, owns Fieldnote Studio |
 | `elena.radu@example.com` | Elena Radu | public, editor or viewer on three brands |
 
-They all sign in with the password `sample-password`, or the value of `SEED_PASSWORD` when it is set. Running the seed again signs in instead of registering and adds only what is missing: a brand, logo, text, collaborator, file or design that is already there is left as it is, so later edits are kept. If one of these emails is already registered with another password, the seed stops and says so. The service addresses come from `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`.
+They all sign in with the password `sample-password`, or the value of `SEED_PASSWORD` when it is set. Running the seed again signs in instead of registering and adds only what is missing: a brand, logo, text, collaborator, file, design or template that is already there is left as it is, so later edits are kept. Likes are added only when the seed publishes the template, so a like taken back stays gone; a template that was unpublished is published again. If one of these emails is already registered with another password, the seed stops and says so. The service addresses come from `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL`, `DESIGNS_SERVICE_URL` and `GALLERY_SERVICE_URL`.
 
 ## Tech stack
 
