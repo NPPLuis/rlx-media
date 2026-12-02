@@ -2,22 +2,61 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, PauseIcon, PlayIcon, Redo2Icon, SkipBackIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CombineIcon,
+  KeyboardIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  Redo2Icon,
+  ScissorsIcon,
+  SkipBackIcon,
+  Trash2Icon,
+  Undo2Icon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react";
 
 import { saveProject } from "@/app/video/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import type { Media } from "@/lib/video/api";
-import { addClip, duration, findItem, formatTime, readTimeline, removeItems, type Timeline } from "@/lib/video/timeline";
+import {
+  addClip,
+  addTrack,
+  cutItems,
+  DEFAULT_ZOOM,
+  duration,
+  edges,
+  findItem,
+  formatTime,
+  joinItems,
+  joinPair,
+  moveItem,
+  readTimeline,
+  removeItems,
+  removeTrack,
+  renameTrack,
+  setTrackFlag,
+  trimItem,
+  zoomStep,
+  ZOOM_LEVELS,
+  type Timeline,
+  type TrackKind,
+} from "@/lib/video/timeline";
 import { cn } from "@/lib/utils";
 
 import { useHistory } from "./history";
 import { MediaPanel } from "./media-panel";
 import { Preview } from "./preview";
-import { TimelineView } from "./timeline-view";
+import { Shortcuts } from "./shortcuts";
+import { TimelineView, type Gesture } from "./timeline-view";
+import type { TrackChange } from "./track-header";
 
 type Props = {
   brand: { id: string; name: string; has_logo: boolean; updated_at: string };
@@ -29,6 +68,8 @@ type Props = {
 type SaveState = { status: "saved" | "saving" | "unsaved" | "error"; message?: string; blocked?: boolean };
 
 const SAVE_DELAY = 800;
+// How close, in pixels, an edge has to come to another edge or the playhead to snap to it.
+const SNAP_PIXELS = 8;
 
 export function VideoEditor({ brand, project, media: initialMedia, readOnly }: Props) {
   const initial = useMemo(() => readTimeline(project.document), [project.document]);
@@ -41,6 +82,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState("");
   const [save, setSave] = useState<SaveState>({ status: "saved" });
+  const [scale, setScale] = useState(DEFAULT_ZOOM);
 
   const total = duration(timeline);
   // Undo can take the selected item away.
@@ -100,6 +142,121 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
 
   // Editing --------------------------------------------------------------------------
 
+  // File lengths for trimming; a file that is gone or unknown has none.
+  const lengths = useMemo(() => new Map((media ?? []).map((m) => [m.id, m.duration_ms])), [media]);
+  const frame = 1000 / project.fps;
+
+  const commitTimeline = useCallback(
+    (update: (t: Timeline) => Timeline | { error: string }, select?: (t: Timeline) => string | null) => {
+      const result = update(history.current.current);
+      if ("error" in result) {
+        setNotice(result.error);
+        return;
+      }
+      setNotice("");
+      history.commit(() => result);
+      if (select) setSelected(select(result));
+    },
+    [history],
+  );
+
+  // A drag works from the timeline as it was when it began, so a clip that
+  // passes over others and comes back loses nothing on the way.
+  const drag = useRef<{ origin: Timeline } | null>(null);
+  const onGesture = useCallback(
+    (gesture: Gesture) => {
+      if (gesture.phase === "start") {
+        drag.current = { origin: history.current.current };
+        history.begin();
+        setNotice("");
+        return;
+      }
+      const origin = drag.current?.origin;
+      if (!origin) return;
+      if (gesture.phase === "end") {
+        drag.current = null;
+        history.end();
+        return;
+      }
+      const found = findItem(origin, gesture.id);
+      if (!found) return;
+      const points = [...edges(origin, gesture.id), timeRef.current];
+      const distance = (SNAP_PIXELS / scale) * 1000;
+      history.preview(() => {
+        if (gesture.mode === "move") {
+          return moveItem(origin, gesture.id, gesture.trackId ?? found.track.id, gesture.delta, points, distance);
+        }
+        const item = found.item;
+        const length = item.type === "clip" ? (lengths.get(item.resource_id) ?? null) : null;
+        const at = (gesture.mode === "start" ? item.start : item.end) + gesture.delta;
+        return trimItem(origin, gesture.id, gesture.mode, at, length, points, distance);
+      });
+    },
+    [history, lengths, scale],
+  );
+
+  const cut = useCallback(() => {
+    const at = timeRef.current;
+    // The selected clip keeps its ID as the first part, so the selection stays on it.
+    commitTimeline((t) => {
+      const ids = selected ? [selected] : t.tracks.flatMap((x) => x.items.filter((i) => i.start < at && at < i.end).map((i) => i.id));
+      const r = cutItems(t, ids, at);
+      return "error" in r ? r : r.timeline;
+    });
+  }, [commitTimeline, selected]);
+
+  const join = useCallback(() => {
+    if (!selected) return;
+    let joined: string | null = null;
+    commitTimeline(
+      (t) => {
+        const r = joinItems(t, selected);
+        if ("error" in r) return r;
+        joined = r.id;
+        return r.timeline;
+      },
+      () => joined,
+    );
+  }, [commitTimeline, selected]);
+
+  // Moves the selected item by some milliseconds, or onto the next track of its kind above or below.
+  const nudge = useCallback(
+    (delta: number, trackStep = 0) => {
+      if (!selected) return;
+      commitTimeline((t) => {
+        const found = findItem(t, selected);
+        if (!found) return t;
+        let trackId = found.track.id;
+        if (trackStep) {
+          const same = t.tracks.filter((x) => x.kind === found.track.kind);
+          const next = same[same.indexOf(found.track) + trackStep];
+          if (!next) return t;
+          trackId = next.id;
+        }
+        return moveItem(t, selected, trackId, delta);
+      });
+    },
+    [commitTimeline, selected],
+  );
+
+  const newTrack = useCallback(
+    (kind: TrackKind) => commitTimeline((t) => addTrack(t, kind)?.timeline ?? { error: "A video has at most 20 tracks" }),
+    [commitTimeline],
+  );
+
+  const changeTrack = useCallback(
+    (id: string, change: TrackChange) => {
+      commitTimeline((t) => {
+        if (change.type === "rename") return renameTrack(t, id, change.name) ?? t;
+        if (change.type === "remove") return removeTrack(t, id);
+        return setTrackFlag(t, id, change.type, change.on);
+      });
+    },
+    [commitTimeline],
+  );
+
+  const zoom = useCallback((direction: 1 | -1) => setScale((s) => zoomStep(s, direction)), []);
+
   const add = useCallback(
     (m: Media) => {
       const trackId = selected ? findItem(history.current.current, selected)?.track.id : undefined;
@@ -136,15 +293,27 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
         return;
       }
       if (key === "home") return void (event.preventDefault(), seek(0));
+      if (key === "end") return void (event.preventDefault(), seek(total));
       if (key === "escape") return void setSelected(null);
+      if (!mod && (key === "=" || key === "+")) return void (event.preventDefault(), zoom(1));
+      if (!mod && (key === "-" || key === "_")) return void (event.preventDefault(), zoom(-1));
+      const arrow = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : 0;
+      if (arrow && !event.altKey && !target.closest("[role=slider]")) {
+        event.preventDefault();
+        return void seek(Math.round(timeRef.current + arrow * (event.shiftKey ? 1000 : frame)));
+      }
       if (readOnly) return;
+      if (arrow && event.altKey) return void (event.preventDefault(), nudge(Math.round(arrow * (event.shiftKey ? 1000 : frame))));
+      if (event.altKey && (key === "arrowup" || key === "arrowdown")) return void (event.preventDefault(), nudge(0, key === "arrowup" ? -1 : 1));
+      if (!mod && !event.altKey && key === "s") return void (event.preventDefault(), cut());
+      if (!mod && !event.altKey && key === "j") return void (event.preventDefault(), join());
       if (mod && key === "z") return void (event.preventDefault(), event.shiftKey ? history.redo() : history.undo());
       if (mod && key === "y") return void (event.preventDefault(), history.redo());
       if (key === "delete" || key === "backspace") return void (event.preventDefault(), remove());
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [history, pause, play, playing, readOnly, remove, seek]);
+  }, [cut, frame, history, join, nudge, pause, play, playing, readOnly, remove, seek, total, zoom]);
 
   // Saving ---------------------------------------------------------------------------
 
@@ -307,6 +476,51 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
           <span className="text-xs text-muted-foreground tabular-nums">
             {formatTime(time, true)} / {formatTime(total, true)}
           </span>
+          {!readOnly && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={selected ? "Cut the selected clip at the playhead" : "Cut at the playhead"}
+                title="Cut at the playhead (S)"
+                disabled={total === 0}
+                onClick={cut}
+              >
+                <ScissorsIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Join with the next part of the same file"
+                title="Join (J)"
+                disabled={!selected || !joinPair(timeline, selected)}
+                onClick={join}
+              >
+                <CombineIcon />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="sm" disabled={timeline.tracks.length >= 20} title="Add a track" />}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  Track
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-40">
+                  <DropdownMenuItem onClick={() => newTrack("video")}>Video track</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => newTrack("audio")}>Audio track</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (-)" disabled={scale === ZOOM_LEVELS[0]} onClick={() => zoom(-1)}>
+            <ZoomOutIcon />
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (+)" disabled={scale === ZOOM_LEVELS.at(-1)} onClick={() => zoom(1)}>
+            <ZoomInIcon />
+          </Button>
+          <Shortcuts readOnly={readOnly} trigger={<Button variant="ghost" size="icon-sm" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" />}>
+            <KeyboardIcon />
+          </Shortcuts>
           {notice && (
             <span role="alert" className="text-xs text-destructive">
               {notice}
@@ -330,11 +544,15 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
           <TimelineView
             timeline={timeline}
             time={time}
+            scale={scale}
             selected={selected}
             names={names}
             available={available}
+            editable={!readOnly}
             onSeek={seek}
             onSelect={setSelected}
+            onGesture={onGesture}
+            onTrack={changeTrack}
           />
         </div>
       </section>
