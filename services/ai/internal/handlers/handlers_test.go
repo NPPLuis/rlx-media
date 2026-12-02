@@ -43,8 +43,13 @@ func TestCreateJobValidation(t *testing.T) {
 		{"image", `{"kind":"image","prompt":"A cup","size":"portrait"}`, nil},
 		{"video", `{"kind":"video","prompt":"Waves","orientation":"portrait","seconds":8}`, nil},
 		{"voice", `{"kind":"voice","prompt":"Hello.","voice":"coral"}`, nil},
-		{"missing kind and prompt", `{}`, map[string]string{"kind": "is required", "prompt": "is required"}},
-		{"unknown kind", `{"kind":"song","prompt":"x"}`, map[string]string{"kind": "must be one of image, video, voice"}},
+		{"subtitles", `{"kind":"subtitles","format":"vtt","language":"nb","source":{"resource_id":"0190a8e2-7c1d-7d3e-9a4b-1c2d3e4f5a6b","name":"Interview.mp4","size_bytes":1048576}}`, nil},
+		{"missing kind", `{}`, map[string]string{"kind": "is required"}},
+		{"unknown kind", `{"kind":"song","prompt":"x"}`, map[string]string{"kind": "must be one of image, video, voice, subtitles"}},
+		{"unknown format", `{"kind":"subtitles","format":"ass"}`, map[string]string{"format": "must be one of srt, vtt"}},
+		{"language not a code", `{"kind":"subtitles","language":"English"}`, map[string]string{"language": "must be a two-letter ISO 639-1 code, such as en"}},
+		{"source incomplete", `{"kind":"subtitles","source":{"resource_id":"x","size_bytes":0}}`, map[string]string{"source.resource_id": "must be a UUID", "source.name": "is required", "source.size_bytes": "is required"}},
+		{"source too large", `{"kind":"subtitles","source":{"resource_id":"0190a8e2-7c1d-7d3e-9a4b-1c2d3e4f5a6b","name":"a.mp4","size_bytes":536870913}}`, map[string]string{"source.size_bytes": "must be at most 536870912"}},
 		{"long prompt", `{"kind":"voice","prompt":"` + strings.Repeat("é", 4097) + `"}`, map[string]string{"prompt": "must be at most 4096 characters"}},
 		{"unknown size", `{"kind":"image","prompt":"x","size":"huge"}`, map[string]string{"size": "must be one of square, portrait, landscape"}},
 		{"unknown orientation", `{"kind":"video","prompt":"x","orientation":"diagonal"}`, map[string]string{"orientation": "must be one of landscape, portrait"}},
@@ -54,7 +59,7 @@ func TestCreateJobValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got map[string]string
-			if strings.Contains(tt.body, "resource_id") {
+			if strings.HasPrefix(tt.body, `{"resource_id"`) {
 				got = validate(t, tt.body, &setResourceRequest{})
 			} else {
 				got = validate(t, tt.body, &createJobRequest{})
@@ -72,7 +77,8 @@ func TestCreateJobValidation(t *testing.T) {
 }
 
 func TestFileName(t *testing.T) {
-	png, mp3 := "image/png", "audio/mpeg"
+	png, mp3, srt, vtt := "image/png", "audio/mpeg", "application/x-subrip", "text/vtt"
+	interview, bare := "Northwind interview, take 2.mp4", "voiceover"
 	tests := []struct {
 		name string
 		job  models.Job
@@ -83,6 +89,8 @@ func TestFileName(t *testing.T) {
 		{"separators and quotes", models.Job{Kind: "image", Prompt: `a/b\c "d"` + "\n", ContentType: &png}, "a b c d.png"},
 		{"one long word", models.Job{Kind: "image", Prompt: strings.Repeat("x", 80), ContentType: &png}, strings.Repeat("x", 60) + ".png"},
 		{"nothing usable", models.Job{Kind: "video", Prompt: " .. "}, "video"},
+		{"subtitles after their file", models.Job{Kind: "subtitles", Prompt: "Ingrid Dahl", SourceName: &interview, ContentType: &srt}, "Northwind interview, take 2.srt"},
+		{"subtitles of a file without extension", models.Job{Kind: "subtitles", SourceName: &bare, ContentType: &vtt}, "voiceover.vtt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,6 +115,7 @@ func TestFail(t *testing.T) {
 		{services.ErrForbidden, http.StatusForbidden, "forbidden", ""},
 		{services.ErrJobNotDone, http.StatusConflict, "job_not_done", ""},
 		{services.ErrAlreadySaved, http.StatusConflict, "already_saved", ""},
+		{services.ErrJobNotWaiting, http.StatusConflict, "job_not_waiting", ""},
 		{&services.ValidationError{Fields: map[string]string{"size": "does not apply to a voice"}}, http.StatusUnprocessableEntity, "validation_failed", "size"},
 		{errors.New("pq: connection refused"), http.StatusInternalServerError, "internal_error", ""},
 	}

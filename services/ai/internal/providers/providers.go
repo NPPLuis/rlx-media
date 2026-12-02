@@ -1,5 +1,6 @@
 // Package providers is the interface between the AI service and the
-// external generation APIs. Each kind of generation (image, video, voice)
+// external generation APIs. Each kind of generation (image, video, voice,
+// subtitles)
 // is served by the provider the configuration names; a kind without one is
 // not configured, and the service says so instead of generating anything.
 package providers
@@ -18,6 +19,10 @@ type Request struct {
 	Kind    string
 	Prompt  string
 	Options models.JobOptions
+	// Source is the path of the sound to transcribe, for subtitles: a mono
+	// AAC file in an M4A container, taken out of the brand's file. It is
+	// removed when Generate returns, so it must be read by then.
+	Source string
 }
 
 // Result is the generated file. The caller closes Body.

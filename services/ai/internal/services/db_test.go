@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/database/databasetest"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/events"
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/providers"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/repositories"
@@ -36,6 +38,27 @@ type fakeGenerator struct {
 	started chan struct{}
 	release chan struct{}
 	got     []providers.Request
+	// sources are the contents of the sound files handed to Generate.
+	sources []string
+}
+
+// fakeSound stands in for FFmpeg: it copies the file with a prefix, or
+// fails with err.
+type fakeSound struct {
+	err error
+	in  []string
+}
+
+func (s *fakeSound) ExtractSound(_ context.Context, in, out string) error {
+	s.in = append(s.in, in)
+	if s.err != nil {
+		return s.err
+	}
+	b, err := os.ReadFile(in)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(out, append([]byte("SOUND:"), b...), 0o600)
 }
 
 func (g *fakeGenerator) Voices() []string { return []string{"alloy", "coral"} }
@@ -43,6 +66,10 @@ func (g *fakeGenerator) Voices() []string { return []string{"alloy", "coral"} }
 func (g *fakeGenerator) Generate(ctx context.Context, req providers.Request, progress func(float64)) (*providers.Result, error) {
 	g.mu.Lock()
 	g.got = append(g.got, req)
+	if req.Source != "" {
+		b, _ := os.ReadFile(req.Source)
+		g.sources = append(g.sources, string(b))
+	}
 	g.mu.Unlock()
 	if g.started != nil {
 		close(g.started)
@@ -60,17 +87,20 @@ func (g *fakeGenerator) Generate(ctx context.Context, req providers.Request, pro
 }
 
 type fixture struct {
-	db     *gorm.DB
-	store  *repositories.Store
-	files  *storage.Results
-	image  *fakeGenerator
-	voice  *fakeGenerator
-	jobs   *JobService
-	worker *Worker
-	sync   *BrandSync
+	db        *gorm.DB
+	store     *repositories.Store
+	files     *storage.Results
+	sources   *storage.Results
+	image     *fakeGenerator
+	voice     *fakeGenerator
+	subtitles *fakeGenerator
+	sound     *fakeSound
+	jobs      *JobService
+	worker    *Worker
+	sync      *BrandSync
 }
 
-// newFixture configures images and voice, not video.
+// newFixture configures images, voice and subtitles, not video.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := databasetest.Open(t)
@@ -79,21 +109,29 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sources, err := storage.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &fixture{
-		db:    db,
-		store: store,
-		files: files,
-		image: &fakeGenerator{contentType: "image/png", body: "PNGDATA"},
-		voice: &fakeGenerator{contentType: "audio/mpeg", body: "MP3DATA"},
-		sync:  NewBrandSync(store),
+		db:        db,
+		store:     store,
+		files:     files,
+		sources:   sources,
+		image:     &fakeGenerator{contentType: "image/png", body: "PNGDATA"},
+		voice:     &fakeGenerator{contentType: "audio/mpeg", body: "MP3DATA"},
+		subtitles: &fakeGenerator{contentType: "text/vtt", body: "WEBVTT\n\n00:00.000 --> 00:01.000\nHello.\n"},
+		sound:     &fakeSound{},
+		sync:      NewBrandSync(store),
 	}
 	set := providers.NewSet(map[string]providers.Provider{
-		models.KindImage: {Name: "fake", Generator: f.image},
-		models.KindVoice: {Name: "fake", Generator: f.voice},
+		models.KindImage:     {Name: "fake", Generator: f.image},
+		models.KindVoice:     {Name: "fake", Generator: f.voice},
+		models.KindSubtitles: {Name: "fake", Generator: f.subtitles},
 	})
 	queue := NewQueue()
-	f.jobs = NewJobService(store, files, set, queue)
-	f.worker = NewWorker(store, files, set, queue, time.Minute)
+	f.jobs = NewJobService(store, files, sources, set, queue)
+	f.worker = NewWorker(store, files, sources, set, queue, f.sound, time.Minute)
 	return f
 }
 
@@ -434,5 +472,183 @@ func TestRecoverAndCleanup(t *testing.T) {
 	}
 	if _, err := os.Stat(f.files.Path(gone)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the cleanup kept the file of a gone job")
+	}
+}
+
+// subtitleJob starts a subtitle job for a file of the given content.
+func (f *fixture) subtitleJob(t *testing.T, caller Caller, brandID uuid.UUID, content string) *models.Job {
+	t.Helper()
+	job, err := f.jobs.Create(context.Background(), caller, brandID, NewJob{
+		Kind:    models.KindSubtitles,
+		Prompt:  "Ingrid Dahl",
+		Options: models.JobOptions{Format: "vtt", Language: "nb"},
+		Source:  &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: "Interview.mp4", SizeBytes: int64(len(content))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return job
+}
+
+func TestSubtitles(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	owner, editor, viewer, outsider := person(), person(), person(), person()
+	brandID := f.brand(t, owner, map[Caller]string{editor: models.RoleEditor, viewer: models.RoleViewer})
+	const content = "MP4 FILE CONTENT"
+
+	job := f.subtitleJob(t, editor, brandID, content)
+	if job.Status != models.JobWaiting || *job.SourceName != "Interview.mp4" || *job.SourceSizeBytes != int64(len(content)) || job.FullPrompt != "Northwind Coffee. Ingrid Dahl" {
+		t.Fatalf("job = %+v", job)
+	}
+	if f.worker.RunNext(ctx) {
+		t.Fatal("a job waiting for its file was run")
+	}
+
+	for _, tt := range []struct {
+		name    string
+		caller  Caller
+		body    string
+		wantErr error
+	}{
+		{"viewer", viewer, content, ErrForbidden},
+		{"outsider", outsider, content, ErrJobNotFound},
+		{"too short", editor, content[:4], ErrInvalid},
+		{"too long", editor, content + "!", ErrInvalid},
+		{"empty", editor, "", ErrInvalid},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := f.jobs.PutSource(ctx, tt.caller, job.ID, strings.NewReader(tt.body)); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+			if _, err := os.Stat(f.sources.Path(job.ID)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("a refused file was kept")
+			}
+		})
+	}
+
+	queued, err := f.jobs.PutSource(ctx, owner, job.ID, strings.NewReader(content))
+	if err != nil || queued.Status != models.JobQueued {
+		t.Fatalf("put = %+v, %v", queued, err)
+	}
+	if _, err := f.jobs.PutSource(ctx, owner, job.ID, strings.NewReader(content)); !errors.Is(err, ErrJobNotWaiting) {
+		t.Fatalf("second put: %v", err)
+	}
+
+	if !f.worker.RunNext(ctx) {
+		t.Fatal("no job was run")
+	}
+	got := f.subtitles.got[0]
+	if got.Prompt != "Northwind Coffee. Ingrid Dahl" || got.Options.Format != "vtt" || got.Options.Language != "nb" || f.subtitles.sources[0] != "SOUND:"+content {
+		t.Fatalf("sent %+v with sound %q", got, f.subtitles.sources)
+	}
+	if _, err := os.Stat(got.Source); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the extracted sound outlived the generation")
+	}
+	if _, err := os.Stat(f.sources.Path(job.ID)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the handed-over file outlived the job's run")
+	}
+	done := f.job(t, job.ID)
+	if done.Status != models.JobDone || *done.ContentType != "text/vtt" {
+		t.Fatalf("job = %+v", done)
+	}
+	_, path, err := f.jobs.File(ctx, viewer, job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); !strings.HasPrefix(string(b), "WEBVTT") {
+		t.Fatalf("result = %q", b)
+	}
+	if n := f.outbox(t, events.TypeJobFinished); n != 1 {
+		t.Fatalf("job.finished events = %d", n)
+	}
+
+	// A waiting job deleted with its file.
+	other := f.subtitleJob(t, owner, brandID, content)
+	if _, err := f.sources.Write(other.ID, strings.NewReader("partial"), 100); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.jobs.Delete(ctx, editor, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f.sources.Path(other.ID)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the file of a deleted job was kept")
+	}
+	if _, err := f.jobs.PutSource(ctx, owner, other.ID, strings.NewReader(content)); !errors.Is(err, ErrJobNotFound) {
+		t.Fatalf("put to a deleted job: %v", err)
+	}
+}
+
+func TestSubtitleFailures(t *testing.T) {
+	tests := []struct {
+		name       string
+		soundErr   error
+		wantReason string
+	}{
+		{"no sound", fmt.Errorf("%w: Stream map '0:a:0' matches no streams", media.ErrNoSound), reasonNoSound},
+		{"not a recording", fmt.Errorf("%w: Invalid data found", media.ErrUnreadable), reasonUnreadable},
+		{"ffmpeg missing", errors.New("exec: not found"), reasonFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			owner := person()
+			brandID := f.brand(t, owner, nil)
+			f.sound.err = tt.soundErr
+			job := f.subtitleJob(t, owner, brandID, "notes")
+			if _, err := f.jobs.PutSource(ctx, owner, job.ID, strings.NewReader("notes")); err != nil {
+				t.Fatal(err)
+			}
+			f.worker.RunNext(ctx)
+			failed := f.job(t, job.ID)
+			if failed.Status != models.JobFailed || *failed.Error != tt.wantReason {
+				t.Fatalf("job = %+v (error %v)", failed, failed.Error)
+			}
+			if len(f.subtitles.got) != 0 {
+				t.Fatal("the provider was called for a file without sound")
+			}
+			if _, err := os.Stat(f.sources.Path(job.ID)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("a failed job kept its file")
+			}
+		})
+	}
+}
+
+func TestSubtitleCleanup(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	owner := person()
+	brandID := f.brand(t, owner, nil)
+	stale := f.subtitleJob(t, owner, brandID, "abc")
+	fresh := f.subtitleJob(t, owner, brandID, "abc")
+	if err := f.db.Model(&models.Job{}).Where("id = ?", stale.ID).Update("created_at", time.Now().UTC().Add(-SourceWait-time.Minute)).Error; err != nil {
+		t.Fatal(err)
+	}
+	gone := uuid.Must(uuid.NewV7())
+	for _, id := range []uuid.UUID{stale.ID, fresh.ID, gone} {
+		if _, err := f.sources.Write(id, strings.NewReader("abc"), 10); err != nil {
+			t.Fatal(err)
+		}
+		past := time.Now().Add(-time.Hour)
+		os.Chtimes(f.sources.Path(id), past, past)
+	}
+	if err := f.worker.Cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if j := f.job(t, stale.ID); j.Status != models.JobFailed || *j.Error != reasonNoSource {
+		t.Fatalf("stale job = %+v", j)
+	}
+	if j := f.job(t, fresh.ID); j.Status != models.JobWaiting {
+		t.Fatalf("fresh job = %+v", j)
+	}
+	if n := f.outbox(t, events.TypeJobFinished); n != 1 {
+		t.Fatalf("job.finished events = %d, want 1", n)
+	}
+	for id, wantKept := range map[uuid.UUID]bool{stale.ID: false, fresh.ID: true, gone: false} {
+		_, err := os.Stat(f.sources.Path(id))
+		if kept := err == nil; kept != wantKept {
+			t.Fatalf("file of %v kept = %v, want %v", id, kept, wantKept)
+		}
 	}
 }

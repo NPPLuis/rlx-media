@@ -45,6 +45,9 @@ func (h *Handler) Router() *gin.Engine {
 	api.GET("/jobs/:id/file", h.downloadJob)
 	api.PUT("/jobs/:id/resource", h.setJobResource)
 	api.DELETE("/jobs/:id", h.deleteJob)
+	// A handed-over file is far larger than maxBodyBytes; the service caps
+	// it at the size announced when the job was made.
+	r.PUT("/jobs/:id/source", h.authenticate, h.putJobSource)
 
 	return r
 }

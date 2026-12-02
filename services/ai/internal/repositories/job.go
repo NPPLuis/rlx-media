@@ -210,3 +210,50 @@ func (r *JobRepository) Existing(ctx context.Context, ids []uuid.UUID) (map[uuid
 	}
 	return found, nil
 }
+
+// Queue moves a subtitle job whose file arrived from waiting to queued and
+// returns it. ErrStale means it is not waiting any more.
+func (r *JobRepository) Queue(ctx context.Context, id uuid.UUID) (*models.Job, error) {
+	var queued []models.Job
+	err := r.db.WithContext(ctx).Raw(`
+		UPDATE jobs SET status = ? WHERE id = ? AND status = ?
+		RETURNING *`, models.JobQueued, id, models.JobWaiting).Scan(&queued).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	if len(queued) == 0 {
+		return nil, ErrStale
+	}
+	return &queued[0], nil
+}
+
+// FailWaiting fails the jobs that have waited for their file since before
+// the given time and returns them.
+func (r *JobRepository) FailWaiting(ctx context.Context, before time.Time, reason string, at time.Time) ([]models.Job, error) {
+	var failed []models.Job
+	err := r.db.WithContext(ctx).Raw(`
+		UPDATE jobs SET status = ?, error = ?, finished_at = ?
+		WHERE status = ? AND created_at < ?
+		RETURNING *`, models.JobFailed, reason, at, models.JobWaiting, before).Scan(&failed).Error
+	return failed, translate(err)
+}
+
+// Unfinished returns those of ids that are jobs not yet done or failed:
+// those whose handed-over file is still needed.
+func (r *JobRepository) Unfinished(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	found := map[uuid.UUID]bool{}
+	if len(ids) == 0 {
+		return found, nil
+	}
+	var rows []uuid.UUID
+	err := r.db.WithContext(ctx).Model(&models.Job{}).
+		Where("id IN ? AND status IN ?", ids, []string{models.JobWaiting, models.JobQueued, models.JobRunning}).
+		Pluck("id", &rows).Error
+	if err != nil {
+		return nil, translate(err)
+	}
+	for _, id := range rows {
+		found[id] = true
+	}
+	return found, nil
+}

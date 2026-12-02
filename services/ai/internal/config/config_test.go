@@ -19,13 +19,13 @@ func TestLoad(t *testing.T) {
 		check   func(t *testing.T, cfg *Config)
 	}{
 		{"defaults: nothing configured", nil, "", func(t *testing.T, cfg *Config) {
-			if cfg.ImageProvider != "" || cfg.VideoProvider != "" || cfg.VoiceProvider != "" {
+			if cfg.ImageProvider != "" || cfg.VideoProvider != "" || cfg.VoiceProvider != "" || cfg.SubtitleProvider != "" {
 				t.Fatalf("providers = %q %q %q, want none", cfg.ImageProvider, cfg.VideoProvider, cfg.VoiceProvider)
 			}
 			if cfg.Workers != 2 || cfg.JobTimeout != 20*time.Minute || cfg.Port != "8087" {
 				t.Fatalf("config = %+v", cfg)
 			}
-			if cfg.OpenAI.BaseURL != "https://api.openai.com/v1" || cfg.OpenAI.ImageModel != "gpt-image-1" {
+			if cfg.OpenAI.BaseURL != "https://api.openai.com/v1" || cfg.OpenAI.ImageModel != "gpt-image-1" || cfg.OpenAI.SubtitleModel != "whisper-1" || cfg.FFmpegPath != "ffmpeg" {
 				t.Fatalf("openai = %+v", cfg.OpenAI)
 			}
 		}},
@@ -37,7 +37,14 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("base URL = %q, want the trailing slash trimmed", cfg.OpenAI.BaseURL)
 			}
 		}},
+		{"subtitles with openai", map[string]string{"SUBTITLE_PROVIDER": "openai", "OPENAI_API_KEY": "sk-test", "FFMPEG_PATH": "/usr/bin/ffmpeg"}, "", func(t *testing.T, cfg *Config) {
+			if cfg.SubtitleProvider != "openai" || cfg.FFmpegPath != "/usr/bin/ffmpeg" {
+				t.Fatalf("subtitles = %q with %q", cfg.SubtitleProvider, cfg.FFmpegPath)
+			}
+		}},
 		{"openai without a key", map[string]string{"VIDEO_PROVIDER": "openai"}, "OPENAI_API_KEY", nil},
+		{"subtitles without a key", map[string]string{"SUBTITLE_PROVIDER": "openai"}, "OPENAI_API_KEY", nil},
+		{"unknown subtitle provider", map[string]string{"SUBTITLE_PROVIDER": "ears"}, "SUBTITLE_PROVIDER", nil},
 		{"unknown provider", map[string]string{"IMAGE_PROVIDER": "dreams"}, "IMAGE_PROVIDER", nil},
 		{"base URL not http", map[string]string{"OPENAI_BASE_URL": "ftp://x"}, "OPENAI_BASE_URL", nil},
 		{"no result directory", map[string]string{"RESULT_DIR": ""}, "RESULT_DIR", nil},
@@ -50,7 +57,7 @@ func TestLoad(t *testing.T) {
 			for k, v := range base {
 				t.Setenv(k, v)
 			}
-			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL"} {
+			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH"} {
 				t.Setenv(k, "")
 			}
 			for k, v := range tt.env {

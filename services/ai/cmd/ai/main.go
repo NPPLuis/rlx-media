@@ -1,5 +1,5 @@
 // Command ai runs the AI service: generation jobs for a brand's images,
-// videos and voice, sent to the configured providers by background
+// videos, voice and subtitles, sent to the configured providers by background
 // workers, with job events published to Kafka and the brand events consumed
 // from it.
 package main
@@ -7,10 +7,13 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -21,6 +24,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/database"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/handlers"
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/providers"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/repositories"
@@ -60,13 +64,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	sources, err := storage.New(filepath.Join(cfg.ResultDir, "sources"))
+	if err != nil {
+		return err
+	}
+	if cfg.SubtitleProvider != "" {
+		// Subtitles need FFmpeg; better to stop now than to fail every job.
+		if _, err := exec.LookPath(cfg.FFmpegPath); err != nil {
+			return fmt.Errorf("SUBTITLE_PROVIDER is set but FFmpeg was not found at %q: %w", cfg.FFmpegPath, err)
+		}
+	}
 	set := providerSet(cfg)
 	queue := services.NewQueue()
-	jobs := services.NewJobService(store, files, set, queue)
+	jobs := services.NewJobService(store, files, sources, set, queue)
 	for _, cp := range jobs.Capabilities() {
 		slog.Info("generation", "kind", cp.Kind, "configured", cp.Configured, "provider", cp.Provider)
 	}
-	worker := services.NewWorker(store, files, set, queue, cfg.JobTimeout)
+	worker := services.NewWorker(store, files, sources, set, queue, media.FFmpeg{Path: cfg.FFmpegPath}, cfg.JobTimeout)
 	if err := worker.Recover(ctx); err != nil {
 		return err
 	}
@@ -114,11 +128,12 @@ func run() error {
 // providerSet builds the generator of each configured kind.
 func providerSet(cfg *config.Config) *providers.Set {
 	openai := &providers.OpenAI{
-		APIKey:     cfg.OpenAI.APIKey,
-		BaseURL:    cfg.OpenAI.BaseURL,
-		ImageModel: cfg.OpenAI.ImageModel,
-		VideoModel: cfg.OpenAI.VideoModel,
-		VoiceModel: cfg.OpenAI.VoiceModel,
+		APIKey:        cfg.OpenAI.APIKey,
+		BaseURL:       cfg.OpenAI.BaseURL,
+		ImageModel:    cfg.OpenAI.ImageModel,
+		VideoModel:    cfg.OpenAI.VideoModel,
+		VoiceModel:    cfg.OpenAI.VoiceModel,
+		SubtitleModel: cfg.OpenAI.SubtitleModel,
 	}
 	byKind := map[string]providers.Provider{}
 	if cfg.ImageProvider == "openai" {
@@ -129,6 +144,9 @@ func providerSet(cfg *config.Config) *providers.Set {
 	}
 	if cfg.VoiceProvider == "openai" {
 		byKind[models.KindVoice] = providers.Provider{Name: "openai", Generator: openai.Voices()}
+	}
+	if cfg.SubtitleProvider == "openai" {
+		byKind[models.KindSubtitles] = providers.Provider{Name: "openai", Generator: openai.Subtitles()}
 	}
 	return providers.NewSet(byKind)
 }

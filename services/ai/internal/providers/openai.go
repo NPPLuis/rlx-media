@@ -10,19 +10,22 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 )
 
 // OpenAI calls the OpenAI API: the Images API for images, the Videos API
-// (Sora) for videos and the speech endpoint for voice.
+// (Sora) for videos, the speech endpoint for voice and the transcription
+// endpoint for subtitles.
 type OpenAI struct {
-	APIKey     string
-	BaseURL    string
-	ImageModel string
-	VideoModel string
-	VoiceModel string
+	APIKey        string
+	BaseURL       string
+	ImageModel    string
+	VideoModel    string
+	VoiceModel    string
+	SubtitleModel string
 	// Client sends the requests; http.DefaultClient when nil. Requests are
 	// bounded by their context, not by a client timeout.
 	Client *http.Client
@@ -54,6 +57,9 @@ func (o *OpenAI) Videos() Generator { return openAIVideos{o} }
 
 // Voices returns the voice generator.
 func (o *OpenAI) Voices() Generator { return openAIVoice{o} }
+
+// Subtitles returns the subtitle generator.
+func (o *OpenAI) Subtitles() Generator { return openAISubtitles{o} }
 
 type openAIImages struct{ o *OpenAI }
 
@@ -104,6 +110,86 @@ func (g openAIVoice) Generate(ctx context.Context, req Request, _ func(float64))
 		return nil, err
 	}
 	return g.o.file(r, "audio/mpeg")
+}
+
+type openAISubtitles struct{ o *OpenAI }
+
+// MaxTranscriptionBytes is the largest file the transcription endpoint
+// takes. At the 32 kbit/s the sound is taken out at, that is about 100
+// minutes.
+const MaxTranscriptionBytes = 25 << 20
+
+// subtitleTypes are the content types of the subtitle formats.
+var subtitleTypes = map[string]string{
+	"srt": "application/x-subrip",
+	"vtt": "text/vtt",
+}
+
+func (g openAISubtitles) Generate(ctx context.Context, req Request, _ func(float64)) (*Result, error) {
+	contentType, ok := subtitleTypes[req.Options.Format]
+	if !ok {
+		return nil, fmt.Errorf("unknown subtitle format %q", req.Options.Format)
+	}
+	sound, err := os.ReadFile(req.Source)
+	if err != nil {
+		return nil, fmt.Errorf("read the sound: %w", err)
+	}
+	if len(sound) > MaxTranscriptionBytes {
+		return nil, &Error{Reason: "The recording is too long for the provider: about 100 minutes can be transcribed at once."}
+	}
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	fields := [][2]string{{"model", g.o.SubtitleModel}, {"response_format", req.Options.Format}}
+	if req.Prompt != "" {
+		fields = append(fields, [2]string{"prompt", req.Prompt})
+	}
+	if req.Options.Language != "" {
+		fields = append(fields, [2]string{"language", req.Options.Language})
+	}
+	for _, f := range fields {
+		if err := w.WriteField(f[0], f[1]); err != nil {
+			return nil, err
+		}
+	}
+	part, err := w.CreateFormFile("file", "sound.m4a")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := part.Write(sound); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	r, err := g.o.request(ctx, http.MethodPost, "/audio/transcriptions", w.FormDataContentType(), &form)
+	if err != nil {
+		return nil, err
+	}
+	res, err := g.o.file(r, contentType)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	// Subtitles are text; the cap guards against a broken answer.
+	text, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return nil, unreachable(ctx, err)
+	}
+	if !hasCues(text) {
+		return nil, &Error{Reason: "No speech was found in the file."}
+	}
+	return &Result{ContentType: contentType, Body: io.NopCloser(bytes.NewReader(text))}, nil
+}
+
+// hasCues reports whether an SRT or WebVTT file holds any cue: a line with
+// a time range.
+func hasCues(text []byte) bool {
+	for _, line := range strings.Split(string(text), "\n") {
+		if strings.Contains(line, "-->") {
+			return true
+		}
+	}
+	return false
 }
 
 type openAIVideos struct{ o *OpenAI }
