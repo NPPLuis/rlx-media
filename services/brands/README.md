@@ -11,6 +11,7 @@ Brands for rlx media: each brand has a name, a logo, a color scheme, a short des
 | `internal/services` | Business rules: roles, brands, logos, resources, folders and tags, collaborators, the account copy. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/storage` | Uploaded files on disk. |
+| `internal/media` | FFprobe and FFmpeg: what is inside a video, audio or image file, and video thumbnails. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the auth events. |
 | `internal/models` | Database records. |
 | `internal/database/databasetest` | Gives tests a fresh, migrated PostgreSQL database. |
@@ -49,6 +50,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/brands/:id/resources` | viewer | The brand's files. Query: `q`, `folder`, `type`, `tag`, `author`, `sort`, `page`, `per_page`. |
 | `POST` | `/brands/:id/resources` | editor | Upload a file, multipart field `file`. Query: `folder_id` to upload into a folder. |
 | `GET` | `/brands/:id/resources/:resourceId/file` | viewer | Download a file. |
+| `GET` | `/brands/:id/resources/:resourceId/thumbnail` | viewer | A JPEG frame of a video, at most 320 pixels wide. `404 thumbnail_not_found` when the file has none. |
 | `PATCH` | `/brands/:id/resources/:resourceId` | editor | Rename or move a file. Body: any of `name`, `folder_id` (`null` for the top of the library). |
 | `DELETE` | `/brands/:id/resources/:resourceId` | editor | Delete a file. |
 | `POST` | `/brands/:id/resources/:resourceId/tags` | editor | Tag a file. Body: `name`. Returns the file. |
@@ -103,7 +105,7 @@ A brand in a list:
 
 A single brand adds `description`, `storage_bytes` and `owner` (`id`, `name`, `email`). `role` is the role the caller acts with, so `owner` for an administrator. `collaborator_count` includes the owner.
 
-A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (`null` at the top of the library), `tags` (alphabetical), `uploaded_by` (`id`, `name`) and `created_at`. A folder has `id`, `name`, `parent_id`, `folder_count` and `resource_count` (what sits directly in it), `created_at` and `updated_at`; a single folder adds `path`, the folders from the top of the library down to and including itself, each with `id` and `name`, for breadcrumbs. A tag in the tag list has `name` and `count`. A collaborator has `user` (`id`, `name`, `email`, `avatar_url`), `role` and `added_at`.
+A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (`null` at the top of the library), `tags` (alphabetical), `uploaded_by` (`id`, `name`), `created_at`, and what FFprobe found (see [Media files](#media-files)): `duration_ms`, `width`, `height`, `has_video`, `has_audio` (each `null` when the file was not probed or the value does not apply) and `has_thumbnail`. A folder has `id`, `name`, `parent_id`, `folder_count` and `resource_count` (what sits directly in it), `created_at` and `updated_at`; a single folder adds `path`, the folders from the top of the library down to and including itself, each with `id` and `name`, for breadcrumbs. A tag in the tag list has `name` and `count`. A collaborator has `user` (`id`, `name`, `email`, `avatar_url`), `role` and `added_at`.
 
 ### Rules
 
@@ -112,17 +114,28 @@ A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (
 - **Short description:** plain text, at most 280 characters, shown under the logo. Optional on create.
 - **Description:** the long description, a [BlockNote](https://www.blocknotejs.org) document, a JSON array of blocks, at most 512 KiB. The service stores it as sent and does not interpret the blocks.
 - **Logo:** PNG, JPEG, WebP or SVG, at most `MAX_LOGO_BYTES`. The type is judged from the content, not the name or the declared type. Otherwise `415 unsupported_file`.
-- **Resources:** any type, at most `MAX_UPLOAD_BYTES`, not empty. The name is the client's file name without its path or control characters, at most 255 bytes. The type is sniffed from the content and, when the content says only "binary", from the extension.
+- **Resources:** any type, at most `MAX_UPLOAD_BYTES`, not empty. The name is the client's file name without its path or control characters, at most 255 bytes. The type is sniffed from the content and, when the content says only "binary", from the extension. QuickTime movies (`video/quicktime`) and M4A sound (`audio/mp4`) are recognized by their content; common media extensions (`.mov`, `.mkv`, `.m4a`, `.mp3`, `.wav`, `.flac`, `.ogg` and others) are known without the machine's `mime.types`. Ogg files count as audio.
+- **Video and audio:** a video or audio file that FFprobe cannot read, or that has no duration, is refused with `422` and a message for `file`.
 - A file over its limit gets `413 file_too_large`.
 - **File names:** a rename takes 1 to 255 bytes without slashes, backslashes or control characters; surrounding spaces are trimmed. A name that breaks the rules is refused (`422`), not repaired as on upload.
 - **Folders:** a name of 1 to 100 characters with the same rules, unique among the folders next to it regardless of case (`409 folder_exists`). A folder cannot move into itself or one of its subfolders (`409 folder_cycle`), and only an empty folder can be deleted (`409 folder_not_empty`), so deleting a folder never deletes files. A file or folder can only go into a folder of the same brand (`404 folder_not_found`).
 - **Tags:** 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit. Tags are stored lowercase with runs of spaces collapsed, so `Print  Ready` and `print ready` are the same tag. Adding a tag the file already has changes nothing; a file has at most 20 tags (`409 too_many_tags`). Removing a tag the file does not have is `404 tag_not_found`.
 
+### Media files
+
+Every video and audio upload, and every image except SVG, is probed with FFprobe before it is saved:
+
+- **Video:** `duration_ms`, `width` and `height` (as displayed, so a phone video recorded upright is taller than wide), `has_video` and `has_audio`. A video file holding only sound has `has_video: false` and no size. A video also gets a thumbnail: one JPEG frame, one second in (or half way through a shorter video), at most 320 pixels wide, stored next to the files and deleted with the file. A thumbnail that cannot be drawn is logged and the file is kept without one (`has_thumbnail: false`).
+- **Audio:** `duration_ms`, `has_video: false`, `has_audio: true`.
+- **Images:** `width` and `height` only. An image FFprobe cannot read is kept without a size.
+
+FFprobe and FFmpeg run with a timeout of one minute, read only local files (`-protocol_whitelist file`) and open only the demuxers of common media and image formats (`-format_whitelist`), so an uploaded playlist or concat script cannot make them read other files or reach the network. Files uploaded before probing existed have no details.
+
 ### Files
 
 Files are stored in `STORAGE_DIR` under names the service generates, never under the client's file name. A file is written before its database row and removed again if the row cannot be saved; a deleted file is removed after the deletion commits.
 
-Logos and downloads are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG with a script inside cannot run it even when opened directly. Downloads are always `Content-Disposition: attachment`.
+Logos, downloads and thumbnails are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG with a script inside cannot run it even when opened directly. Downloads are always `Content-Disposition: attachment`.
 
 ## Events
 
@@ -138,7 +151,7 @@ The service publishes to the Kafka topic `brands.brands`. The message key is the
 | `brand.collaborator_added` | A collaborator is added. | `brand_id`, `user_id`, `role` |
 | `brand.collaborator_updated` | A collaborator's role changes. | `brand_id`, `user_id`, the new `role` |
 | `brand.collaborator_removed` | A collaborator is removed or leaves, or their account is deleted. | `brand_id`, `user_id`, `role` |
-| `brand.resource_added` | A file is uploaded. | `brand_id`, `resource_id`, `name`, `content_type`, `size_bytes`, `uploaded_by`, `folder_id`, `tags` |
+| `brand.resource_added` | A file is uploaded. | `brand_id`, `resource_id`, `name`, `content_type`, `size_bytes`, `uploaded_by`, `folder_id`, `tags`, `duration_ms`, `width`, `height`, `has_video`, `has_audio`, `has_thumbnail` |
 | `brand.resource_updated` | A file is renamed, moved, tagged or untagged. | The same fields, after the change. |
 | `brand.resource_removed` | A file is deleted. | `brand_id`, `resource_id` |
 | `brand.folder_created` | A folder is created. | `brand_id`, `folder_id`, `name`, `parent_id` |
@@ -169,18 +182,22 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `STORAGE_DIR` | required | Directory for uploaded files. Created if missing; must be writable. |
 | `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
 | `PORT` | `8082` | HTTP port. |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MiB) | Largest resource file. |
+| `MAX_UPLOAD_BYTES` | `104857600` (100 MiB) | Largest resource file. |
 | `MAX_LOGO_BYTES` | `5242880` (5 MiB) | Largest logo. |
+| `FFPROBE_PATH` | `ffprobe` | FFprobe, by path or by name on the `PATH`. The service does not start without it. |
+| `FFMPEG_PATH` | `ffmpeg` | FFmpeg, the same way. |
 
-In Docker the files live in the `brands-files` volume, mounted at `/data`. `devbox run brands` runs the service on the host against the `brands-db` container (`localhost:5435`) and stores files in `services/brands/.data`, which git ignores.
+In Docker the files live in the `brands-files` volume, mounted at `/data`; the image is Alpine with its `ffmpeg` package. On the host, devbox provides FFmpeg (`ffmpeg-headless`). `devbox run brands` runs the service on the host against the `brands-db` container (`localhost:5435`) and stores files in `services/brands/.data`, which git ignores.
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted, and media uploads (probed details, thumbnails, refused media, thumbnails deleted with their file and brand, with a fake in place of FFmpeg) need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
 ```
+
+The tests in `internal/media` run the real FFprobe and FFmpeg on files they generate, including a playlist that must be refused; they are skipped when FFmpeg is not on the `PATH`, so run them through devbox (`devbox run test`).
 
 This starts the databases from `docker-compose.yml` and runs every service's tests against its own one. Each test creates its own database next to the `brands` one (`brands_test_<random>`), applies the migrations and drops it at the end, and stores files in a temporary directory, so the development data is never touched. Set `BRANDS_TEST_DATABASE_URL` to point the script at another server; any PostgreSQL role with the `CREATEDB` privilege works.
 
