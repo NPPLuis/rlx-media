@@ -1,18 +1,21 @@
 import Link from "next/link";
 
+import { GalleryLink } from "@/components/site/site-header";
 import { Wordmark } from "@/components/site/wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
 export function Header() {
   return (
     <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
       <Wordmark />
       <nav className="flex items-center gap-2">
+        <GalleryLink />
         <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
           Sign in
         </Link>
-        <Link href="/register" className={buttonVariants()}>
+        <Link href="/register" className={cn(buttonVariants(), "hidden sm:inline-flex")}>
           Create account
         </Link>
       </nav>

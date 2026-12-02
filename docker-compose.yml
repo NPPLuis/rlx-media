@@ -167,6 +167,7 @@ services:
       AUTH_SERVICE_URL: http://auth:8081
       BRANDS_SERVICE_URL: http://brands:8082
       DESIGNS_SERVICE_URL: http://designs:8083
+      GALLERY_SERVICE_URL: http://gallery:8084
       # The local stack is served over plain http.
       SESSION_COOKIE_SECURE: "false"
     ports:
@@ -175,6 +176,7 @@ services:
       - auth
       - brands
       - designs
+      - gallery
 
 volumes:
   kafka-data:

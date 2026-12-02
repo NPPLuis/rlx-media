@@ -5,11 +5,11 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, authRequest, sessionCookie, type Session
 // An optimistic check in front of the signed-in area and the sign-in pages.
 // It keeps signed-out visitors away from the dashboard and the apps, sends signed-in
 // members past the sign-in pages, and renews an expired access token, also on
-// the public profile pages so a signed-in member is not shown them as a
-// visitor. The real check is the auth service, on every data request.
+// the public profile and gallery pages so a signed-in member is not shown them
+// as a visitor. The real check is the auth service, on every data request.
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/design/:path*", "/u/:path*", "/login", "/register"],
+  matcher: ["/dashboard/:path*", "/design/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
 };
 
 export async function proxy(request: NextRequest) {
@@ -28,11 +28,12 @@ export async function proxy(request: NextRequest) {
     stale = true;
   }
 
-  // Everything the matcher covers is signed-in only, except the sign-in pages
-  // and the profiles, which visitors see too.
+  // Everything the matcher covers is signed-in only, except the sign-in pages,
+  // the profiles and the gallery, which visitors see too.
   const path = request.nextUrl.pathname;
   const signInPage = ["/login", "/register"].includes(path);
-  const signedInArea = !signInPage && !path.startsWith("/u/");
+  const publicPage = path.startsWith("/u/") || path === "/gallery" || path.startsWith("/gallery/");
+  const signedInArea = !signInPage && !publicPage;
   let response: NextResponse;
   if (signedInArea && !signedIn) {
     response = NextResponse.redirect(new URL("/login", request.url));

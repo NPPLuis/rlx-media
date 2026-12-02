@@ -11,6 +11,7 @@
     "AUTH_SERVICE_URL": "http://localhost:8081",
     "BRANDS_SERVICE_URL": "http://localhost:8082",
     "DESIGNS_SERVICE_URL": "http://localhost:8083",
+    "GALLERY_SERVICE_URL": "http://localhost:8084",
     "JWT_SECRET": "dev-only-secret-change-me-0123456789abcdef",
     "ADMIN_EMAIL": "admin@rlxmedia.local",
     "ADMIN_PASSWORD": "admin-password"
