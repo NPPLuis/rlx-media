@@ -154,8 +154,46 @@ func TestCreateDesign(t *testing.T) {
 	if evs[0].Key != d.ID.String() || evs[0].Topic != events.TopicDesigns {
 		t.Fatalf("event key %q topic %q", evs[0].Key, evs[0].Topic)
 	}
-	if data := eventData(t, evs[0]); data.ID != d.ID || data.BrandID != b || data.Height != 1350 || data.Version != 1 {
+	if data := eventData(t, evs[0]); data.ID != d.ID || data.BrandID != b || data.Height != 1350 || data.Version != 1 ||
+		data.CreatedBy != ana.ID || data.TemplateID != nil {
 		t.Fatalf("design.created data = %+v", data)
+	}
+}
+
+func TestCreateDesignFromTemplate(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ana := caller()
+	b := f.brand(t, ana, nil)
+	template := uuid.Must(uuid.NewV7())
+
+	d, err := f.designs.Create(ctx, ana, b, DesignInput{
+		Name: "Autumn post", Width: 1080, Height: 1080,
+		Document: json.RawMessage(`{"nodes":[]}`), TemplateID: &template,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.TemplateID == nil || *d.TemplateID != template {
+		t.Fatalf("template ID = %v, want %s", d.TemplateID, template)
+	}
+	evs := f.wantEvents(t, events.TypeDesignCreated)
+	if data := eventData(t, evs[0]); data.TemplateID == nil || *data.TemplateID != template || data.CreatedBy != ana.ID {
+		t.Fatalf("design.created data = %+v", data)
+	}
+
+	// The source stays with the design through later saves.
+	name := "Winter post"
+	if d, err = f.designs.Update(ctx, ana, d.ID, DesignUpdate{Version: 1, Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	evs = f.wantEvents(t, events.TypeDesignUpdated)
+	if data := eventData(t, evs[0]); data.TemplateID == nil || *data.TemplateID != template {
+		t.Fatalf("design.updated data = %+v", data)
+	}
+	list, _, err := f.designs.List(ctx, ana, b, repositories.DesignFilter{Sort: "-updated_at", Page: repositories.Page{Page: 1, PerPage: 10}})
+	if err != nil || len(list) != 1 || list[0].TemplateID == nil || *list[0].TemplateID != template {
+		t.Fatalf("list = %+v, %v", list, err)
 	}
 }
 

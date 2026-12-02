@@ -128,30 +128,33 @@ func fieldMessage(fe validator.FieldError) string {
 // designSummary is a design as it appears in a listing, without its
 // document.
 type designSummary struct {
-	ID        uuid.UUID `json:"id"`
-	BrandID   uuid.UUID `json:"brand_id"`
-	Name      string    `json:"name"`
-	Width     int       `json:"width"`
-	Height    int       `json:"height"`
-	Version   int       `json:"version"`
-	CreatedBy uuid.UUID `json:"created_by"`
-	UpdatedBy uuid.UUID `json:"updated_by"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID      uuid.UUID `json:"id"`
+	BrandID uuid.UUID `json:"brand_id"`
+	Name    string    `json:"name"`
+	Width   int       `json:"width"`
+	Height  int       `json:"height"`
+	Version int       `json:"version"`
+	// TemplateID is the gallery template the design was copied from.
+	TemplateID *uuid.UUID `json:"template_id"`
+	CreatedBy  uuid.UUID  `json:"created_by"`
+	UpdatedBy  uuid.UUID  `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func newDesignSummary(d *models.Design) designSummary {
 	return designSummary{
-		ID:        d.ID,
-		BrandID:   d.BrandID,
-		Name:      d.Name,
-		Width:     d.Width,
-		Height:    d.Height,
-		Version:   d.Version,
-		CreatedBy: d.CreatedBy,
-		UpdatedBy: d.UpdatedBy,
-		CreatedAt: d.CreatedAt,
-		UpdatedAt: d.UpdatedAt,
+		ID:         d.ID,
+		BrandID:    d.BrandID,
+		Name:       d.Name,
+		Width:      d.Width,
+		Height:     d.Height,
+		Version:    d.Version,
+		TemplateID: d.TemplateID,
+		CreatedBy:  d.CreatedBy,
+		UpdatedBy:  d.UpdatedBy,
+		CreatedAt:  d.CreatedAt,
+		UpdatedAt:  d.UpdatedAt,
 	}
 }
 

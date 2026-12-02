@@ -49,6 +49,7 @@ func TestCreateDesignValidation(t *testing.T) {
 	}{
 		{"minimal", `{"name":"Autumn post","width":1080,"height":1080}`, nil},
 		{"with document", `{"name":"Autumn post","width":1080,"height":1080,"document":{"nodes":[]}}`, nil},
+		{"from a template", `{"name":"Autumn post","width":1080,"height":1080,"template_id":"01a22700-3c1e-7b45-9d0a-6f2e8c1b4a77"}`, nil},
 		{"blank name", `{"name":"  ","width":1080,"height":1080}`, map[string]string{"name": "must not be blank"}},
 		{"missing size", `{"name":"Post"}`, map[string]string{"width": "is required", "height": "is required"}},
 		{"too wide", `{"name":"Post","width":10001,"height":1}`, map[string]string{"width": "must be at most 10000"}},

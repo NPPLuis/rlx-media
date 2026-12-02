@@ -36,7 +36,7 @@ func ValidDesignSort(sort string) bool {
 }
 
 // listColumns leaves out the document, which can be large.
-const listColumns = "id, brand_id, name, width, height, version, created_by, updated_by, created_at, updated_at"
+const listColumns = "id, brand_id, name, width, height, version, template_id, created_by, updated_by, created_at, updated_at"
 
 func (r *DesignRepository) Create(ctx context.Context, design *models.Design) error {
 	return translate(r.db.WithContext(ctx).Create(design).Error)

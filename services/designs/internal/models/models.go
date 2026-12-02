@@ -23,12 +23,14 @@ type Design struct {
 	Width   int
 	Height  int
 	// Document is the editor's scene, a JSON object stored as sent.
-	Document  json.RawMessage `gorm:"type:jsonb"`
-	Version   int
-	CreatedBy uuid.UUID `gorm:"type:uuid"`
-	UpdatedBy uuid.UUID `gorm:"type:uuid"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Document json.RawMessage `gorm:"type:jsonb"`
+	Version  int
+	// TemplateID is the gallery template the design was copied from.
+	TemplateID *uuid.UUID `gorm:"type:uuid"`
+	CreatedBy  uuid.UUID  `gorm:"type:uuid"`
+	UpdatedBy  uuid.UUID  `gorm:"type:uuid"`
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // BrandMember is the local copy of a brand membership from the brands

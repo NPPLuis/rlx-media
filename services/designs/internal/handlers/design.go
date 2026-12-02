@@ -48,6 +48,8 @@ type createDesignRequest struct {
 	Width    int             `json:"width" binding:"required,min=1,max=10000"`
 	Height   int             `json:"height" binding:"required,min=1,max=10000"`
 	Document json.RawMessage `json:"document" binding:"omitempty,jsonobject"`
+	// TemplateID names the gallery template the design is copied from.
+	TemplateID *uuid.UUID `json:"template_id"`
 }
 
 type updateDesignRequest struct {
@@ -96,10 +98,11 @@ func (h *Handler) createDesign(c *gin.Context) {
 		return
 	}
 	design, err := h.designs.Create(c.Request.Context(), caller(c), brandID, services.DesignInput{
-		Name:     req.Name,
-		Width:    req.Width,
-		Height:   req.Height,
-		Document: req.Document,
+		Name:       req.Name,
+		Width:      req.Width,
+		Height:     req.Height,
+		Document:   req.Document,
+		TemplateID: req.TemplateID,
 	})
 	if err != nil {
 		fail(c, err)

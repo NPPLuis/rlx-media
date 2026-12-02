@@ -21,6 +21,8 @@ type DesignInput struct {
 	Width    int
 	Height   int
 	Document json.RawMessage // nil means an empty document
+	// TemplateID names the gallery template the design is copied from.
+	TemplateID *uuid.UUID
 }
 
 // DesignUpdate changes only the fields that are set. Version is the version
@@ -63,17 +65,18 @@ func (s *DesignService) Create(ctx context.Context, caller Caller, brandID uuid.
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	design := &models.Design{
-		ID:        id,
-		BrandID:   brandID,
-		Name:      strings.TrimSpace(in.Name),
-		Width:     in.Width,
-		Height:    in.Height,
-		Document:  document,
-		Version:   1,
-		CreatedBy: caller.ID,
-		UpdatedBy: caller.ID,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         id,
+		BrandID:    brandID,
+		Name:       strings.TrimSpace(in.Name),
+		Width:      in.Width,
+		Height:     in.Height,
+		Document:   document,
+		Version:    1,
+		TemplateID: in.TemplateID,
+		CreatedBy:  caller.ID,
+		UpdatedBy:  caller.ID,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 	err = s.store.Transaction(ctx, func(tx *repositories.Store) error {
 		if _, err := access(ctx, tx, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {

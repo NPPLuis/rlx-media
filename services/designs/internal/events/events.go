@@ -33,15 +33,18 @@ type Envelope struct {
 }
 
 // DesignData is the snapshot sent with every design event. The document
-// itself is never sent.
+// itself is never sent. TemplateID is set for a design copied from a
+// gallery template, so the gallery can count the copy.
 type DesignData struct {
-	ID        uuid.UUID `json:"id"`
-	BrandID   uuid.UUID `json:"brand_id"`
-	Name      string    `json:"name"`
-	Width     int       `json:"width"`
-	Height    int       `json:"height"`
-	Version   int       `json:"version"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID         uuid.UUID  `json:"id"`
+	BrandID    uuid.UUID  `json:"brand_id"`
+	Name       string     `json:"name"`
+	Width      int        `json:"width"`
+	Height     int        `json:"height"`
+	Version    int        `json:"version"`
+	TemplateID *uuid.UUID `json:"template_id"`
+	CreatedBy  uuid.UUID  `json:"created_by"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 // DesignChanged builds the outbox row for a created, updated or deleted
@@ -52,13 +55,15 @@ func DesignChanged(eventType string, d *models.Design, at time.Time) (*models.Ou
 		return nil, err
 	}
 	payload, err := json.Marshal(Envelope{ID: id, Type: eventType, OccurredAt: at, Data: DesignData{
-		ID:        d.ID,
-		BrandID:   d.BrandID,
-		Name:      d.Name,
-		Width:     d.Width,
-		Height:    d.Height,
-		Version:   d.Version,
-		UpdatedAt: d.UpdatedAt,
+		ID:         d.ID,
+		BrandID:    d.BrandID,
+		Name:       d.Name,
+		Width:      d.Width,
+		Height:     d.Height,
+		Version:    d.Version,
+		TemplateID: d.TemplateID,
+		CreatedBy:  d.CreatedBy,
+		UpdatedAt:  d.UpdatedAt,
 	}})
 	if err != nil {
 		return nil, err
