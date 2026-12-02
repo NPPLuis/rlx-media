@@ -114,8 +114,7 @@ export function ComingLater() {
     <section className="mx-auto w-full max-w-3xl px-6 pb-24 text-center">
       <h2 className="text-2xl font-semibold tracking-tight">Planned next</h2>
       <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-        A video editor, an illustration editor and generative AI that work from the brand you saved. None of them
-        are available yet
+        A video editor and generative AI that work from the brand you saved. Neither is available yet
       </p>
     </section>
   );

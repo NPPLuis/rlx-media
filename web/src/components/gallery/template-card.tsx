@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { CardTemplate } from "@/lib/gallery/previews";
 import { categoryNames, templatePath } from "@/lib/gallery/templates";
+import { cn } from "@/lib/utils";
 
 import { TemplatePreview } from "./template-preview";
 
@@ -33,10 +34,18 @@ export function TemplateCard({ template }: { template: CardTemplate }) {
   );
 }
 
-/** A grid of template cards. */
-export function TemplateGrid({ templates, label }: { templates: CardTemplate[]; label: string }) {
+/** A grid of template cards. The columns can be changed for a short row. */
+export function TemplateGrid({
+  templates,
+  label,
+  className = "sm:grid-cols-3 lg:grid-cols-4",
+}: {
+  templates: CardTemplate[];
+  label: string;
+  className?: string;
+}) {
   return (
-    <ul aria-label={label} className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+    <ul aria-label={label} className={cn("grid grid-cols-2 gap-x-6 gap-y-10", className)}>
       {templates.map((template) => (
         <li key={template.id} className="min-w-0">
           <TemplateCard template={template} />
