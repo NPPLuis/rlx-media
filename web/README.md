@@ -1,6 +1,6 @@
 # web
 
-The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the public gallery, profiles, account settings and the admin area.
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the Video app, the public gallery, profiles, account settings and the admin area.
 
 ### Profiles
 
@@ -44,6 +44,17 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
 - **Gallery:** editors publish the design as a template from the same menu; see [Gallery](#gallery).
 
+### The Video editor
+
+`/video/[brandId]` lists the brand's videos with their length, frame size and last edit; editors create one with a name, a frame size (reel or story 1080 × 1920, square, portrait, Full HD, HD or a custom size with even sides from 16 to 4096) and a frame rate (24, 25, 30, 50 or 60), and delete them. `/video/[brandId]/[projectId]` opens the editor. The code is in `src/components/video/editor/`, and the timeline model is in `src/lib/video/timeline.ts`, with unit tests; it follows the video service's rules (see its [README](../services/video/README.md#the-timeline)), and the service checks every save again.
+
+- **Files:** the side panel lists the brand's videos, sound and images that the video service knows (probed files only), with thumbnails and lengths. The plus button adds one at the playhead: a video on a video track with its sound, a sound or a video without a picture on an audio track, an image for three seconds. It goes on the selected item's track when there is room after the playhead, otherwise on a track of its kind that is free at the playhead, otherwise on a new track. Text tracks sit on top, then video, then sound. A clip whose file was deleted shows as a missing file.
+- **Timeline:** one row per track, a ruler in seconds, and a playhead you move by pressing or dragging on the ruler or an empty spot. Click an item to select it; Delete or Backspace removes it. Undo and redo with ⌘Z and ⇧⌘Z.
+- **Preview:** the frame at the playhead, at the project's proportions. Every video track plays its current clip in a media element of its own that follows the editor's clock, and earlier tracks are drawn above later ones; pictures are fitted inside the frame. Audio tracks play under it, and muted tracks are silent. Space plays and pauses, Home goes back to the start. Browsers play at most at full volume, so a clip louder than 1 is louder only in the export. Files are streamed with range requests, so a long clip starts at once and seeking does not download all of it.
+- **Saving:** autosaves the timeline and the name to the video service a moment after each change, sending the version it last saw; a save that lost a race asks for a reload, and a timeline the service refuses shows its first reason and is sent again after the next change. Viewers open projects read-only.
+
+Dragging, trimming, cutting and joining clips, managing tracks, editing texts, transitions and audio fades are not in the editor yet; texts and transitions already in a timeline are drawn in the preview (texts) or kept as they are (transitions).
+
 It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
 
 ## Running it
@@ -56,6 +67,7 @@ devbox run auth     # auth service on :8081
 devbox run brands   # brands service on :8082
 devbox run designs  # designs service on :8083
 devbox run gallery  # gallery service on :8084
+devbox run video    # video service on :8086
 devbox run web      # this app on :3000
 ```
 
@@ -67,11 +79,12 @@ devbox run web      # this app on :3000
 | `BRANDS_SERVICE_URL` | `http://localhost:8082` | Where the brands service is. |
 | `DESIGNS_SERVICE_URL` | `http://localhost:8083` | Where the designs service is. |
 | `GALLERY_SERVICE_URL` | `http://localhost:8084` | Where the gallery service is. |
+| `VIDEO_SERVICE_URL` | `http://localhost:8086` | Where the video service is. |
 | `SESSION_COOKIE_SECURE` | `true` in production | Set to `false` to serve the session cookies over plain http. |
 
 ## How it talks to the backend
 
-The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile and gallery pages, which visitors see too. The gallery is read with the member's token when there is one, so likes and edit rights show, and without it when the service no longer accepts it. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos, file downloads and video thumbnails go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers.
+The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile and gallery pages, which visitors see too. The gallery is read with the member's token when there is one, so likes and edit rights show, and without it when the service no longer accepts it. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos, file downloads and video thumbnails go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers. The file route also passes `Range`, `If-Range` and `If-Modified-Since` on and the answer's `206`, `304` or `416` back, so the video editor can stream and seek.
 
 Uploads go through Server Actions, whose body limit (and the proxy's) is raised to 101 MB in `next.config.ts` for files of up to 100 MB. A video or audio file the brands service cannot read comes back as an error on the file field.
 

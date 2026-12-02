@@ -2,7 +2,7 @@
 
 Video projects for rlx media: the timelines of the video editor, each made for one brand. It owns the `video` PostgreSQL database, checks every timeline against the rules below before storing it, publishes every project change to Kafka and reads the brand events of the brands service to know who may open which brand's projects and which video, audio and image files each brand has.
 
-The files themselves stay in the brands service's media library, which probes them with FFprobe when they are uploaded; this service keeps a copy of what it announced (name, kind, length, size, streams) to check the clips of a timeline and to list the files the editor can use. The editor in the web app and the export to a video file are not built yet.
+The files themselves stay in the brands service's media library, which probes them with FFprobe when they are uploaded; this service keeps a copy of what it announced (name, kind, length, size, streams) to check the clips of a timeline and to list the files the editor can use. The web app's video editor reads and saves projects here and lists the media from here; the export to a video file is not built yet.
 
 ## Layout
 
