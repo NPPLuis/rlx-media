@@ -1,7 +1,8 @@
 // Command ai runs the AI service: generation jobs for a brand's images,
 // videos, voice and subtitles, sent to the configured providers by background
-// workers, with job events published to Kafka and the brand events consumed
-// from it.
+// workers, and the assistant's conversations with Claude, with job and
+// conversation events published to Kafka and the brand events consumed from
+// it.
 package main
 
 import (
@@ -20,6 +21,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/assistant"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/config"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/database"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/events"
@@ -85,6 +87,16 @@ func run() error {
 		return err
 	}
 
+	var model assistant.Model
+	if cfg.Assistant.APIKey != "" {
+		model = assistant.NewClaude(cfg.Assistant.APIKey, cfg.Assistant.BaseURL, cfg.Assistant.Model)
+	}
+	chats := services.NewAssistantService(ctx, store, model, cfg.Assistant.Model, cfg.Assistant.Timeout)
+	slog.Info("assistant", "configured", model != nil, "model", cfg.Assistant.Model)
+	if err := chats.Recover(ctx); err != nil {
+		return err
+	}
+
 	var wg sync.WaitGroup
 	relay := events.NewRelay(store, cfg.KafkaBrokers)
 	wg.Go(func() { relay.Run(ctx) })
@@ -98,7 +110,7 @@ func run() error {
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(jobs, tokens).Router(),
+		Handler:           handlers.New(jobs, chats, tokens).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -110,6 +122,7 @@ func run() error {
 	case err := <-serverErr:
 		stop()
 		wg.Wait()
+		chats.Wait()
 		return err
 	case <-ctx.Done():
 	}
@@ -119,6 +132,7 @@ func run() error {
 	defer cancel()
 	err = server.Shutdown(shutdownCtx)
 	wg.Wait()
+	chats.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

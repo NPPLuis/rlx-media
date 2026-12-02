@@ -16,13 +16,14 @@ const maxBodyBytes = 64 << 10
 
 // Handler serves the AI API.
 type Handler struct {
-	jobs   *services.JobService
-	tokens *services.TokenVerifier
+	jobs      *services.JobService
+	assistant *services.AssistantService
+	tokens    *services.TokenVerifier
 }
 
 // New builds the handler.
-func New(jobs *services.JobService, tokens *services.TokenVerifier) *Handler {
-	return &Handler{jobs: jobs, tokens: tokens}
+func New(jobs *services.JobService, assistant *services.AssistantService, tokens *services.TokenVerifier) *Handler {
+	return &Handler{jobs: jobs, assistant: assistant, tokens: tokens}
 }
 
 // Router returns the routes. Everything but the health check needs a token.
@@ -48,6 +49,16 @@ func (h *Handler) Router() *gin.Engine {
 	// A handed-over file is far larger than maxBodyBytes; the service caps
 	// it at the size announced when the job was made.
 	r.PUT("/jobs/:id/source", h.authenticate, h.putJobSource)
+
+	api.GET("/brands/:brandId/conversations", h.listConversations)
+	api.POST("/brands/:brandId/conversations", h.createConversation)
+	api.GET("/conversations/:id", h.getConversation)
+	api.DELETE("/conversations/:id", h.deleteConversation)
+	// A message carries the editor's tools, and tool results can be long,
+	// so these take more than maxBodyBytes.
+	chat := r.Group("", limitAssistantBody, h.authenticate)
+	chat.POST("/conversations/:id/messages", h.sendMessage)
+	chat.POST("/conversations/:id/tool-results", h.submitToolResults)
 
 	return r
 }

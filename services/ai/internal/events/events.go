@@ -16,8 +16,12 @@ import (
 // the events of one job stay in order.
 const TopicJobs = "ai.jobs"
 
+// TopicConversations carries the start and end of every assistant
+// conversation, keyed by conversation ID. What was said is never sent.
+const TopicConversations = "ai.conversations"
+
 // Topics are the topics the service publishes to.
-var Topics = []string{TopicJobs}
+var Topics = []string{TopicJobs, TopicConversations}
 
 // Event types published on TopicJobs.
 const (
@@ -25,6 +29,12 @@ const (
 	TypeJobFinished = "job.finished"
 	TypeJobSaved    = "job.saved"
 	TypeJobDeleted  = "job.deleted"
+)
+
+// Event types published on TopicConversations.
+const (
+	TypeConversationCreated = "conversation.created"
+	TypeConversationDeleted = "conversation.deleted"
 )
 
 // Envelope is the JSON value of every message. Delivery is at least once, so
@@ -78,6 +88,44 @@ func JobChanged(eventType string, j *models.Job, at time.Time) (*models.OutboxEv
 		ID:        id,
 		Topic:     TopicJobs,
 		Key:       j.ID.String(),
+		Type:      eventType,
+		Payload:   payload,
+		CreatedAt: at,
+	}, nil
+}
+
+// ConversationData is the snapshot sent with every conversation event.
+// Neither the title nor the messages are sent.
+type ConversationData struct {
+	ID        uuid.UUID  `json:"id"`
+	BrandID   uuid.UUID  `json:"brand_id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	Editor    *string    `json:"editor"`
+	SubjectID *uuid.UUID `json:"subject_id"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+// ConversationChanged builds the outbox row for a conversation event.
+func ConversationChanged(eventType string, c *models.Conversation, at time.Time) (*models.OutboxEvent, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(Envelope{ID: id, Type: eventType, OccurredAt: at, Data: ConversationData{
+		ID:        c.ID,
+		BrandID:   c.BrandID,
+		UserID:    c.UserID,
+		Editor:    c.Editor,
+		SubjectID: c.SubjectID,
+		CreatedAt: c.CreatedAt,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	return &models.OutboxEvent{
+		ID:        id,
+		Topic:     TopicConversations,
+		Key:       c.ID.String(),
 		Type:      eventType,
 		Payload:   payload,
 		CreatedAt: at,

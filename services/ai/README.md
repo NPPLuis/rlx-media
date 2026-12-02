@@ -1,10 +1,12 @@
 # ai service
 
-Generative AI for rlx media: images, videos and voice made from a prompt for a brand, and subtitles transcribed from a brand's video or sound file. It owns the `ai` PostgreSQL database and a directory of generated files, sends each job to the provider configured for its kind from background workers, publishes every job change to Kafka and reads the brand events of the brands service to know who may use which brand and what the brand looks like.
+Generative AI for rlx media: images, videos and voice made from a prompt for a brand, subtitles transcribed from a brand's video or sound file, and the assistant, a chat with Claude that acts in the design and video editors through the editors' own tools. It owns the `ai` PostgreSQL database and a directory of generated files, sends each job to the provider configured for its kind from background workers, publishes every job change to Kafka and reads the brand events of the brands service to know who may use which brand and what the brand looks like.
 
 Images and videos follow the brand: the service adds the brand's name, short description and colors to the prompt before sending it (see [Prompts](#prompts)). The results stay here until the web app, which holds the caller's session, saves one to the brand's files in the brands service and records which file it became. The service cannot read the brands service's files either, so for subtitles the web app hands the file to transcribe over the same way (see [Subtitles](#subtitles)).
 
-The assistant and the web pages for generation are not built yet.
+The assistant's conversations live here too; the editor offers its actions as tools with every message, and when Claude calls them the conversation waits for the web app to run them in the editor and send back what happened (see [Assistant](#assistant)).
+
+The MCP client and the web pages for generation and the assistant are not built yet.
 
 ## Layout
 
@@ -14,8 +16,9 @@ The assistant and the web pages for generation are not built yet.
 | `internal/handlers` | HTTP layer: routes, request validation, responses. |
 | `internal/services` | Business rules: roles, jobs, the workers that run them, the brand and membership copy. |
 | `internal/providers` | The provider interface and the OpenAI provider. |
+| `internal/assistant` | The Claude client of the assistant and the messages in the Messages API shape. |
 | `internal/media` | Takes the sound out of a file with FFmpeg before it is transcribed. |
-| `internal/prompts` | What is sent to a provider: the prompt with the brand added. |
+| `internal/prompts` | What is sent to a provider: the prompt with the brand added; the assistant's system prompt. |
 | `internal/storage` | The generated files and the files handed over to be transcribed, on disk. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the brand events. |
@@ -34,6 +37,8 @@ Access follows the caller's role on the job's brand, as the brands service repor
 | `viewer` | List and open the brand's jobs and download their results. |
 | `editor`, `owner` | Everything a viewer can, and start, save and delete jobs and hand over a subtitle job's file. |
 
+Assistant conversations are private: only the person who started one can list, open, continue or delete it, and only while they are still a member of its brand; starting and continuing one needs the `editor` or `owner` role. Anyone else, administrators included, gets `404 conversation_not_found`.
+
 An administrator (token role `admin`) acts as the owner of every brand the service knows. Someone who is not a member gets `404 brand_not_found` on the brand routes and `404 job_not_found` on the job routes, so they cannot tell whether either exists. A member whose role is too low gets `403 forbidden`.
 
 ## API
@@ -51,11 +56,18 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/jobs/:id/file` | viewer | Download the result, as an attachment named after the prompt. Ranges work. `409 job_not_done` until it is done. |
 | `PUT` | `/jobs/:id/resource` | editor | Record the brands file the result was saved as. Body: `resource_id`. Once per job: a second call gets `409 already_saved`. |
 | `DELETE` | `/jobs/:id` | editor | Delete the job and its result. A job still running is abandoned and its result thrown away. |
+| `GET` | `/brands/:brandId/conversations` | viewer | The caller's own conversations about the brand. Query: `editor` (`design` or `video`), `subject_id`, `sort` (`updated_at`, `-updated_at`, the default, `created_at`, `-created_at`), `page`, `per_page`. |
+| `POST` | `/brands/:brandId/conversations` | editor | Start a conversation. Body: `editor` (optional, `design` or `video`), `subject_id` (optional, the design or video open in it; needs `editor`), `title` (optional, at most 120 characters; empty takes the start of the first message). `201`. |
+| `GET` | `/conversations/:id` | its person | The conversation with its messages and the tool calls it waits for. |
+| `POST` | `/conversations/:id/messages` | its person, editor | Send a message; Claude answers in the background. Body below. `202`. |
+| `POST` | `/conversations/:id/tool-results` | its person, editor | Answer the tool calls Claude waits for. Body below. `202`. |
+| `DELETE` | `/conversations/:id` | its person | Delete the conversation, stopping Claude's answer if one is running. `204`. |
 
 ### Capabilities
 
 ```json
-{"kinds": [
+{"assistant": {"configured": true, "model": "claude-opus-5-5"},
+ "kinds": [
   {"kind": "image", "configured": true, "provider": "openai"},
   {"kind": "video", "configured": false, "provider": null},
   {"kind": "voice", "configured": true, "provider": "openai", "voices": ["alloy", "ash", "..."]},
@@ -63,7 +75,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 ]}
 ```
 
-A kind is configured when its `*_PROVIDER` variable names a provider (see [Configuration](#configuration)). Starting a job of a kind that is not configured gets `503 not_configured`; nothing is generated and nothing is stored. The service starts and serves everything else without any provider.
+A kind is configured when its `*_PROVIDER` variable names a provider (see [Configuration](#configuration)). Starting a job of a kind that is not configured gets `503 not_configured`; nothing is generated and nothing is stored. The service starts and serves everything else without any provider. The assistant is configured when `ANTHROPIC_API_KEY` is set; without it, starting a conversation or sending a message gets `503 not_configured` (after the access check), while existing conversations can still be read and deleted.
 
 ### Starting a job
 
@@ -114,6 +126,47 @@ A job that waits more than an hour for its file fails. The worker takes the firs
 
 `AI_WORKERS` workers take queued jobs oldest first. A job that was running when the service stopped is marked failed at the next start instead of being sent again, since every run is a paid call to the provider. Every ten minutes the service fails the subtitle jobs that have waited more than an hour for their file, and removes generated files whose job is gone, such as those deleted with their brand, and handed-over files no unfinished job needs.
 
+## Assistant
+
+A conversation is one person's chat with Claude (`claude-opus-5-5`, `ASSISTANT_MODEL`) about a brand, usually from inside an editor. The service does not know the editors' documents; the editor offers what it can do as tools, and runs them itself when Claude calls them. A turn goes like this:
+
+1. The web app sends `POST /conversations/:id/messages` with what the person wrote, what the editor says about where they are, and the editor's tools. The conversation is `running`; the answer is `202`.
+2. In the background the service sends the whole conversation to Claude with the brand and the editor in the system prompt (see [Prompts](#prompts)) and stores the reply.
+3. When Claude calls tools, the conversation is `waiting` and `GET /conversations/:id` lists them in `pending_tool_calls`. The web app runs them in the editor and sends `POST /conversations/:id/tool-results`; Claude goes on with the results, back to step 2. Otherwise the conversation is `idle` and waits for the next message.
+
+The web app polls `GET /conversations/:id` while the conversation is `running`.
+
+| Field of a message | Rules |
+| --- | --- |
+| `text` | Required. Not blank after trimming, at most 8000 characters. |
+| `context` | Optional. What the editor says about where the person is (the open project, the selection, the playhead), at most 32 KB. It is sent to Claude marked as coming from the editor, not from the person, and is not shown back. |
+| `tools` | Optional, at most 64. Each has a `name` (1 to 64 letters, digits, `_` or `-`, unique), a `description` (not blank, at most 2048 characters) and an `input_schema` (a JSON Schema object with `"type": "object"`); at most 256 KB together. They replace the tools of the earlier message, and the tool results of this turn are answered with them. |
+
+`tool-results` takes `results`: one `{tool_use_id, content, is_error}` for every pending call, each once, in any order; `content` is text, not blank, at most 100 KB, and `is_error` says the tool failed (its content then says why). Anything else is `422`. A conversation that is not waiting gets `409 not_waiting_for_tools`. A message sent while Claude is answering gets `409 conversation_busy`. A message sent while tools are pending answers them as abandoned (`is_error`, "The person sent a new message instead of waiting for this tool."), so the person can always move on. A conversation holds at most 400 messages; past that, `409 conversation_full`.
+
+A conversation:
+
+```json
+{
+  "id": "…", "brand_id": "…", "title": "Cut the pauses and add the logo at the end",
+  "editor": "video", "subject_id": "…",
+  "status": "waiting", "error": null, "message_count": 2,
+  "created_at": "…", "updated_at": "…",
+  "messages": [
+    {"id": "…", "seq": 1, "role": "user", "kind": "text", "stop_reason": null, "created_at": "…",
+     "parts": [{"type": "text", "text": "Cut the pauses and add the logo at the end"}]},
+    {"id": "…", "seq": 2, "role": "assistant", "kind": "reply", "stop_reason": "tool_use", "created_at": "…",
+     "parts": [{"type": "text", "text": "I'll read the timeline first."},
+               {"type": "tool_use", "id": "toolu_…", "name": "get_timeline", "input": {}}]}
+  ],
+  "pending_tool_calls": [{"id": "toolu_…", "name": "get_timeline", "input": {}}]
+}
+```
+
+The list leaves out `messages` and `pending_tool_calls`. `status` is `idle`, `running`, `waiting` or `failed`. `kind` is `text` (the person), `tool_results` (the editor) or `reply` (Claude). A part is `text`, `tool_use` (`id`, `name`, `input`) or `tool_result` (`tool_use_id`, `text`, `is_error`); Claude's thinking is not shown. `error` says in plain words why the last turn failed: the API key was refused, Claude was busy or unavailable, the conversation got too long, Claude declined to continue, Claude took longer than `ASSISTANT_TIMEOUT_MINUTES`, or the service restarted meanwhile (such conversations are marked failed at startup). A failed conversation takes a new message as usual. When the answer was cut off at its length limit the conversation is `idle` with an `error` that says so.
+
+Each message is stored exactly as it was sent to or received from Claude, thinking blocks included, so a conversation goes back to Claude unchanged. Requests ask for medium effort, cache the system prompt and tools across a conversation's turns, and use the API's server-side fallback, so a reply Claude's safeguards decline can be answered by a fallback model.
+
 ## Prompts
 
 For images and videos the service sends the prompt followed by the brand:
@@ -127,6 +180,8 @@ Follow the brand's look and use these colors where they fit.
 ```
 
 Line breaks in the brand's name and description are folded, and lines without a value are left out. A voice job's text is read as written. A subtitle job sends the brand's name and then the person's words (`Northwind Coffee. Ingrid Dahl, Grünerløkka`), since a transcription prompt only guides spelling and style. The text sent is stored with the job as `full_prompt`.
+
+The assistant's system prompt says what rlx media is, names the brand with its description and colors, says which editor the person is in, and tells Claude to read the project through the tools before changing it, to act through the tools, to say plainly when no tool can do what was asked, and to keep replies short.
 
 ## Providers
 
@@ -143,7 +198,7 @@ Each kind is served by the provider its variable names, behind the `providers.Ge
 
 ### Published
 
-The service publishes to the Kafka topic `ai.jobs`. The message key is the job ID, so the events of one job arrive in order. The envelope is the same as the other services': `{id, type, occurred_at, data}`, with the ID and type also in the `event-id` and `event-type` headers.
+The service publishes job events to the Kafka topic `ai.jobs` and conversation events to `ai.conversations`. The message key is the job or conversation ID, so the events of one arrive in order. The envelope is the same as the other services': `{id, type, occurred_at, data}`, with the ID and type also in the `event-id` and `event-type` headers.
 
 | Type | When | `data` |
 | --- | --- | --- |
@@ -152,7 +207,14 @@ The service publishes to the Kafka topic `ai.jobs`. The message key is the job I
 | `job.saved` | The web app recorded the brands file the result was saved as. | The same fields. |
 | `job.deleted` | A job is deleted, or its brand is. | The same fields, as they were. |
 
-The prompt is never sent. Events are written to an `outbox_events` table in the same transaction as the change and relayed to Kafka, so they are delivered at least once; a consumer should ignore an event ID it has already handled.
+On `ai.conversations`:
+
+| Type | When | `data` |
+| --- | --- | --- |
+| `conversation.created` | A conversation is started. | `id`, `brand_id`, `user_id`, `editor`, `subject_id`, `created_at` |
+| `conversation.deleted` | A conversation is deleted, or its brand is. | The same fields. |
+
+The prompt, the title and the messages are never sent. Events are written to an `outbox_events` table in the same transaction as the change and relayed to Kafka, so they are delivered at least once; a consumer should ignore an event ID it has already handled.
 
 ### Consumed
 
@@ -165,7 +227,7 @@ The service reads `brands.brands` from the first offset as the consumer group `a
 | `brand.collaborator_added`, `brand.collaborator_updated` | Stores the member with their role. |
 | `brand.collaborator_removed` | Removes the member. |
 | `brand.resource_removed` | Clears the file from a job whose result was saved as it. |
-| `brand.deleted` | Removes the brand, its members and its jobs, emitting `job.deleted` for each. |
+| `brand.deleted` | Removes the brand, its members, its jobs and its conversations, emitting `job.deleted` and `conversation.deleted` for each. |
 
 The group records the event IDs it handled in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply is logged and skipped. Other brand events are ignored.
 
@@ -185,12 +247,16 @@ The group records the event IDs it handled in `processed_events` in the same tra
 | `FFMPEG_PATH` | `ffmpeg` | The FFmpeg program subtitle jobs use. When `SUBTITLE_PROVIDER` is set and it cannot be found, the service stops at startup. The Docker image includes FFmpeg; on the host, devbox provides it. |
 | `AI_WORKERS` | `2` | How many jobs run at once, 1 to 16. |
 | `JOB_TIMEOUT_MINUTES` | `20` | How long one job may take before it is stopped and fails. |
+| `ANTHROPIC_API_KEY` | empty | The Claude API key of the assistant. Empty means the assistant is not configured. |
+| `ANTHROPIC_BASE_URL` | empty | Where the Claude API is, when not at its usual address (for a stand-in in tests). |
+| `ASSISTANT_MODEL` | `claude-opus-5-5` | The Claude model the assistant asks. |
+| `ASSISTANT_TIMEOUT_MINUTES` | `5` | How long one answer from Claude may take, 1 to 60, before the turn fails. |
 
-Docker Compose passes `IMAGE_PROVIDER`, `VIDEO_PROVIDER`, `VOICE_PROVIDER`, `SUBTITLE_PROVIDER` and `OPENAI_API_KEY` through from `.env`, and leaves them empty otherwise. `devbox run ai` runs the service on the host against the `ai-db` container (`localhost:5439`), with the results in `services/ai/.data` (or `RESULT_DIR`) and the handed-over files in its `sources` directory and the port from `AI_PORT` (default 8087); stop the `ai` container first, since two instances would share the job queue.
+Docker Compose passes `IMAGE_PROVIDER`, `VIDEO_PROVIDER`, `VOICE_PROVIDER`, `SUBTITLE_PROVIDER`, `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` through from `.env`, and leaves them empty otherwise. `devbox run ai` runs the service on the host against the `ai-db` container (`localhost:5439`), with the results in `services/ai/.data` (or `RESULT_DIR`) and the handed-over files in its `sources` directory and the port from `AI_PORT` (default 8087); stop the `ai` container first, since two instances would share the job queue.
 
 ## Tests
 
-`go test ./...` runs the unit tests: the configuration, the prompt with the brand added, the request rules of each kind, file names, the mapping of errors to responses, the result store, taking the sound out of a video, a sound file, a silent video and a text file with the real FFmpeg (skipped when `ffmpeg` is not on the `PATH`; devbox provides it), and the OpenAI provider against a local stand-in for the API (each endpoint, the video polling and progress, SRT and WebVTT with a prompt and a language, no speech, a recording too long, refusals, a wrong key, a spent quota, an unreachable API, a cancelled video). The tests of the brand copy (a redelivered event ID is ignored), access per role, jobs and their listing, the workers with a stand-in provider (a result, provider failures, a timeout, a job deleted while running, a restart), subtitle jobs (handing over the file per role and size, the sound sent to the provider, files without sound or unreadable, a job deleted while waiting, the hour's wait and the removal of handed-over files), saving, the cleanup and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests: the configuration, the prompt with the brand added, the request rules of each kind, file names, the mapping of errors to responses, the result store, taking the sound out of a video, a sound file, a silent video and a text file with the real FFmpeg (skipped when `ffmpeg` is not on the `PATH`; devbox provides it), the OpenAI provider against a local stand-in for the API (each endpoint, the video polling and progress, SRT and WebVTT with a prompt and a language, no speech, a recording too long, refusals, a wrong key, a spent quota, an unreachable API, a cancelled video), the Claude client against a local stand-in for the Claude API (the request with the model, effort, fallback, cache, system prompt, tools and a thinking block sent back unchanged, the tool calls read from the reply, and each kind of failure), the assistant's system prompt, and the rules of messages, tools and tool results. The tests of the brand copy (a redelivered event ID is ignored), access per role, jobs and their listing, the workers with a stand-in provider (a result, provider failures, a timeout, a job deleted while running, a restart), subtitle jobs (handing over the file per role and size, the sound sent to the provider, files without sound or unreadable, a job deleted while waiting, the hour's wait and the removal of handed-over files), saving, the cleanup, assistant conversations with a stand-in for Claude (access, a turn that calls a tool and one that answers, results that do not match the open calls, a message sent while tools are open or while Claude answers, each kind of failed turn, a timeout, a conversation deleted while Claude answers, a restart) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db

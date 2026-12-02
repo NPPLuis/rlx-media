@@ -225,6 +225,8 @@ services:
       VOICE_PROVIDER: ${VOICE_PROVIDER:-}
       SUBTITLE_PROVIDER: ${SUBTITLE_PROVIDER:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # The assistant stays off until a Claude API key is set in .env.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8087:8087"
     volumes:

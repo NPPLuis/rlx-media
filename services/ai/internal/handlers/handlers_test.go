@@ -76,6 +76,42 @@ func TestCreateJobValidation(t *testing.T) {
 	}
 }
 
+func TestAssistantValidation(t *testing.T) {
+	tool := `{"name":"cut_at","description":"Cut the clip under the playhead.","input_schema":{"type":"object"}}`
+	tests := []struct {
+		name string
+		body string
+		dst  any
+		want map[string]string
+	}{
+		{"conversation", `{"editor":"video","subject_id":"0190a8e2-7c1d-7d3e-9a4b-1c2d3e4f5a6b","title":"Spring cut"}`, &createConversationRequest{}, nil},
+		{"conversation outside an editor", `{}`, &createConversationRequest{}, nil},
+		{"unknown editor", `{"editor":"audio"}`, &createConversationRequest{}, map[string]string{"editor": "must be one of design, video"}},
+		{"subject not a UUID", `{"editor":"video","subject_id":"x"}`, &createConversationRequest{}, map[string]string{"subject_id": "must be a UUID"}},
+		{"long title", `{"title":"` + strings.Repeat("a", 121) + `"}`, &createConversationRequest{}, map[string]string{"title": "must be at most 120 characters"}},
+		{"message", `{"text":"Cut the pauses","context":"Playhead at 3.2 s","tools":[` + tool + `]}`, &sendMessageRequest{}, nil},
+		{"message without text", `{"tools":[]}`, &sendMessageRequest{}, map[string]string{"text": "is required"}},
+		{"long message", `{"text":"` + strings.Repeat("é", 8001) + `"}`, &sendMessageRequest{}, map[string]string{"text": "must be at most 8000 characters"}},
+		{"tool without schema", `{"text":"Hi","tools":[{"name":"x","description":"y"}]}`, &sendMessageRequest{}, map[string]string{"tools[0].input_schema": "is required"}},
+		{"tool results", `{"results":[{"tool_use_id":"toolu_1","content":"Cut at 3.2 s."},{"tool_use_id":"toolu_2","content":"No clip there.","is_error":true}]}`, &toolResultsRequest{}, nil},
+		{"no tool results", `{"results":[]}`, &toolResultsRequest{}, map[string]string{"results": "must list at least 1"}},
+		{"empty tool result", `{"results":[{"tool_use_id":"toolu_1","content":""}]}`, &toolResultsRequest{}, map[string]string{"results[0].content": "is required"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := validate(t, tt.body, tt.dst)
+			if len(got) != len(tt.want) {
+				t.Fatalf("fields = %v, want %v", got, tt.want)
+			}
+			for k, v := range tt.want {
+				if got[k] != v {
+					t.Fatalf("fields[%q] = %q, want %q", k, got[k], v)
+				}
+			}
+		})
+	}
+}
+
 func TestFileName(t *testing.T) {
 	png, mp3, srt, vtt := "image/png", "audio/mpeg", "application/x-subrip", "text/vtt"
 	interview, bare := "Northwind interview, take 2.mp4", "voiceover"
@@ -110,12 +146,17 @@ func TestFail(t *testing.T) {
 		hasField string
 	}{
 		{services.ErrNotConfigured, http.StatusServiceUnavailable, "not_configured", ""},
+		{services.ErrAssistantNotConfigured, http.StatusServiceUnavailable, "not_configured", ""},
 		{services.ErrBrandNotFound, http.StatusNotFound, "brand_not_found", ""},
 		{services.ErrJobNotFound, http.StatusNotFound, "job_not_found", ""},
 		{services.ErrForbidden, http.StatusForbidden, "forbidden", ""},
 		{services.ErrJobNotDone, http.StatusConflict, "job_not_done", ""},
 		{services.ErrAlreadySaved, http.StatusConflict, "already_saved", ""},
 		{services.ErrJobNotWaiting, http.StatusConflict, "job_not_waiting", ""},
+		{services.ErrConversationNotFound, http.StatusNotFound, "conversation_not_found", ""},
+		{services.ErrConversationBusy, http.StatusConflict, "conversation_busy", ""},
+		{services.ErrConversationFull, http.StatusConflict, "conversation_full", ""},
+		{services.ErrNotWaitingForTools, http.StatusConflict, "not_waiting_for_tools", ""},
 		{&services.ValidationError{Fields: map[string]string{"size": "does not apply to a voice"}}, http.StatusUnprocessableEntity, "validation_failed", "size"},
 		{errors.New("pq: connection refused"), http.StatusInternalServerError, "internal_error", ""},
 	}

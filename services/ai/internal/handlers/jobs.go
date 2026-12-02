@@ -122,7 +122,11 @@ func (h *Handler) capabilities(c *gin.Context) {
 			out[i].Provider = &name
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"kinds": out})
+	assistant := gin.H{"configured": false, "model": nil}
+	if cp := h.assistant.Capability(); cp.Configured {
+		assistant = gin.H{"configured": true, "model": cp.Model}
+	}
+	c.JSON(http.StatusOK, gin.H{"kinds": out, "assistant": assistant})
 }
 
 func (h *Handler) listJobs(c *gin.Context) {
