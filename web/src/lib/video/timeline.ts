@@ -525,6 +525,16 @@ export function fadeLevel(item: Item, time: number) {
   return clamp(level, 0, 1);
 }
 
+/** Clips whose file is not among `available`, in timeline order (by start, then track). */
+export function missingClips(timeline: Timeline, available: Set<string>): { track: Track; item: Clip }[] {
+  const found: { track: Track; item: Clip }[] = [];
+  for (const track of timeline.tracks) {
+    for (const item of track.items) if (item.type === "clip" && !available.has(item.resource_id)) found.push({ track, item });
+  }
+  // Stable sort keeps the track order for clips that start together.
+  return found.sort((a, b) => a.item.start - b.item.start);
+}
+
 /** Removes items. A transition that leaned on a removed clip is dropped. */
 export function removeItems(timeline: Timeline, ids: Iterable<string>): Timeline {
   const gone = new Set(ids);

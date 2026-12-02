@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth/session";
 import { failure, text, type FormState } from "@/lib/forms";
 import { readMedia, videoRequest, type Media, type Project } from "@/lib/video/api";
-import { checkProject } from "@/lib/video/projects";
+import { checkFrame, checkProject } from "@/lib/video/projects";
 
 const labels = { name: "Name", width: "Width", height: "Height", fps: "Frame rate" };
 
@@ -32,8 +32,12 @@ export type SaveResult =
 export async function saveProject(
   projectId: string,
   version: number,
-  change: { name?: string; document?: Record<string, unknown> },
+  change: { name?: string; document?: Record<string, unknown>; width?: number; height?: number; fps?: number },
 ): Promise<SaveResult> {
+  if (change.width !== undefined || change.height !== undefined || change.fps !== undefined) {
+    const frame = checkFrame({ width: String(change.width), height: String(change.height), fps: String(change.fps) });
+    if ("fields" in frame) return { ok: false, reason: "invalid", message: "The frame could not be saved as it is", fields: frame.fields };
+  }
   const { token } = await requireAccount();
   const result = await videoRequest<Project>(`/projects/${encodeURIComponent(projectId)}`, {
     method: "PATCH",

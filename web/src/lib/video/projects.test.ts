@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checkProject, videoFormats } from "./projects.ts";
+import { checkFrame, checkProject, formatFor, videoFormats } from "./projects.ts";
 
 describe("checkProject", () => {
   const ok = { name: " Autumn reel ", width: "1080", height: "1920", fps: "30" };
@@ -27,4 +27,24 @@ describe("checkProject", () => {
   it("offers only sizes the service accepts", () => {
     for (const f of videoFormats) assert.ok("values" in checkProject({ name: "x", width: String(f.width), height: String(f.height), fps: "25" }), f.id);
   });
+});
+
+describe("checkFrame", () => {
+  it("accepts a frame without a name", () => {
+    assert.deepEqual(checkFrame({ width: " 1280 ", height: "720", fps: "25" }), { values: { width: 1280, height: 720, fps: 25 } });
+  });
+  it("names every bad field", () => {
+    const r = checkFrame({ width: "17", height: "", fps: "0" });
+    assert.deepEqual(Object.keys("fields" in r ? r.fields : {}).sort(), ["fps", "height", "width"]);
+  });
+});
+
+describe("formatFor", () => {
+  const cases: [number, number, string][] = [
+    [1080, 1920, "vertical"],
+    [1920, 1080, "hd"],
+    [1080, 1080, "square"],
+    [1000, 1000, "custom"],
+  ];
+  for (const [w, h, want] of cases) it(`${w} × ${h}`, () => assert.equal(formatFor(w, h), want));
 });
