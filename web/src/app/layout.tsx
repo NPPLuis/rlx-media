@@ -1,31 +1,27 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
+
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
-  variable: "--font-instrument-sans",
-  subsets: ["latin", "latin-ext"],
-});
-
-// Display face, used for large headlines only.
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
-  subsets: ["latin", "latin-ext"],
+// Geist (SIL Open Font License), shipped with the app so builds do not
+// depend on reaching Google Fonts.
+const geist = localFont({
+  src: "./fonts/Geist-Variable.woff2",
+  variable: "--font-sans",
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "rlx media: video, illustration and AI, built around your brand",
+  title: "rlx media: a home for your brand",
   description:
-    "One web app with a video editor, an illustration editor and generative AI that already know your logos, colors, fonts and tone.",
+    "Keep a brand's logo, colors, description and files in one place, and work on them with the people you invite.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${instrumentSans.variable} ${newsreader.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+    <html lang="en" className={`${geist.variable} dark h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }
