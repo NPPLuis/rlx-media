@@ -35,6 +35,12 @@ func hasStatus(err error, status int) bool {
 	return errors.As(err, &apiErr) && apiErr.Status == status
 }
 
+// hasCode reports whether err is an API error with the given error code.
+func hasCode(err error, code string) bool {
+	var apiErr *apiError
+	return errors.As(err, &apiErr) && apiErr.Code == code
+}
+
 // client calls one service, optionally as a signed-in account.
 type client struct {
 	http  *http.Client

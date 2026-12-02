@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// eventWait is how long to wait for a Kafka event to reach the brands or
-// designs service before giving up.
+// eventWait is how long to wait for a Kafka event to reach the brands,
+// designs or gallery service before giving up.
 const eventWait = 60 * time.Second
 
 type session struct {
@@ -55,6 +55,7 @@ type seeder struct {
 	auth     *client
 	brands   *client
 	designs  *client
+	gallery  *client
 	sessions map[string]session
 }
 
@@ -64,6 +65,7 @@ func newSeeder(cfg config) *seeder {
 		auth:     newClient(cfg.AuthURL),
 		brands:   newClient(cfg.BrandsURL),
 		designs:  newClient(cfg.DesignsURL),
+		gallery:  newClient(cfg.GalleryURL),
 		sessions: map[string]session{},
 	}
 }
@@ -167,7 +169,11 @@ func (s *seeder) ensureBrand(ctx context.Context, b brand) error {
 	if err != nil {
 		return err
 	}
-	return s.ensureDesigns(ctx, b, found.ID, files)
+	designs, err := s.ensureDesigns(ctx, b, found.ID, files)
+	if err != nil {
+		return err
+	}
+	return s.ensureTemplates(ctx, b, designs)
 }
 
 // missingFields returns the brand fields that are still empty, so a run that
@@ -245,8 +251,11 @@ func (s *seeder) ensureFiles(ctx context.Context, b brand, path string) (map[str
 	return ids, nil
 }
 
-func (s *seeder) ensureDesigns(ctx context.Context, b brand, brandID string, files map[string]string) error {
+// ensureDesigns creates the designs the brand does not have yet and returns
+// the ID of every sample design by name.
+func (s *seeder) ensureDesigns(ctx context.Context, b brand, brandID string, files map[string]string) (map[string]string, error) {
 	path := "/brands/" + brandID + "/designs"
+	ids := map[string]string{}
 	for _, d := range b.Designs {
 		author := s.as(s.designs, d.By)
 		// The designs service learns about the brand and its members from
@@ -256,9 +265,10 @@ func (s *seeder) ensureDesigns(ctx context.Context, b brand, brandID string, fil
 			return author.json(ctx, http.MethodGet, path+"?per_page=100&q="+url.QueryEscape(d.Name), nil, &existing)
 		})
 		if err != nil {
-			return fmt.Errorf("design %s: %w", d.Name, err)
+			return nil, fmt.Errorf("design %s: %w", d.Name, err)
 		}
-		if containsName(existing.Data, d.Name) {
+		if id := idOf(existing.Data, d.Name); id != "" {
+			ids[d.Name] = id
 			continue
 		}
 		w, h := d.Layout.size()
@@ -268,24 +278,78 @@ func (s *seeder) ensureDesigns(ctx context.Context, b brand, brandID string, fil
 			"height":   h,
 			"document": document(b, d, brandID, files[d.Image]),
 		}
+		var created named
 		err = waitFor(ctx, eventWait, func() error {
-			return author.json(ctx, http.MethodPost, path, body, nil)
+			return author.json(ctx, http.MethodPost, path, body, &created)
 		})
 		if err != nil {
-			return fmt.Errorf("design %s: %w", d.Name, err)
+			return nil, fmt.Errorf("design %s: %w", d.Name, err)
 		}
+		ids[d.Name] = created.ID
 		slog.Info("design created", "brand", b.Name, "design", d.Name)
+	}
+	return ids, nil
+}
+
+type designView struct {
+	Width    int             `json:"width"`
+	Height   int             `json:"height"`
+	Document json.RawMessage `json:"document"`
+}
+
+// ensureTemplates publishes the sample designs that are meant for the
+// gallery and are not published yet, the way the Design app does: it reads
+// the design as it is now and sends it to the gallery. Likes are added only
+// to a template this run published, so a like taken back later stays gone.
+func (s *seeder) ensureTemplates(ctx context.Context, b brand, designs map[string]string) error {
+	for _, d := range b.Designs {
+		if d.Template == nil {
+			continue
+		}
+		var design designView
+		if err := s.as(s.designs, d.By).json(ctx, http.MethodGet, "/designs/"+designs[d.Name], nil, &design); err != nil {
+			return fmt.Errorf("template %s: %w", d.Template.Title, err)
+		}
+		body := map[string]any{
+			"design_id":   designs[d.Name],
+			"title":       d.Template.Title,
+			"description": d.Template.Description,
+			"category":    d.Template.Category,
+			"tags":        d.Template.Tags,
+			"width":       design.Width,
+			"height":      design.Height,
+			"document":    design.Document,
+		}
+		var published named
+		// The gallery learns about the design from its event, so it
+		// answers 404 design_not_found until that has arrived.
+		err := waitFor(ctx, eventWait, func() error {
+			return s.as(s.gallery, d.By).json(ctx, http.MethodPost, "/templates", body, &published)
+		})
+		if hasCode(err, "already_published") {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("template %s: %w", d.Template.Title, err)
+		}
+		slog.Info("template published", "brand", b.Name, "template", d.Template.Title)
+		for _, email := range d.Template.Likes {
+			if err := s.as(s.gallery, email).json(ctx, http.MethodPut, "/templates/"+published.ID+"/like", nil, nil); err != nil {
+				return fmt.Errorf("template %s, like by %s: %w", d.Template.Title, email, err)
+			}
+		}
 	}
 	return nil
 }
 
-func containsName(items []named, name string) bool {
+// idOf returns the ID of the item with exactly this name, or "".
+func idOf(items []named, name string) string {
 	for _, item := range items {
 		if item.Name == name {
-			return true
+			return item.ID
 		}
 	}
-	return false
+	return ""
 }
 
 // logout revokes the refresh tokens the run created.

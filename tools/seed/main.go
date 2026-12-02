@@ -1,5 +1,5 @@
 // Command seed fills a running rlx media stack with sample accounts, brands,
-// files, collaborators and designs. It goes through the services' HTTP APIs
+// files, collaborators, designs and gallery templates. It goes through the services' HTTP APIs
 // like any client, so every change emits its events. Running it again only
 // adds what is missing and never changes what is already there.
 package main
@@ -21,6 +21,7 @@ type config struct {
 	AuthURL    string
 	BrandsURL  string
 	DesignsURL string
+	GalleryURL string
 	Password   string
 }
 
@@ -29,6 +30,7 @@ func loadConfig() (config, error) {
 		AuthURL:    env("AUTH_SERVICE_URL", "http://localhost:8081"),
 		BrandsURL:  env("BRANDS_SERVICE_URL", "http://localhost:8082"),
 		DesignsURL: env("DESIGNS_SERVICE_URL", "http://localhost:8083"),
+		GalleryURL: env("GALLERY_SERVICE_URL", "http://localhost:8084"),
 		Password:   env("SEED_PASSWORD", "sample-password"),
 	}
 	if n := len(cfg.Password); n < 8 || n > 72 {
@@ -68,7 +70,7 @@ func main() {
 }
 
 func checkHealth(ctx context.Context, cfg config) error {
-	for _, base := range []string{cfg.AuthURL, cfg.BrandsURL, cfg.DesignsURL} {
+	for _, base := range []string{cfg.AuthURL, cfg.BrandsURL, cfg.DesignsURL, cfg.GalleryURL} {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		err := newClient(base).json(ctx, http.MethodGet, "/healthz", nil, nil)
 		cancel()
