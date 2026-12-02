@@ -17,10 +17,11 @@ const viewing: [string, string][] = [
 const editing: [string, string][] = [
   ["S", "Cut the selected clip at the playhead, or every clip under it"],
   ["J", "Join the selected clip with the next part of the same file"],
-  ["Alt ← →", "Move the selected clip by a frame"],
-  ["Alt Shift ← →", "Move the selected clip by a second"],
-  ["Alt ↑ ↓", "Move the selected clip to the track above or below"],
-  ["Delete", "Delete the selected clip"],
+  ["T", "Add a text at the playhead"],
+  ["Alt ← →", "Move the selected clip or text by a frame"],
+  ["Alt Shift ← →", "Move the selected clip or text by a second"],
+  ["Alt ↑ ↓", "Move the selected clip or text to the track above or below"],
+  ["Delete", "Delete the selected clip or text"],
   ["⌘Z, ⇧⌘Z", "Undo, redo"],
 ];
 

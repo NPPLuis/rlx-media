@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   addClip,
+  addText,
+  fadeLevel,
+  updateText,
   addTrack,
   cutItems,
   duration,
@@ -30,6 +33,7 @@ import {
   type Clip,
   type Item,
   type Source,
+  type TextItem,
   type Timeline,
 } from "./timeline.ts";
 
@@ -410,4 +414,132 @@ describe("zoom", () => {
     assert.equal(rulerStep(20), 5);
     assert.equal(rulerStep(5), 15);
   });
+});
+
+const text = (id: string, start: number, end: number, extra: Partial<TextItem> = {}): TextItem => ({
+  id,
+  type: "text",
+  start,
+  end,
+  text: "Hi",
+  x: 0.5,
+  y: 0.5,
+  size: 64,
+  color: "#ffffff",
+  ...extra,
+});
+
+describe("addText", () => {
+  it("adds a text track on top and a text in the middle of the frame", () => {
+    const start: Timeline = { tracks: [{ id: "v", kind: "video", name: "Video", items: [clip("a", 0, 5000)] }] };
+    const r = addText(start, 1200, 1080);
+    assert.ok(!("error" in r));
+    assert.equal(r.timeline.tracks[0].kind, "text");
+    assert.equal(r.timeline.tracks[0].name, "Text");
+    assert.deepEqual({ ...r.item, id: "" }, { id: "", type: "text", start: 1200, end: 4200, text: "Title", x: 0.5, y: 0.5, size: 90, color: "#ffffff", weight: 600 });
+  });
+
+  const cases: [string, Timeline, string | undefined, string, number][] = [
+    [
+      "a free text track at the playhead",
+      { tracks: [{ id: "t", kind: "text", name: "Text", items: [text("x", 5000, 6000)] }] },
+      undefined,
+      "t",
+      0,
+    ],
+    [
+      "the selected text's track, after the text",
+      { tracks: [{ id: "t", kind: "text", name: "Text", items: [text("x", 0, 1000)] }, { id: "u", kind: "text", name: "Text 2", items: [] }] },
+      "t",
+      "t",
+      1000,
+    ],
+    [
+      "a new track when the only one is busy",
+      { tracks: [{ id: "t", kind: "text", name: "Text", items: [text("x", 0, 1000)] }] },
+      undefined,
+      "new",
+      0,
+    ],
+  ];
+  for (const [name, timeline, trackId, want, start] of cases) {
+    it(`goes on ${name}`, () => {
+      const r = addText(timeline, 0, 720, trackId);
+      assert.ok(!("error" in r));
+      const found = findItem(r.timeline, r.item.id)!;
+      if (want === "new") assert.equal(r.timeline.tracks.length, timeline.tracks.length + 1);
+      else assert.equal(found.track.id, want);
+      assert.equal(r.item.start, start);
+      assert.equal(r.item.size, 60);
+    });
+  }
+
+  it("keeps the size within the limits for tiny frames", () => {
+    const r = addText({ tracks: [] }, 0, 50);
+    assert.ok(!("error" in r));
+    assert.equal(r.item.size, 8);
+  });
+});
+
+describe("updateText", () => {
+  const base: Timeline = { tracks: [{ id: "t", kind: "text", name: "Text", items: [text("x", 0, 2000, { fade_in: 500, fade_out: 500 })] }] };
+  const get = (t: Timeline) => findItem(t, "x")!.item as TextItem;
+  const cases: [string, Parameters<typeof updateText>[2], Partial<TextItem> | "same"][] = [
+    ["changes the words", { text: "Autumn roast\nfrom 8" }, { text: "Autumn roast\nfrom 8" }],
+    ["refuses a blank text", { text: "  " }, "same"],
+    ["refuses a text over 500 characters", { text: "a".repeat(501) }, "same"],
+    ["keeps the position inside the frame", { x: 1.4, y: -0.2 }, { x: 1, y: 0 }],
+    ["rounds positions", { x: 0.12345 }, { x: 0.123 }],
+    ["keeps the size within limits", { size: 4000 }, { size: 1000 }],
+    ["rounds the size", { size: 31.6 }, { size: 32 }],
+    ["lowercases a color", { color: "#FFAA00" }, { color: "#ffaa00" }],
+    ["refuses a color that is not hex", { color: "red" }, "same"],
+    ["adds a background", { background: "#000000" }, { background: "#000000" }],
+    ["refuses a bad background", { background: "#000" }, "same"],
+    ["stores weight 600", { weight: 600 }, { weight: 600 }],
+    ["leaves out the default weight", { weight: 400 }, "same"],
+    ["stores a left alignment", { align: "left" }, { align: "left" }],
+    ["shortens the fade-out for a long fade-in", { fade_in: 1800 }, { fade_in: 1800, fade_out: 200 }],
+    ["keeps the fade-out within what is left", { fade_out: 3000 }, { fade_out: 1500 }],
+    ["drops a fade of zero", { fade_in: 0 }, { fade_in: undefined }],
+  ];
+  for (const [name, change, want] of cases) {
+    it(name, () => {
+      const next = updateText(base, "x", change);
+      if (want === "same") {
+        assert.equal(next, base);
+        return;
+      }
+      const item = get(next);
+      for (const [k, v] of Object.entries(want)) {
+        if (v === undefined) assert.ok(!(k in item), `${k} should be left out`);
+        else assert.deepEqual(item[k as keyof TextItem], v);
+      }
+    });
+  }
+
+  it("takes the background away", () => {
+    const withBox = updateText(base, "x", { background: "#112233" });
+    assert.ok(!("background" in get(updateText(withBox, "x", { background: null }))));
+  });
+
+  it("ignores clips and unknown IDs", () => {
+    const t: Timeline = { tracks: [{ id: "v", kind: "video", name: "Video", items: [clip("a", 0, 1000)] }] };
+    assert.equal(updateText(t, "a", { text: "No" }), t);
+    assert.equal(updateText(base, "nope", { text: "No" }), base);
+  });
+});
+
+describe("fadeLevel", () => {
+  const item = text("x", 1000, 3000, { fade_in: 500, fade_out: 1000 });
+  const cases: [number, number][] = [
+    [1000, 0],
+    [1250, 0.5],
+    [1500, 1],
+    [2000, 1],
+    [2500, 0.5],
+    [3000, 0],
+  ];
+  for (const [time, want] of cases) it(`is ${want} at ${time}`, () => assert.equal(fadeLevel(item, time), want));
+  it("is 1 without fades", () => assert.equal(fadeLevel(text("y", 0, 1000), 0), 1));
 });

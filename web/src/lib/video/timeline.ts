@@ -88,6 +88,8 @@ const num = (v: unknown): number | undefined => (typeof v === "number" && Number
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 function defined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
@@ -237,17 +239,14 @@ export function addTrack(timeline: Timeline, kind: TrackKind): { timeline: Timel
   return { timeline: { tracks }, track };
 }
 
-export type AddResult = { timeline: Timeline; item: Clip } | { error: string };
+type Placed = { timeline: Timeline; trackId: string; start: number } | { error: string };
 
 /**
- * Adds a file to the timeline at `at`: on the given track when the file fits
- * there, otherwise on the first track of its kind with room, or on a new one.
- * Video files go on video tracks with their sound.
+ * Where an item of a track kind and length goes when it is added at `at`: on
+ * the given track when it fits there, otherwise on the first track of the
+ * kind that is free at `at`, on a new track, or in the first room further on.
  */
-export function addClip(timeline: Timeline, source: Source, at: number, trackId?: string): AddResult {
-  // A video file without a picture is only sound.
-  const kind = source.kind === "video" && source.has_video === false ? "audio" : trackKindFor(source.kind);
-  const length = clipLength(source);
+function place(timeline: Timeline, kind: TrackKind, length: number, at: number, trackId: string | undefined, full: string): Placed {
   const time = Math.max(0, Math.round(at));
   const tracks = timeline.tracks.filter((t) => t.kind === kind && t.items.length < MAX_ITEMS);
 
@@ -279,22 +278,136 @@ export function addClip(timeline: Timeline, source: Source, at: number, trackId?
       }
     }
   }
-  if (!target || start === null) return { error: "There is no room for this clip. Remove a clip or a track first" };
+  if (!target || start === null) return { error: full };
+  return { timeline: next, trackId: target.id, start };
+}
 
+function appendItem(timeline: Timeline, trackId: string, item: Item): Timeline {
+  return { tracks: timeline.tracks.map((t) => (t.id === trackId ? { ...t, items: [...t.items, item] } : t)) };
+}
+
+export type AddResult = { timeline: Timeline; item: Clip } | { error: string };
+
+/**
+ * Adds a file to the timeline at `at`, on the given track when the file fits
+ * there (see `place`). Video files go on video tracks with their sound.
+ */
+export function addClip(timeline: Timeline, source: Source, at: number, trackId?: string): AddResult {
+  // A video file without a picture is only sound.
+  const kind = source.kind === "video" && source.has_video === false ? "audio" : trackKindFor(source.kind);
+  const length = clipLength(source);
+  const placed = place(timeline, kind, length, at, trackId, "There is no room for this clip. Remove a clip or a track first");
+  if ("error" in placed) return placed;
   const item: Clip = defined<Clip>({
     id: newId("c"),
     type: "clip",
     resource_id: source.id,
     media: source.kind,
-    start,
-    end: start + length,
+    start: placed.start,
+    end: placed.start + length,
     offset: source.kind === "image" ? undefined : 0,
   });
-  const targetId = target.id;
-  return {
-    timeline: { tracks: next.tracks.map((t) => (t.id === targetId ? { ...t, items: [...t.items, item] } : t)) },
-    item,
+  return { timeline: appendItem(placed.timeline, placed.trackId, item), item };
+}
+
+/** How long a text stays on screen when it is added. */
+export const TEXT_LENGTH = 3000;
+export const MAX_TEXT = 500;
+export const MIN_TEXT_SIZE = 8;
+export const MAX_TEXT_SIZE = 1000;
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+export type AddTextResult = { timeline: Timeline; item: TextItem } | { error: string };
+
+/**
+ * Adds a text at `at` on a text track, in the middle of the frame, a twelfth
+ * of the frame's height tall.
+ */
+export function addText(timeline: Timeline, at: number, frameHeight: number, trackId?: string): AddTextResult {
+  const placed = place(timeline, "text", TEXT_LENGTH, at, trackId, "There is no room for a text. Remove a text or a track first");
+  if ("error" in placed) return placed;
+  const item: TextItem = {
+    id: newId("x"),
+    type: "text",
+    start: placed.start,
+    end: placed.start + TEXT_LENGTH,
+    text: "Title",
+    x: 0.5,
+    y: 0.5,
+    size: clamp(Math.round(frameHeight / 12), MIN_TEXT_SIZE, MAX_TEXT_SIZE),
+    color: "#ffffff",
+    weight: 600,
   };
+  return { timeline: appendItem(placed.timeline, placed.trackId, item), item };
+}
+
+/** What can change on a text; `background: null` takes the box away. */
+export type TextChange = Partial<Pick<TextItem, "text" | "x" | "y" | "size" | "color" | "weight" | "align" | "fade_in" | "fade_out">> & {
+  background?: string | null;
+};
+
+/**
+ * Changes a text. Positions are kept inside the frame, the size within its
+ * limits and the fades within the text (a longer fade-in shortens the
+ * fade-out). A blank or too long text or a color that is not a hex code
+ * leaves the timeline as it is.
+ */
+export function updateText(timeline: Timeline, id: string, change: TextChange): Timeline {
+  const found = findItem(timeline, id);
+  if (!found || found.item.type !== "text") return timeline;
+  const item = found.item;
+  const next: TextItem = { ...item };
+  if (change.text !== undefined) {
+    if (!change.text.trim() || [...change.text].length > MAX_TEXT) return timeline;
+    next.text = change.text;
+  }
+  if (change.x !== undefined) next.x = clamp(round3(change.x), 0, 1);
+  if (change.y !== undefined) next.y = clamp(round3(change.y), 0, 1);
+  if (change.size !== undefined) next.size = clamp(Math.round(change.size), MIN_TEXT_SIZE, MAX_TEXT_SIZE);
+  if (change.color !== undefined) {
+    if (!HEX_COLOR.test(change.color)) return timeline;
+    next.color = change.color.toLowerCase();
+  }
+  if (change.background !== undefined) {
+    if (change.background === null) delete next.background;
+    else if (HEX_COLOR.test(change.background)) next.background = change.background.toLowerCase();
+    else return timeline;
+  }
+  if (change.weight !== undefined) {
+    if (change.weight === 400) delete next.weight;
+    else next.weight = change.weight;
+  }
+  if (change.align !== undefined) {
+    if (change.align === "center") delete next.align;
+    else next.align = change.align;
+  }
+  const length = item.end - item.start;
+  if (change.fade_in !== undefined) {
+    const fade = clamp(Math.round(change.fade_in), 0, length);
+    if (fade) next.fade_in = fade;
+    else delete next.fade_in;
+    // The fade-in keeps what was asked; the fade-out gives way.
+    if (next.fade_out !== undefined && fade + next.fade_out > length) next.fade_out = length - fade;
+    if (!next.fade_out) delete next.fade_out;
+  }
+  if (change.fade_out !== undefined) {
+    const fade = clamp(Math.round(change.fade_out), 0, length - (next.fade_in ?? 0));
+    if (fade) next.fade_out = fade;
+    else delete next.fade_out;
+  }
+  const same = (Object.keys(next) as (keyof TextItem)[]).every((k) => next[k] === item[k]) && Object.keys(next).length === Object.keys(item).length;
+  if (same) return timeline;
+  return replaceTrack(timeline, { ...found.track, items: found.track.items.map((i) => (i.id === id ? next : i)) });
+}
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** How far an item has faded in or out at `time`, from 0 (gone) to 1. */
+export function fadeLevel(item: Item, time: number) {
+  let level = 1;
+  if (item.fade_in) level = Math.min(level, (time - item.start) / item.fade_in);
+  if (item.fade_out) level = Math.min(level, (item.end - time) / item.fade_out);
+  return clamp(level, 0, 1);
 }
 
 /** Removes items. A transition that leaned on a removed clip is dropped. */
@@ -333,8 +446,6 @@ export function fixTransitions(items: Item[]): Item[] {
 
 /** The shortest item a trim or a cut leaves, in milliseconds. */
 export const MIN_LENGTH = 100;
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Whether an item has a place in its file that moves with its start. */
 const hasOffset = (item: Item): item is Clip => item.type === "clip" && item.media !== "image";

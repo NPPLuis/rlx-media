@@ -33,7 +33,7 @@ async function Editor({ params }: Pick<PageProps<"/video/[brandId]/[projectId]">
       <title>{`${project.name}, ${brand.name}, rlx media`}</title>
       <ClientVideoEditor
         key={project.id}
-        brand={{ id: brand.id, name: brand.name, has_logo: brand.has_logo, updated_at: brand.updated_at }}
+        brand={{ id: brand.id, name: brand.name, has_logo: brand.has_logo, updated_at: brand.updated_at, colors: brand.colors }}
         project={{
           id: project.id,
           name: project.name,
