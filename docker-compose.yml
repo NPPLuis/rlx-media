@@ -161,6 +161,37 @@ services:
       kafka:
         condition: service_healthy
 
+  video-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: video
+      POSTGRES_PASSWORD: ${VIDEO_DB_PASSWORD:-video}
+      POSTGRES_DB: video
+    ports:
+      - "5438:5432"
+    volumes:
+      - video-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U video -d video"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  video:
+    build: ./services/video
+    environment:
+      PORT: 8086
+      DATABASE_URL: postgres://video:${VIDEO_DB_PASSWORD:-video}@video-db:5432/video?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+    ports:
+      - "8086:8086"
+    depends_on:
+      video-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   web:
     build: ./web
     environment:
@@ -185,3 +216,4 @@ volumes:
   brands-files:
   designs-db-data:
   gallery-db-data:
+  video-db-data:
