@@ -1,7 +1,7 @@
 // Client for the brands service. Like the auth client, it is only used on the
 // web server; the browser never calls the service.
 
-import { serviceRequest, type RequestOptions, type Result } from "@/lib/http";
+import { serviceFile, serviceRequest, type RequestOptions, type Result } from "@/lib/http";
 
 export const BRANDS_SERVICE_URL = process.env.BRANDS_SERVICE_URL ?? "http://localhost:8082";
 
@@ -76,14 +76,7 @@ export async function brandsRequest<T>(path: string, options?: RequestOptions): 
 
 /** Fetches a file from the service as is, for a Route Handler to pass on. */
 export async function brandsFile(path: string, token: string, headers: Record<string, string> = {}): Promise<Response | null> {
-  try {
-    return await fetch(`${BRANDS_SERVICE_URL}${path}`, {
-      cache: "no-store",
-      headers: { ...headers, Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    return null;
-  }
+  return serviceFile(BRANDS_SERVICE_URL, path, token, headers);
 }
 
 /** What a role may do. The service decides; this only hides controls that would be refused. */

@@ -59,3 +59,15 @@ export async function serviceRequest<T>(
     error: error ?? { code: "unknown", message: `The ${service} service returned an unexpected response` },
   };
 }
+
+/** Fetches a file from a service as is, for a Route Handler or a Server Action to pass on. Null when the service cannot be reached. */
+export async function serviceFile(baseUrl: string, path: string, token: string, headers: Record<string, string> = {}): Promise<Response | null> {
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      cache: "no-store",
+      headers: { ...headers, Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return null;
+  }
+}
