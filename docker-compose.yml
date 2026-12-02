@@ -65,13 +65,89 @@ services:
       kafka:
         condition: service_healthy
 
+  brands-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: brands
+      POSTGRES_PASSWORD: ${BRANDS_DB_PASSWORD:-brands}
+      POSTGRES_DB: brands
+    ports:
+      - "5435:5432"
+    volumes:
+      - brands-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brands -d brands"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  brands:
+    build: ./services/brands
+    environment:
+      PORT: 8082
+      DATABASE_URL: postgres://brands:${BRANDS_DB_PASSWORD:-brands}@brands-db:5432/brands?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      STORAGE_DIR: /data
+    ports:
+      - "8082:8082"
+    volumes:
+      - brands-files:/data
+    depends_on:
+      brands-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  designs-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: designs
+      POSTGRES_PASSWORD: ${DESIGNS_DB_PASSWORD:-designs}
+      POSTGRES_DB: designs
+    ports:
+      - "5436:5432"
+    volumes:
+      - designs-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U designs -d designs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  designs:
+    build: ./services/designs
+    environment:
+      PORT: 8083
+      DATABASE_URL: postgres://designs:${DESIGNS_DB_PASSWORD:-designs}@designs-db:5432/designs?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+    ports:
+      - "8083:8083"
+    depends_on:
+      designs-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   web:
     build: ./web
+    environment:
+      AUTH_SERVICE_URL: http://auth:8081
+      BRANDS_SERVICE_URL: http://brands:8082
+      DESIGNS_SERVICE_URL: http://designs:8083
+      # The local stack is served over plain http.
+      SESSION_COOKIE_SECURE: "false"
     ports:
       - "3000:3000"
     depends_on:
       - auth
+      - brands
+      - designs
 
 volumes:
   kafka-data:
   auth-db-data:
+  brands-db-data:
+  brands-files:
+  designs-db-data:

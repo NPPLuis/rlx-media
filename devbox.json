@@ -8,6 +8,9 @@
   "env": {
     "DATABASE_URL": "postgres://auth:auth@localhost:5433/auth?sslmode=disable",
     "KAFKA_BROKERS": "localhost:29092",
+    "AUTH_SERVICE_URL": "http://localhost:8081",
+    "BRANDS_SERVICE_URL": "http://localhost:8082",
+    "DESIGNS_SERVICE_URL": "http://localhost:8083",
     "JWT_SECRET": "dev-only-secret-change-me-0123456789abcdef",
     "ADMIN_EMAIL": "admin@rlxmedia.local",
     "ADMIN_PASSWORD": "admin-password"
@@ -17,10 +20,12 @@
       "up": "docker compose up -d --build",
       "down": "docker compose down",
       "logs": "docker compose logs -f",
-      "infra": "docker compose up -d kafka auth-db",
+      "infra": "docker compose up -d kafka auth-db brands-db designs-db",
       "auth": "cd services/auth && go run ./cmd/auth",
+      "brands": "cd services/brands && DATABASE_URL=postgres://brands:brands@localhost:5435/brands?sslmode=disable STORAGE_DIR=${STORAGE_DIR:-.data} go run ./cmd/brands",
+      "designs": "cd services/designs && DATABASE_URL=postgres://designs:designs@localhost:5436/designs?sslmode=disable go run ./cmd/designs",
       "web": "cd web && npm install && npm run dev",
-      "test": "cd services/auth && go vet ./... && go test ./...",
+      "test": "(cd services/auth && go vet ./... && go test ./...) && (cd services/brands && go vet ./... && go test ./...) && (cd services/designs && go vet ./... && go test ./...)",
       "lint": "cd web && npm run lint"
     }
   }
