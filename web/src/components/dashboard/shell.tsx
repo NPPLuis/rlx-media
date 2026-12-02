@@ -1,0 +1,26 @@
+import { Suspense, type ReactNode } from "react";
+
+import { Wordmark } from "@/components/site/wordmark";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireAccount } from "@/lib/auth/session";
+
+import { AccountMenu } from "./account-menu";
+
+export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
+        <Wordmark href="/dashboard" />
+        <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+          <Account />
+        </Suspense>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 pt-8 pb-24">{children}</main>
+    </div>
+  );
+}
+
+async function Account() {
+  const { account } = await requireAccount();
+  return <AccountMenu name={account.name} email={account.email} />;
+}
