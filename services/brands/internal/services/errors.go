@@ -24,4 +24,6 @@ var (
 	ErrInvalidTag           = errors.New("the tag is not valid")
 	ErrTagNotFound          = errors.New("the file does not have this tag")
 	ErrTooManyTags          = errors.New("a file can have at most 20 tags")
+	ErrUnreadableMedia      = errors.New("the video or audio file cannot be read")
+	ErrThumbnailNotFound    = errors.New("the file has no thumbnail")
 )

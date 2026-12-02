@@ -20,6 +20,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/database"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/handlers"
+	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/repositories"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/services"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/storage"
@@ -46,6 +47,13 @@ func run() error {
 		return err
 	}
 
+	// Probing reads only the headers; a thumbnail decodes a few frames. A
+	// minute is far more than either needs for an upload within the limit.
+	tools, err := media.New(cfg.FFprobePath, cfg.FFmpegPath, time.Minute)
+	if err != nil {
+		return err
+	}
+
 	connectCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	db, err := database.Connect(connectCtx, cfg.DatabaseURL)
 	cancel()
@@ -59,7 +67,7 @@ func run() error {
 	store := repositories.NewStore(db)
 	tokens := services.NewTokenVerifier(cfg.JWTSecret)
 	brands := services.NewBrandService(store, files, cfg.MaxLogoBytes)
-	resources := services.NewResourceService(store, files, cfg.MaxUploadBytes)
+	resources := services.NewResourceService(store, files, tools, cfg.MaxUploadBytes)
 	folders := services.NewFolderService(store)
 	collaborators := services.NewCollaboratorService(store)
 

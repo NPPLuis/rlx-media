@@ -46,11 +46,43 @@ func SanitizeFilename(name string) string {
 	return base + ext
 }
 
+// mediaExtensions are the types of common media files by extension. They are
+// registered at start so the result does not depend on the mime.types file
+// of the machine (the service image has none).
+var mediaExtensions = map[string]string{
+	".mp4":  "video/mp4",
+	".m4v":  "video/x-m4v",
+	".mov":  "video/quicktime",
+	".webm": "video/webm",
+	".mkv":  "video/x-matroska",
+	".avi":  "video/x-msvideo",
+	".mp3":  "audio/mpeg",
+	".m4a":  "audio/mp4",
+	".aac":  "audio/aac",
+	".wav":  "audio/wav",
+	".flac": "audio/flac",
+	".ogg":  "audio/ogg",
+	".opus": "audio/ogg",
+	".aif":  "audio/aiff",
+	".aiff": "audio/aiff",
+}
+
+func init() {
+	for ext, typ := range mediaExtensions {
+		if err := mime.AddExtensionType(ext, typ); err != nil {
+			panic(err)
+		}
+	}
+}
+
 // SniffContentType names the type of a file from its first bytes. When the
 // content says nothing more than "binary", the extension decides.
 func SniffContentType(head []byte, filename string) string {
 	if isSVG(head) {
 		return "image/svg+xml"
+	}
+	if t := isoMediaType(head); t != "" {
+		return t
 	}
 	sniffed := http.DetectContentType(head)
 	if sniffed == "application/octet-stream" {
@@ -59,6 +91,22 @@ func SniffContentType(head []byte, filename string) string {
 		}
 	}
 	return sniffed
+}
+
+// isoMediaType names the files of the MP4 family that the standard sniffer
+// gets wrong: QuickTime movies, which it does not know, and M4A sound, which
+// it calls video because the file lists an mp4 brand.
+func isoMediaType(head []byte) string {
+	if len(head) < 12 || string(head[4:8]) != "ftyp" {
+		return ""
+	}
+	switch string(head[8:12]) {
+	case "qt  ":
+		return "video/quicktime"
+	case "M4A ", "M4B ":
+		return "audio/mp4"
+	}
+	return ""
 }
 
 // logoTypes are the image types accepted as a logo.

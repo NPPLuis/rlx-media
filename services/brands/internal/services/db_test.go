@@ -28,6 +28,7 @@ import (
 type fixture struct {
 	store         *repositories.Store
 	dir           string
+	media         *fakeMedia
 	files         *storage.Files
 	brands        *BrandService
 	resources     *ResourceService
@@ -45,12 +46,14 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fake := &fakeMedia{}
 	return &fixture{
 		store:         store,
 		dir:           dir,
+		media:         fake,
 		files:         files,
 		brands:        NewBrandService(store, files, testUploadLimit),
-		resources:     NewResourceService(store, files, testUploadLimit),
+		resources:     NewResourceService(store, files, fake, testUploadLimit),
 		collaborators: NewCollaboratorService(store),
 		sync:          NewAccountSync(store, files),
 	}

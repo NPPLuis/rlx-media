@@ -77,6 +77,10 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusUnsupportedMediaType, "unsupported_file", "the logo must be a PNG, JPEG, WebP or SVG image")
 	case errors.Is(err, services.ErrEmptyFile):
 		respondInvalid(c, map[string]string{"file": "must not be empty"})
+	case errors.Is(err, services.ErrUnreadableMedia):
+		respondInvalid(c, map[string]string{"file": "must be a video or audio file that can be played"})
+	case errors.Is(err, services.ErrThumbnailNotFound):
+		respondError(c, http.StatusNotFound, "thumbnail_not_found", err.Error())
 	case errors.Is(err, services.ErrFolderNotFound):
 		respondError(c, http.StatusNotFound, "folder_not_found", err.Error())
 	case errors.Is(err, services.ErrFolderExists):
@@ -243,6 +247,14 @@ type resourceView struct {
 	Tags        []string     `json:"tags"`
 	UploadedBy  uploaderView `json:"uploaded_by"`
 	CreatedAt   time.Time    `json:"created_at"`
+	// What FFprobe found; null when the file was not probed or the value
+	// does not apply.
+	DurationMS   *int64 `json:"duration_ms"`
+	Width        *int   `json:"width"`
+	Height       *int   `json:"height"`
+	HasVideo     *bool  `json:"has_video"`
+	HasAudio     *bool  `json:"has_audio"`
+	HasThumbnail bool   `json:"has_thumbnail"`
 }
 
 func newResourceView(r *repositories.ResourceRow) resourceView {
@@ -251,15 +263,21 @@ func newResourceView(r *repositories.ResourceRow) resourceView {
 		tags = []string{}
 	}
 	return resourceView{
-		ID:          r.ID,
-		Name:        r.Name,
-		ContentType: r.ContentType,
-		Kind:        repositories.ResourceKind(r.ContentType),
-		SizeBytes:   r.SizeBytes,
-		FolderID:    r.FolderID,
-		Tags:        tags,
-		UploadedBy:  uploaderView{ID: r.UploadedBy, Name: r.UploaderName},
-		CreatedAt:   r.CreatedAt,
+		ID:           r.ID,
+		Name:         r.Name,
+		ContentType:  r.ContentType,
+		Kind:         repositories.ResourceKind(r.ContentType),
+		SizeBytes:    r.SizeBytes,
+		FolderID:     r.FolderID,
+		Tags:         tags,
+		UploadedBy:   uploaderView{ID: r.UploadedBy, Name: r.UploaderName},
+		CreatedAt:    r.CreatedAt,
+		DurationMS:   r.DurationMS,
+		Width:        r.Width,
+		Height:       r.Height,
+		HasVideo:     r.HasVideo,
+		HasAudio:     r.HasAudio,
+		HasThumbnail: r.ThumbnailKey != nil,
 	}
 }
 

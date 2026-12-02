@@ -69,6 +69,7 @@ func (h *Handler) Router() *gin.Engine {
 	brands.GET("/:id/resources", h.listResources)
 	brands.POST("/:id/resources", h.uploadResource)
 	brands.GET("/:id/resources/:resourceId/file", h.downloadResource)
+	brands.GET("/:id/resources/:resourceId/thumbnail", h.getThumbnail)
 	brands.PATCH("/:id/resources/:resourceId", h.updateResource)
 	brands.DELETE("/:id/resources/:resourceId", h.deleteResource)
 	brands.POST("/:id/resources/:resourceId/tags", h.addTag)

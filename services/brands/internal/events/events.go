@@ -75,6 +75,13 @@ type ResourceData struct {
 	UploadedBy  uuid.UUID  `json:"uploaded_by"`
 	FolderID    *uuid.UUID `json:"folder_id"`
 	Tags        []string   `json:"tags"`
+	// What FFprobe found, as in the API; null when not probed.
+	DurationMS   *int64 `json:"duration_ms"`
+	Width        *int   `json:"width"`
+	Height       *int   `json:"height"`
+	HasVideo     *bool  `json:"has_video"`
+	HasAudio     *bool  `json:"has_audio"`
+	HasThumbnail bool   `json:"has_thumbnail"`
 }
 
 // FolderData is sent with brand.folder_created and brand.folder_updated.
@@ -129,14 +136,20 @@ func ResourceChanged(eventType string, r *models.Resource, tags []string, at tim
 		tags = []string{}
 	}
 	return newEvent(eventType, r.BrandID, at, ResourceData{
-		BrandID:     r.BrandID,
-		ResourceID:  r.ID,
-		Name:        r.Name,
-		ContentType: r.ContentType,
-		SizeBytes:   r.SizeBytes,
-		UploadedBy:  r.UploadedBy,
-		FolderID:    r.FolderID,
-		Tags:        tags,
+		BrandID:      r.BrandID,
+		ResourceID:   r.ID,
+		Name:         r.Name,
+		ContentType:  r.ContentType,
+		SizeBytes:    r.SizeBytes,
+		UploadedBy:   r.UploadedBy,
+		FolderID:     r.FolderID,
+		Tags:         tags,
+		DurationMS:   r.DurationMS,
+		Width:        r.Width,
+		Height:       r.Height,
+		HasVideo:     r.HasVideo,
+		HasAudio:     r.HasAudio,
+		HasThumbnail: r.ThumbnailKey != nil,
 	})
 }
 

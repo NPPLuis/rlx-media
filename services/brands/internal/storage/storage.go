@@ -103,6 +103,12 @@ func (f *Files) Open(key string) (*os.File, error) {
 	return file, err
 }
 
+// Path returns where the file stored under key lives on disk, for tools that
+// read it by name.
+func (f *Files) Path(key string) (string, error) {
+	return f.path(key)
+}
+
 // Remove deletes the files. It is called after the database change that
 // dropped them has committed, so a failure only leaves an orphan file, which
 // is logged.
