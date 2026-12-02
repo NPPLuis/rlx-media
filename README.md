@@ -100,7 +100,8 @@ Other scripts:
 
 | Script | What it does |
 | --- | --- |
-| `devbox run test` | Vet and test the Go services. |
+| `devbox run test` | Vet and test the Go services. Tests that need PostgreSQL are skipped. |
+| `devbox run test-db` | Run the auth service's tests, including those against a real PostgreSQL. Starts the auth database if it is not running. |
 | `devbox run lint` | Lint the web app. |
 | `devbox run logs` | Follow the container logs. |
 | `devbox run down` | Stop the containers. |

@@ -12,6 +12,7 @@ Accounts, sign-in and roles for rlx media. It owns the `auth` PostgreSQL databas
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions and the relay that publishes them to Kafka. |
 | `internal/models` | Database records. |
+| `internal/database/databasetest` | Gives tests a fresh, migrated PostgreSQL database. |
 | `migrations` | SQL migrations, embedded in the binary and applied at startup. |
 
 ## Sessions
@@ -96,6 +97,16 @@ Events are written to an `outbox_events` table in the same transaction as the ch
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | unset | Create this administrator at startup if the email is not registered. |
 
 `devbox shell` sets working values for local development.
+
+## Tests
+
+`go test ./...` runs the unit tests. The tests of registration, sessions, password changes, profile visibility, the admin routes and the outbox need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+
+```sh
+devbox run test-db
+```
+
+This starts the auth database from `docker-compose.yml` and runs every test against it. Each test creates its own database next to the `auth` one (`auth_test_<random>`), applies the migrations and drops it at the end, so the development data is never touched. Any PostgreSQL role with the `CREATEDB` privilege works as `TEST_DATABASE_URL`.
 
 ## Migrations
 
