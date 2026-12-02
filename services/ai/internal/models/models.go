@@ -220,6 +220,39 @@ func (t *Tools) Scan(src any) error {
 	return errors.New("tools: unsupported column type")
 }
 
+// ToolResult answers one tool call Claude asked for.
+type ToolResult struct {
+	ToolUseID string `json:"tool_use_id"`
+	Content   string `json:"content"`
+	IsError   bool   `json:"is_error"`
+}
+
+// ToolResults is stored as a jsonb array.
+type ToolResults []ToolResult
+
+// Value implements driver.Valuer.
+func (r ToolResults) Value() (driver.Value, error) {
+	if r == nil {
+		r = ToolResults{}
+	}
+	b, err := json.Marshal(r)
+	return string(b), err
+}
+
+// Scan implements sql.Scanner.
+func (r *ToolResults) Scan(src any) error {
+	switch v := src.(type) {
+	case []byte:
+		return json.Unmarshal(v, r)
+	case string:
+		return json.Unmarshal([]byte(v), r)
+	case nil:
+		*r = ToolResults{}
+		return nil
+	}
+	return errors.New("tool results: unsupported column type")
+}
+
 // Conversation is one person's chat with the assistant about a brand.
 type Conversation struct {
 	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
@@ -234,7 +267,10 @@ type Conversation struct {
 	// Error says why the last turn failed, for the person.
 	Error *string
 	// Tools are the tools the editor offered with the last message.
-	Tools        Tools `gorm:"type:jsonb"`
+	Tools Tools `gorm:"type:jsonb"`
+	// ToolResults are the answers to the MCP tool calls the service ran
+	// itself while the conversation waits for the editor's.
+	ToolResults  ToolResults `gorm:"type:jsonb"`
 	MessageCount int
 	CreatedAt    time.Time
 	UpdatedAt    time.Time

@@ -199,11 +199,7 @@ func describe(err error) error {
 }
 
 // ToolResult answers one tool call.
-type ToolResult struct {
-	ToolUseID string
-	Content   string
-	IsError   bool
-}
+type ToolResult = models.ToolResult
 
 // contextIntro tells Claude that the context block comes from the editor,
 // not from the person.

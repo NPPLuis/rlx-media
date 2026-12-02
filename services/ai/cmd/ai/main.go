@@ -1,8 +1,8 @@
 // Command ai runs the AI service: generation jobs for a brand's images,
 // videos, voice and subtitles, sent to the configured providers by background
-// workers, and the assistant's conversations with Claude, with job and
-// conversation events published to Kafka and the brand events consumed from
-// it.
+// workers, and the assistant's conversations with Claude, which can use the
+// tools of the configured MCP servers, with job and conversation events
+// published to Kafka and the brand events consumed from it.
 package main
 
 import (
@@ -26,6 +26,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/database"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/handlers"
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/mcpclient"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/providers"
@@ -91,8 +92,14 @@ func run() error {
 	if cfg.Assistant.APIKey != "" {
 		model = assistant.NewClaude(cfg.Assistant.APIKey, cfg.Assistant.BaseURL, cfg.Assistant.Model)
 	}
-	chats := services.NewAssistantService(ctx, store, model, cfg.Assistant.Model, cfg.Assistant.Timeout)
-	slog.Info("assistant", "configured", model != nil, "model", cfg.Assistant.Model)
+	var servers services.ToolServers
+	var mcp *mcpclient.Client
+	if len(cfg.Assistant.MCPServers) > 0 {
+		mcp = mcpclient.New(cfg.Assistant.MCPServers, cfg.Assistant.MCPTimeout)
+		servers = mcp
+	}
+	chats := services.NewAssistantService(ctx, store, model, cfg.Assistant.Model, cfg.Assistant.Timeout, servers)
+	slog.Info("assistant", "configured", model != nil, "model", cfg.Assistant.Model, "mcp_servers", len(cfg.Assistant.MCPServers))
 	if err := chats.Recover(ctx); err != nil {
 		return err
 	}
@@ -106,6 +113,9 @@ func run() error {
 		wg.Go(func() { worker.Run(ctx) })
 	}
 	wg.Go(func() { worker.RunCleanup(ctx) })
+	if mcp != nil {
+		wg.Go(func() { mcp.Run(ctx) })
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
