@@ -77,6 +77,22 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusUnsupportedMediaType, "unsupported_file", "the logo must be a PNG, JPEG, WebP or SVG image")
 	case errors.Is(err, services.ErrEmptyFile):
 		respondInvalid(c, map[string]string{"file": "must not be empty"})
+	case errors.Is(err, services.ErrFolderNotFound):
+		respondError(c, http.StatusNotFound, "folder_not_found", err.Error())
+	case errors.Is(err, services.ErrFolderExists):
+		respondError(c, http.StatusConflict, "folder_exists", err.Error())
+	case errors.Is(err, services.ErrFolderCycle):
+		respondError(c, http.StatusConflict, "folder_cycle", err.Error())
+	case errors.Is(err, services.ErrFolderNotEmpty):
+		respondError(c, http.StatusConflict, "folder_not_empty", err.Error())
+	case errors.Is(err, services.ErrTagNotFound):
+		respondError(c, http.StatusNotFound, "tag_not_found", err.Error())
+	case errors.Is(err, services.ErrTooManyTags):
+		respondError(c, http.StatusConflict, "too_many_tags", err.Error())
+	case errors.Is(err, services.ErrInvalidName):
+		respondInvalid(c, map[string]string{"name": fieldMessages["filename"]})
+	case errors.Is(err, services.ErrInvalidTag):
+		respondInvalid(c, map[string]string{"name": fieldMessages["tag"]})
 	default:
 		slog.Error("request failed", "method", c.Request.Method, "path", c.FullPath(), "error", err)
 		respondError(c, http.StatusInternalServerError, "internal_error", "something went wrong")
@@ -134,7 +150,17 @@ func fieldMessage(fe validator.FieldError) string {
 	case "jsonarray":
 		return "must be a JSON array of blocks, at most 512 KiB"
 	}
+	if msg, ok := fieldMessages[fe.Tag()]; ok {
+		return msg
+	}
 	return "is invalid"
+}
+
+// fieldMessages explain the rules of the library's own validators.
+var fieldMessages = map[string]string{
+	"foldername": "must be 1 to 100 characters without slashes or control characters",
+	"filename":   "must be 1 to 255 bytes without slashes or control characters",
+	"tag":        "must be 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit",
 }
 
 // brandSummary is a brand as it appears in a listing.
@@ -211,20 +237,77 @@ type resourceView struct {
 	ID          uuid.UUID    `json:"id"`
 	Name        string       `json:"name"`
 	ContentType string       `json:"content_type"`
+	Kind        string       `json:"kind"`
 	SizeBytes   int64        `json:"size_bytes"`
+	FolderID    *uuid.UUID   `json:"folder_id"`
+	Tags        []string     `json:"tags"`
 	UploadedBy  uploaderView `json:"uploaded_by"`
 	CreatedAt   time.Time    `json:"created_at"`
 }
 
 func newResourceView(r *repositories.ResourceRow) resourceView {
+	tags := r.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return resourceView{
 		ID:          r.ID,
 		Name:        r.Name,
 		ContentType: r.ContentType,
+		Kind:        repositories.ResourceKind(r.ContentType),
 		SizeBytes:   r.SizeBytes,
+		FolderID:    r.FolderID,
+		Tags:        tags,
 		UploadedBy:  uploaderView{ID: r.UploadedBy, Name: r.UploaderName},
 		CreatedAt:   r.CreatedAt,
 	}
+}
+
+type tagView struct {
+	Name  string `json:"name"`
+	Count int64  `json:"count"`
+}
+
+type folderView struct {
+	ID            uuid.UUID  `json:"id"`
+	Name          string     `json:"name"`
+	ParentID      *uuid.UUID `json:"parent_id"`
+	FolderCount   int64      `json:"folder_count"`
+	ResourceCount int64      `json:"resource_count"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+func newFolderView(r *repositories.FolderRow) folderView {
+	return folderView{
+		ID:            r.ID,
+		Name:          r.Name,
+		ParentID:      r.ParentID,
+		FolderCount:   r.FolderCount,
+		ResourceCount: r.ResourceCount,
+		CreatedAt:     r.CreatedAt,
+		UpdatedAt:     r.UpdatedAt,
+	}
+}
+
+type pathEntry struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// folderDetailView adds the path from the top of the library, outermost
+// first and ending with the folder itself, for breadcrumbs.
+type folderDetailView struct {
+	folderView
+	Path []pathEntry `json:"path"`
+}
+
+func newFolderDetailView(d *services.FolderDetail) folderDetailView {
+	path := make([]pathEntry, len(d.Path))
+	for i, f := range d.Path {
+		path[i] = pathEntry{ID: f.ID, Name: f.Name}
+	}
+	return folderDetailView{folderView: newFolderView(&d.FolderRow), Path: path}
 }
 
 type memberUserView struct {

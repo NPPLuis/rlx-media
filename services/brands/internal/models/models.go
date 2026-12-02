@@ -84,8 +84,30 @@ type Resource struct {
 	ContentType string
 	SizeBytes   int64
 	StorageKey  string
-	UploadedBy  uuid.UUID `gorm:"type:uuid"`
-	CreatedAt   time.Time
+	// FolderID is the folder the file sits in; nil at the top of the library.
+	FolderID   *uuid.UUID `gorm:"type:uuid"`
+	UploadedBy uuid.UUID  `gorm:"type:uuid"`
+	CreatedAt  time.Time
+}
+
+// Folder groups files of a brand. Folders nest; ParentID is nil for a folder
+// at the top of the library.
+type Folder struct {
+	ID        uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	BrandID   uuid.UUID  `gorm:"type:uuid"`
+	ParentID  *uuid.UUID `gorm:"type:uuid"`
+	Name      string
+	CreatedBy uuid.UUID `gorm:"type:uuid"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// ResourceTag puts one lowercase label on a file.
+type ResourceTag struct {
+	ResourceID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	BrandID    uuid.UUID `gorm:"type:uuid"`
+	Tag        string    `gorm:"primaryKey"`
+	CreatedAt  time.Time
 }
 
 // User is the local copy of an auth account, kept in step by the auth.users

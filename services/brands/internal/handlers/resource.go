@@ -19,11 +19,33 @@ func (h *Handler) listResources(c *gin.Context) {
 	}
 	filter := repositories.ResourceFilter{
 		Query: strings.TrimSpace(c.Query("q")),
+		Kind:  c.Query("type"),
 		Sort:  c.DefaultQuery("sort", "-created_at"),
 	}
 	if !repositories.ValidResourceSort(filter.Sort) {
 		respondError(c, http.StatusBadRequest, "invalid_query", "sort must be one of name, created_at, size, optionally prefixed with - for descending")
 		return
+	}
+	if filter.Kind != "" && !repositories.ValidKind(filter.Kind) {
+		respondError(c, http.StatusBadRequest, "invalid_query", "type must be one of "+strings.Join(repositories.Kinds, ", "))
+		return
+	}
+	if filter.Folder, ok = folderScopeQuery(c, "folder"); !ok {
+		return
+	}
+	if raw := c.Query("tag"); raw != "" {
+		if filter.Tag, ok = services.NormalizeTag(raw); !ok {
+			respondError(c, http.StatusBadRequest, "invalid_query", "tag is not a valid tag")
+			return
+		}
+	}
+	if raw := c.Query("author"); raw != "" {
+		author, err := uuid.Parse(raw)
+		if err != nil {
+			respondError(c, http.StatusBadRequest, "invalid_query", "author must be an account ID")
+			return
+		}
+		filter.Uploader = &author
 	}
 	if filter.Page, ok = pageQuery(c); !ok {
 		return
@@ -45,11 +67,20 @@ func (h *Handler) uploadResource(c *gin.Context) {
 	if !ok {
 		return
 	}
+	var folder *uuid.UUID
+	if raw := c.Query("folder_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			fail(c, services.ErrFolderNotFound)
+			return
+		}
+		folder = &id
+	}
 	content, filename, ok := h.filePart(c, h.maxUploadBytes)
 	if !ok {
 		return
 	}
-	resource, err := h.resources.Upload(c.Request.Context(), caller(c), brandID, filename, content)
+	resource, err := h.resources.Upload(c.Request.Context(), caller(c), brandID, folder, filename, content)
 	if err != nil {
 		fail(c, err)
 		return
@@ -94,6 +125,109 @@ func (h *Handler) deleteResource(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+type updateResourceRequest struct {
+	Name     *string    `json:"name" binding:"omitnil,filename"`
+	FolderID nullableID `json:"folder_id"`
+}
+
+func (h *Handler) updateResource(c *gin.Context) {
+	brandID, ok := brandIDParam(c)
+	if !ok {
+		return
+	}
+	id, ok := resourceIDParam(c)
+	if !ok {
+		return
+	}
+	var req updateResourceRequest
+	if !bind(c, &req) {
+		return
+	}
+	if req.FolderID.Invalid {
+		respondInvalid(c, map[string]string{"folder_id": "must be a folder ID or null"})
+		return
+	}
+	resource, err := h.resources.Update(c.Request.Context(), caller(c), brandID, id, services.ResourceUpdate{
+		Name:   req.Name,
+		Folder: req.FolderID.update(),
+	})
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, newResourceView(resource))
+}
+
+type addTagRequest struct {
+	Name string `json:"name" binding:"required,tag"`
+}
+
+func (h *Handler) addTag(c *gin.Context) {
+	brandID, ok := brandIDParam(c)
+	if !ok {
+		return
+	}
+	id, ok := resourceIDParam(c)
+	if !ok {
+		return
+	}
+	var req addTagRequest
+	if !bind(c, &req) {
+		return
+	}
+	resource, err := h.resources.AddTag(c.Request.Context(), caller(c), brandID, id, req.Name)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, newResourceView(resource))
+}
+
+func (h *Handler) removeTag(c *gin.Context) {
+	brandID, ok := brandIDParam(c)
+	if !ok {
+		return
+	}
+	id, ok := resourceIDParam(c)
+	if !ok {
+		return
+	}
+	resource, err := h.resources.RemoveTag(c.Request.Context(), caller(c), brandID, id, c.Param("tag"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, newResourceView(resource))
+}
+
+func (h *Handler) listTags(c *gin.Context) {
+	brandID, ok := brandIDParam(c)
+	if !ok {
+		return
+	}
+	filter := repositories.TagFilter{
+		Query: strings.ToLower(strings.Join(strings.Fields(c.Query("q")), " ")),
+		Sort:  c.DefaultQuery("sort", "name"),
+	}
+	if !repositories.ValidTagSort(filter.Sort) {
+		respondError(c, http.StatusBadRequest, "invalid_query", "sort must be one of name, count, optionally prefixed with - for descending")
+		return
+	}
+	if filter.Page, ok = pageQuery(c); !ok {
+		return
+	}
+	rows, total, err := h.resources.Tags(c.Request.Context(), caller(c), brandID, filter)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	data := make([]tagView, len(rows))
+	for i, r := range rows {
+		data[i] = tagView{Name: r.Tag, Count: r.Count}
+	}
+	listResponse(c, data, filter.Page, total)
 }
 
 // attachment builds a Content-Disposition header with an ASCII fallback

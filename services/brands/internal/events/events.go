@@ -25,7 +25,11 @@ const (
 	TypeCollaboratorUpdated = "brand.collaborator_updated"
 	TypeCollaboratorRemoved = "brand.collaborator_removed"
 	TypeResourceAdded       = "brand.resource_added"
+	TypeResourceUpdated     = "brand.resource_updated"
 	TypeResourceRemoved     = "brand.resource_removed"
+	TypeFolderCreated       = "brand.folder_created"
+	TypeFolderUpdated       = "brand.folder_updated"
+	TypeFolderDeleted       = "brand.folder_deleted"
 )
 
 // Envelope is the JSON value of every message. Delivery is at least once, so
@@ -61,14 +65,30 @@ type CollaboratorData struct {
 	Role    string    `json:"role"`
 }
 
-// ResourceData is sent with brand.resource_added.
+// ResourceData is sent with brand.resource_added and brand.resource_updated.
 type ResourceData struct {
-	BrandID     uuid.UUID `json:"brand_id"`
-	ResourceID  uuid.UUID `json:"resource_id"`
-	Name        string    `json:"name"`
-	ContentType string    `json:"content_type"`
-	SizeBytes   int64     `json:"size_bytes"`
-	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	BrandID     uuid.UUID  `json:"brand_id"`
+	ResourceID  uuid.UUID  `json:"resource_id"`
+	Name        string     `json:"name"`
+	ContentType string     `json:"content_type"`
+	SizeBytes   int64      `json:"size_bytes"`
+	UploadedBy  uuid.UUID  `json:"uploaded_by"`
+	FolderID    *uuid.UUID `json:"folder_id"`
+	Tags        []string   `json:"tags"`
+}
+
+// FolderData is sent with brand.folder_created and brand.folder_updated.
+type FolderData struct {
+	BrandID  uuid.UUID  `json:"brand_id"`
+	FolderID uuid.UUID  `json:"folder_id"`
+	Name     string     `json:"name"`
+	ParentID *uuid.UUID `json:"parent_id"`
+}
+
+// FolderDeletedData is sent with brand.folder_deleted.
+type FolderDeletedData struct {
+	BrandID  uuid.UUID `json:"brand_id"`
+	FolderID uuid.UUID `json:"folder_id"`
 }
 
 // ResourceRemovedData is sent with brand.resource_removed.
@@ -101,16 +121,33 @@ func CollaboratorChanged(eventType string, m *models.BrandMember, at time.Time) 
 	return newEvent(eventType, m.BrandID, at, CollaboratorData{BrandID: m.BrandID, UserID: m.UserID, Role: m.Role})
 }
 
-// ResourceAdded builds the outbox row for an uploaded file.
-func ResourceAdded(r *models.Resource, at time.Time) (*models.OutboxEvent, error) {
-	return newEvent(TypeResourceAdded, r.BrandID, at, ResourceData{
+// ResourceChanged builds the outbox row for an uploaded file
+// (brand.resource_added) or one renamed, moved or tagged
+// (brand.resource_updated). tags is the full set after the change.
+func ResourceChanged(eventType string, r *models.Resource, tags []string, at time.Time) (*models.OutboxEvent, error) {
+	if tags == nil {
+		tags = []string{}
+	}
+	return newEvent(eventType, r.BrandID, at, ResourceData{
 		BrandID:     r.BrandID,
 		ResourceID:  r.ID,
 		Name:        r.Name,
 		ContentType: r.ContentType,
 		SizeBytes:   r.SizeBytes,
 		UploadedBy:  r.UploadedBy,
+		FolderID:    r.FolderID,
+		Tags:        tags,
 	})
+}
+
+// FolderChanged builds the outbox row for a created or updated folder.
+func FolderChanged(eventType string, f *models.Folder, at time.Time) (*models.OutboxEvent, error) {
+	return newEvent(eventType, f.BrandID, at, FolderData{BrandID: f.BrandID, FolderID: f.ID, Name: f.Name, ParentID: f.ParentID})
+}
+
+// FolderDeleted builds the outbox row for a deleted folder.
+func FolderDeleted(brandID, folderID uuid.UUID, at time.Time) (*models.OutboxEvent, error) {
+	return newEvent(TypeFolderDeleted, brandID, at, FolderDeletedData{BrandID: brandID, FolderID: folderID})
 }
 
 // ResourceRemoved builds the outbox row for a deleted file.

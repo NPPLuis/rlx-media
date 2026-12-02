@@ -60,6 +60,7 @@ func run() error {
 	tokens := services.NewTokenVerifier(cfg.JWTSecret)
 	brands := services.NewBrandService(store, files, cfg.MaxLogoBytes)
 	resources := services.NewResourceService(store, files, cfg.MaxUploadBytes)
+	folders := services.NewFolderService(store)
 	collaborators := services.NewCollaboratorService(store)
 
 	var wg sync.WaitGroup
@@ -69,7 +70,7 @@ func run() error {
 	wg.Go(func() { consumer.Run(ctx) })
 
 	gin.SetMode(gin.ReleaseMode)
-	handler := handlers.New(brands, resources, collaborators, tokens, handlers.Limits{
+	handler := handlers.New(brands, resources, folders, collaborators, tokens, handlers.Limits{
 		MaxUploadBytes: cfg.MaxUploadBytes,
 		MaxLogoBytes:   cfg.MaxLogoBytes,
 	})

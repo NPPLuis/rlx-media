@@ -101,7 +101,7 @@ func (f *fixture) invite(t *testing.T, owner Caller, brandID uuid.UUID, email, r
 
 func (f *fixture) upload(t *testing.T, caller Caller, brandID uuid.UUID, name, content string) *repositories.ResourceRow {
 	t.Helper()
-	r, err := f.resources.Upload(context.Background(), caller, brandID, name, strings.NewReader(content))
+	r, err := f.resources.Upload(context.Background(), caller, brandID, nil, name, strings.NewReader(content))
 	if err != nil {
 		t.Fatalf("upload %s: %v", name, err)
 	}
@@ -411,11 +411,11 @@ func TestResources(t *testing.T) {
 	f.wantEvents(t, events.TypeResourceAdded)
 
 	stored := len(f.storedFiles(t))
-	_, err = f.resources.Upload(ctx, ben, b.ID, "notes.txt", strings.NewReader("hello"))
+	_, err = f.resources.Upload(ctx, ben, b.ID, nil, "notes.txt", strings.NewReader("hello"))
 	wantErr(t, err, ErrForbidden)
-	_, err = f.resources.Upload(ctx, ana, b.ID, "empty.txt", strings.NewReader(""))
+	_, err = f.resources.Upload(ctx, ana, b.ID, nil, "empty.txt", strings.NewReader(""))
 	wantErr(t, err, ErrEmptyFile)
-	_, err = f.resources.Upload(ctx, ana, b.ID, "big.bin", strings.NewReader(strings.Repeat("x", testUploadLimit+1)))
+	_, err = f.resources.Upload(ctx, ana, b.ID, nil, "big.bin", strings.NewReader(strings.Repeat("x", testUploadLimit+1)))
 	wantErr(t, err, ErrFileTooLarge)
 	if n := len(f.storedFiles(t)); n != stored {
 		t.Fatalf("failed uploads left files behind: %d, want %d", n, stored)

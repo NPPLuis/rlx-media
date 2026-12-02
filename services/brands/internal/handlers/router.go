@@ -14,6 +14,7 @@ import (
 type Handler struct {
 	brands         *services.BrandService
 	resources      *services.ResourceService
+	folders        *services.FolderService
 	collaborators  *services.CollaboratorService
 	tokens         *services.TokenVerifier
 	maxUploadBytes int64
@@ -27,10 +28,11 @@ type Limits struct {
 }
 
 // New builds the handler.
-func New(brands *services.BrandService, resources *services.ResourceService, collaborators *services.CollaboratorService, tokens *services.TokenVerifier, limits Limits) *Handler {
+func New(brands *services.BrandService, resources *services.ResourceService, folders *services.FolderService, collaborators *services.CollaboratorService, tokens *services.TokenVerifier, limits Limits) *Handler {
 	return &Handler{
 		brands:         brands,
 		resources:      resources,
+		folders:        folders,
 		collaborators:  collaborators,
 		tokens:         tokens,
 		maxUploadBytes: limits.MaxUploadBytes,
@@ -67,7 +69,17 @@ func (h *Handler) Router() *gin.Engine {
 	brands.GET("/:id/resources", h.listResources)
 	brands.POST("/:id/resources", h.uploadResource)
 	brands.GET("/:id/resources/:resourceId/file", h.downloadResource)
+	brands.PATCH("/:id/resources/:resourceId", h.updateResource)
 	brands.DELETE("/:id/resources/:resourceId", h.deleteResource)
+	brands.POST("/:id/resources/:resourceId/tags", h.addTag)
+	brands.DELETE("/:id/resources/:resourceId/tags/:tag", h.removeTag)
+	brands.GET("/:id/tags", h.listTags)
+
+	brands.GET("/:id/folders", h.listFolders)
+	brands.POST("/:id/folders", h.createFolder)
+	brands.GET("/:id/folders/:folderId", h.getFolder)
+	brands.PATCH("/:id/folders/:folderId", h.updateFolder)
+	brands.DELETE("/:id/folders/:folderId", h.deleteFolder)
 
 	brands.GET("/:id/collaborators", h.listCollaborators)
 	brands.POST("/:id/collaborators", h.addCollaborator)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,12 +34,168 @@ func (s *ResourceService) List(ctx context.Context, caller Caller, brandID uuid.
 	if _, err := access(ctx, s.store, caller, brandID, models.RoleViewer); err != nil {
 		return nil, 0, err
 	}
+	if !filter.Folder.All && filter.Folder.ID != nil {
+		if _, err := s.store.Folders.Find(ctx, brandID, *filter.Folder.ID); err != nil {
+			return nil, 0, folderErr(err)
+		}
+	}
 	return s.store.Resources.List(ctx, brandID, filter)
 }
 
-// Upload stores a file of any type. Editors and owners may. The file is
-// written first and removed again if the database change fails.
-func (s *ResourceService) Upload(ctx context.Context, caller Caller, brandID uuid.UUID, filename string, content io.Reader) (*repositories.ResourceRow, error) {
+// Tags returns the brand's tags with the number of files carrying each. Any
+// member may.
+func (s *ResourceService) Tags(ctx context.Context, caller Caller, brandID uuid.UUID, filter repositories.TagFilter) ([]repositories.TagCount, int64, error) {
+	if _, err := access(ctx, s.store, caller, brandID, models.RoleViewer); err != nil {
+		return nil, 0, err
+	}
+	return s.store.Resources.ListTags(ctx, brandID, filter)
+}
+
+// ResourceUpdate holds the fields to change; nil leaves a field as it is.
+type ResourceUpdate struct {
+	Name *string
+	// Folder moves the file: an invalid NullUUID moves it to the top.
+	Folder *uuid.NullUUID
+}
+
+// Update renames a file or moves it to another folder. Editors and owners
+// may.
+func (s *ResourceService) Update(ctx context.Context, caller Caller, brandID, id uuid.UUID, update ResourceUpdate) (*repositories.ResourceRow, error) {
+	var name string
+	if update.Name != nil {
+		var ok bool
+		if name, ok = CleanResourceName(*update.Name); !ok {
+			return nil, ErrInvalidName
+		}
+	}
+	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		brand, err := lockLibrary(ctx, tx, caller, brandID)
+		if err != nil {
+			return err
+		}
+		resource, err := tx.Resources.Find(ctx, brandID, id)
+		if err != nil {
+			return resourceErr(err)
+		}
+		changed := false
+		if update.Name != nil && name != resource.Name {
+			resource.Name = name
+			changed = true
+		}
+		if update.Folder != nil {
+			var folder *uuid.UUID
+			if update.Folder.Valid {
+				target := update.Folder.UUID
+				if _, err := tx.Folders.Find(ctx, brandID, target); err != nil {
+					return folderErr(err)
+				}
+				folder = &target
+			}
+			if !sameFolder(folder, resource.FolderID) {
+				resource.FolderID = folder
+				changed = true
+			}
+		}
+		if !changed {
+			return nil
+		}
+		if err := tx.Resources.Save(ctx, resource); err != nil {
+			return err
+		}
+		return s.changed(ctx, tx, brand, resource)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.store.Resources.FindRow(ctx, brandID, id)
+}
+
+// AddTag puts a tag on a file. Adding a tag the file already has changes
+// nothing. Editors and owners may.
+func (s *ResourceService) AddTag(ctx context.Context, caller Caller, brandID, id uuid.UUID, raw string) (*repositories.ResourceRow, error) {
+	tag, ok := NormalizeTag(raw)
+	if !ok {
+		return nil, ErrInvalidTag
+	}
+	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		brand, err := lockLibrary(ctx, tx, caller, brandID)
+		if err != nil {
+			return err
+		}
+		resource, err := tx.Resources.Find(ctx, brandID, id)
+		if err != nil {
+			return resourceErr(err)
+		}
+		tags, err := tx.Resources.Tags(ctx, id)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(tags, tag) {
+			return nil
+		}
+		if len(tags) >= MaxTagsPerResource {
+			return ErrTooManyTags
+		}
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		if err := tx.Resources.AddTag(ctx, &models.ResourceTag{ResourceID: id, BrandID: brandID, Tag: tag, CreatedAt: now}); err != nil {
+			return err
+		}
+		return s.changed(ctx, tx, brand, resource)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.store.Resources.FindRow(ctx, brandID, id)
+}
+
+// RemoveTag takes a tag off a file. Editors and owners may.
+func (s *ResourceService) RemoveTag(ctx context.Context, caller Caller, brandID, id uuid.UUID, raw string) (*repositories.ResourceRow, error) {
+	tag, ok := NormalizeTag(raw)
+	if !ok {
+		return nil, ErrTagNotFound
+	}
+	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		brand, err := lockLibrary(ctx, tx, caller, brandID)
+		if err != nil {
+			return err
+		}
+		resource, err := tx.Resources.Find(ctx, brandID, id)
+		if err != nil {
+			return resourceErr(err)
+		}
+		if err := tx.Resources.RemoveTag(ctx, id, tag); err != nil {
+			if errors.Is(err, repositories.ErrNotFound) {
+				return ErrTagNotFound
+			}
+			return err
+		}
+		return s.changed(ctx, tx, brand, resource)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.store.Resources.FindRow(ctx, brandID, id)
+}
+
+// changed marks the brand updated and announces the file as it now is.
+func (s *ResourceService) changed(ctx context.Context, tx *repositories.Store, brand *models.Brand, resource *models.Resource) error {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	if err := markUpdated(ctx, tx, brand, now); err != nil {
+		return err
+	}
+	tags, err := tx.Resources.Tags(ctx, resource.ID)
+	if err != nil {
+		return err
+	}
+	return emit(ctx, tx, func() (*models.OutboxEvent, error) {
+		return events.ResourceChanged(events.TypeResourceUpdated, resource, tags, now)
+	})
+}
+
+// Upload stores a file of any type in folder, or at the top of the library
+// when folder is nil. Editors and owners may. The file is written first and
+// removed again if the database change fails.
+func (s *ResourceService) Upload(ctx context.Context, caller Caller, brandID uuid.UUID, folder *uuid.UUID, filename string, content io.Reader) (*repositories.ResourceRow, error) {
 	if _, err := access(ctx, s.store, caller, brandID, models.RoleEditor); err != nil {
 		return nil, err
 	}
@@ -60,6 +217,7 @@ func (s *ResourceService) Upload(ctx context.Context, caller Caller, brandID uui
 		ContentType: SniffContentType(saved.Head, name),
 		SizeBytes:   saved.Size,
 		StorageKey:  saved.Key,
+		FolderID:    folder,
 		UploadedBy:  caller.ID,
 		CreatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	}
@@ -68,6 +226,16 @@ func (s *ResourceService) Upload(ctx context.Context, caller Caller, brandID uui
 		if _, err := access(ctx, tx, caller, brandID, models.RoleEditor); err != nil {
 			return err
 		}
+		if folder != nil {
+			// Library changes lock the brand first; taking the lock before
+			// the check keeps the folder from being deleted in between.
+			if _, err := tx.Brands.FindForUpdate(ctx, brandID); err != nil {
+				return brandErr(err)
+			}
+			if _, err := tx.Folders.Find(ctx, brandID, *folder); err != nil {
+				return folderErr(err)
+			}
+		}
 		if err := tx.Resources.Create(ctx, resource); err != nil {
 			return err
 		}
@@ -75,7 +243,7 @@ func (s *ResourceService) Upload(ctx context.Context, caller Caller, brandID uui
 			return err
 		}
 		return emit(ctx, tx, func() (*models.OutboxEvent, error) {
-			return events.ResourceAdded(resource, resource.CreatedAt)
+			return events.ResourceChanged(events.TypeResourceAdded, resource, nil, resource.CreatedAt)
 		})
 	})
 	if err != nil {

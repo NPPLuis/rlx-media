@@ -21,6 +21,7 @@ type Store struct {
 	Brands    *BrandRepository
 	Members   *MemberRepository
 	Resources *ResourceRepository
+	Folders   *FolderRepository
 	Users     *UserRepository
 	Processed *ProcessedEventRepository
 	Outbox    *OutboxRepository
@@ -33,6 +34,7 @@ func NewStore(db *gorm.DB) *Store {
 		Brands:    &BrandRepository{db: db},
 		Members:   &MemberRepository{db: db},
 		Resources: &ResourceRepository{db: db},
+		Folders:   &FolderRepository{db: db},
 		Users:     &UserRepository{db: db},
 		Processed: &ProcessedEventRepository{db: db},
 		Outbox:    &OutboxRepository{db: db},
