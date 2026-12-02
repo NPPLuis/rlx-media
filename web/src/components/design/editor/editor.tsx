@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeftIcon,
   CircleIcon,
@@ -29,6 +30,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { BrandColor } from "@/lib/brands/api";
@@ -47,6 +49,8 @@ type Props = {
   brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[] };
   design: { id: string; name: string; width: number; height: number; version: number; document: unknown };
   readOnly: boolean;
+  /** Whether the design is in the gallery; null when that is not known. */
+  published: boolean | null;
 };
 
 type SaveState = { status: "saved" | "saving" | "unsaved" | "error"; message?: string; blocked?: boolean };
@@ -71,7 +75,7 @@ function contrastText(hex: string) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#111111" : "#ffffff";
 }
 
-export function DesignEditor({ brand, design, readOnly }: Props) {
+export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const initial = useMemo(() => readDocument(design.document, design.width, design.height), [design]);
   const history = useSceneHistory(initial);
   const { scene } = history;
@@ -84,6 +88,8 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
   const [save, setSave] = useState<SaveState>({ status: "saved" });
   const [picker, setPicker] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
 
@@ -300,8 +306,10 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
   const [retry, setRetry] = useState(0);
 
   const latestScene = history.current;
-  const flush = useCallback(async () => {
-    if (inFlight.current || readOnly) return;
+  /** Saves what changed. True when everything is saved afterwards. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (readOnly) return true;
+    if (inFlight.current) return false;
     const currentScene = latestScene.current;
     const currentName = name;
     const last = saved.current;
@@ -314,7 +322,7 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
     if (currentName !== last.name) change.name = currentName;
     if (Object.keys(change).length === 0) {
       setSave({ status: "saved" });
-      return;
+      return true;
     }
     inFlight.current = true;
     setSave({ status: "saving" });
@@ -325,11 +333,13 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
       saved.current = { scene: currentScene, name: currentName };
       const stillChanged = latestScene.current !== currentScene;
       setSave({ status: stillChanged ? "unsaved" : "saved" });
+      return !stillChanged;
     } else {
       const blocked = result.reason === "conflict" || result.reason === "forbidden";
       setSave({ status: "error", message: result.message, blocked });
       // Try again shortly; the autosave effect below picks up the retry.
       if (!blocked) timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+      return false;
     }
   }, [design.id, latestScene, name, readOnly]);
 
@@ -351,6 +361,17 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [save]);
+
+  // Publishing --------------------------------------------------------------------------
+
+  // The publish page reads the saved design, so save first and stay if that fails.
+  const openPublish = async () => {
+    setLeaving(true);
+    clearTimeout(timer.current);
+    for (let i = 0; i < 100 && inFlight.current; i++) await new Promise((r) => setTimeout(r, 100));
+    if (await flush()) router.push(`/design/${brand.id}/${design.id}/publish`);
+    else setLeaving(false);
+  };
 
   // Export ------------------------------------------------------------------------------
 
@@ -427,9 +448,9 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
             <PlusIcon />
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="sm" className="ml-1" disabled={exporting} />}>
+            <DropdownMenuTrigger render={<Button size="sm" className="ml-1" disabled={exporting || leaving} />}>
               <DownloadIcon data-icon="inline-start" />
-              {exporting ? "Exporting" : "Export"}
+              {exporting ? "Exporting" : leaving ? "Saving" : "Export"}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuGroup>
@@ -438,6 +459,17 @@ export function DesignEditor({ brand, design, readOnly }: Props) {
                 <DropdownMenuItem onClick={() => runExport("png2")}>PNG at 2x</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => runExport("svg")}>SVG</DropdownMenuItem>
               </DropdownMenuGroup>
+              {!readOnly && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Gallery</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={leaving} onClick={() => void openPublish()}>
+                      {published ? "Manage the template" : "Publish as a template"}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

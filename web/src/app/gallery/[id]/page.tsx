@@ -3,8 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyIcon, HeartIcon } from "lucide-react";
 
+import { unpublishTemplate } from "@/app/gallery/actions";
+import { ConfirmButton } from "@/components/brands/confirm-button";
 import { CopyTemplate } from "@/components/gallery/copy-template";
 import { LikeButton } from "@/components/gallery/like-button";
+import { EditTemplate } from "@/components/gallery/template-forms";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -13,6 +16,7 @@ import { profilePath } from "@/lib/auth/profiles";
 import { optionalAccount } from "@/lib/auth/session";
 import { brandsRequest, formatDate, type BrandSummary } from "@/lib/brands/api";
 import { galleryRead, type TemplateDetail } from "@/lib/gallery/api";
+import { formatTags } from "@/lib/gallery/publishing";
 import { categoryNames, galleryHref, imageCount, isTemplateId, previewScene } from "@/lib/gallery/templates";
 import type { Page } from "@/lib/http";
 
@@ -69,6 +73,24 @@ async function Content({ params }: Pick<PageProps<"/gallery/[id]">, "params">) {
         <Suspense fallback={<Skeleton className="h-9 w-56" />}>
           <Actions template={template} images={images} />
         </Suspense>
+
+        {template.can_edit && (
+          <div className="flex flex-wrap items-start gap-2">
+            <EditTemplate
+              templateId={template.id}
+              defaults={{ title: template.title, description: template.description, category: template.category, tags: formatTags(template.tags) }}
+            />
+            <ConfirmButton
+              variant="outline"
+              title={`Unpublish ${template.title}`}
+              description="The template and its likes are deleted from the gallery. Copies already made stay in their brands. This cannot be undone"
+              confirm="Unpublish"
+              action={unpublishTemplate.bind(null, template.id, "gallery")}
+            >
+              Unpublish
+            </ConfirmButton>
+          </div>
+        )}
 
         <Separator />
 
@@ -130,6 +152,10 @@ async function Content({ params }: Pick<PageProps<"/gallery/[id]">, "params">) {
               Published from a design of {brandName}.{" "}
               <Link href={`/design/${template.brand.id}/${template.design_id}`} className="text-foreground hover:underline">
                 Open the design
+              </Link>{" "}
+              or{" "}
+              <Link href={`/design/${template.brand.id}/${template.design_id}/publish`} className="text-foreground hover:underline">
+                replace the template with its current state
               </Link>
             </p>
           </>
