@@ -199,6 +199,7 @@ services:
       BRANDS_SERVICE_URL: http://brands:8082
       DESIGNS_SERVICE_URL: http://designs:8083
       GALLERY_SERVICE_URL: http://gallery:8084
+      VIDEO_SERVICE_URL: http://video:8086
       # The local stack is served over plain http.
       SESSION_COOKIE_SECURE: "false"
     ports:
@@ -208,6 +209,7 @@ services:
       - brands
       - designs
       - gallery
+      - video
 
 volumes:
   kafka-data:
