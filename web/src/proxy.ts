@@ -9,7 +9,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, authRequest, sessionCookie, type Session
 // as a visitor. The real check is the auth service, on every data request.
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/design/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
+  matcher: ["/dashboard/:path*", "/design/:path*", "/video/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
 };
 
 export async function proxy(request: NextRequest) {

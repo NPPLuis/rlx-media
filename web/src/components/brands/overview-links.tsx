@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { FileTextIcon, FolderIcon, PenToolIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import { FileTextIcon, FilmIcon, FolderIcon, PenToolIcon, SettingsIcon, UsersIcon } from "lucide-react";
 
 import { apps, plannedApps } from "@/lib/apps";
 import { formatBytes, type Brand } from "@/lib/brands/api";
@@ -67,7 +67,7 @@ export function SectionLinks({ brand, settings }: { brand: Brand; settings: bool
   return <LinkGrid items={items} label="Brand sections" />;
 }
 
-const appIcons: Record<string, LucideIcon> = { design: PenToolIcon };
+const appIcons: Record<string, LucideIcon> = { design: PenToolIcon, video: FilmIcon };
 
 export function AppLinks({ brandId }: { brandId: string }) {
   return (

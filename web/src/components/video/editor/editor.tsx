@@ -1,0 +1,343 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowLeftIcon, PauseIcon, PlayIcon, Redo2Icon, SkipBackIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+
+import { saveProject } from "@/app/video/actions";
+import { BrandLogo } from "@/components/brands/brand-logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import type { Media } from "@/lib/video/api";
+import { addClip, duration, findItem, formatTime, readTimeline, removeItems, type Timeline } from "@/lib/video/timeline";
+import { cn } from "@/lib/utils";
+
+import { useHistory } from "./history";
+import { MediaPanel } from "./media-panel";
+import { Preview } from "./preview";
+import { TimelineView } from "./timeline-view";
+
+type Props = {
+  brand: { id: string; name: string; has_logo: boolean; updated_at: string };
+  project: { id: string; name: string; width: number; height: number; fps: number; version: number; document: unknown };
+  media: Media[] | null;
+  readOnly: boolean;
+};
+
+type SaveState = { status: "saved" | "saving" | "unsaved" | "error"; message?: string; blocked?: boolean };
+
+const SAVE_DELAY = 800;
+
+export function VideoEditor({ brand, project, media: initialMedia, readOnly }: Props) {
+  const initial = useMemo(() => readTimeline(project.document), [project.document]);
+  const history = useHistory<Timeline>(initial);
+  const timeline = history.value;
+  const [media, setMedia] = useState(initialMedia);
+  const [name, setName] = useState(project.name);
+  const [selectedId, setSelected] = useState<string | null>(null);
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [save, setSave] = useState<SaveState>({ status: "saved" });
+
+  const total = duration(timeline);
+  // Undo can take the selected item away.
+  const selectedItem = selectedId ? findItem(timeline, selectedId) : null;
+  const selected = selectedItem ? selectedId : null;
+  const names = useMemo(() => new Map((media ?? []).map((m) => [m.id, m.name])), [media]);
+  // Without the list, nothing can be called missing.
+  const available = useMemo(() => {
+    if (media) return new Set(media.map((m) => m.id));
+    const ids = new Set<string>();
+    for (const t of timeline.tracks) for (const i of t.items) if (i.type === "clip") ids.add(i.resource_id);
+    return ids;
+  }, [media, timeline]);
+
+  // Playback ------------------------------------------------------------------------
+
+  const clock = useRef({ startTime: 0, startNow: 0 });
+  // The clock reads the time without waiting for a render.
+  const timeRef = useRef(0);
+  const moveTo = useCallback((t: number) => {
+    timeRef.current = t;
+    setTime(t);
+  }, []);
+
+  const play = useCallback(() => {
+    if (total === 0) return;
+    const from = timeRef.current >= total ? 0 : timeRef.current;
+    clock.current = { startTime: from, startNow: performance.now() };
+    moveTo(from);
+    setPlaying(true);
+  }, [moveTo, total]);
+
+  const pause = useCallback(() => setPlaying(false), []);
+
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.round(clock.current.startTime + (now - clock.current.startNow));
+      if (t >= total) {
+        moveTo(total);
+        setPlaying(false);
+        return;
+      }
+      moveTo(t);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [moveTo, playing, total]);
+
+  const seek = useCallback((t: number) => {
+    const next = Math.max(0, t);
+    clock.current = { startTime: next, startNow: performance.now() };
+    moveTo(next);
+  }, [moveTo]);
+
+  // Editing --------------------------------------------------------------------------
+
+  const add = useCallback(
+    (m: Media) => {
+      const trackId = selected ? findItem(history.current.current, selected)?.track.id : undefined;
+      const result = addClip(history.current.current, { ...m }, timeRef.current, trackId);
+      if ("error" in result) {
+        setNotice(result.error);
+        return;
+      }
+      setNotice("");
+      history.commit(() => result.timeline);
+      setSelected(result.item.id);
+    },
+    [history, selected],
+  );
+
+  const remove = useCallback(() => {
+    if (!selected) return;
+    history.commit((t) => removeItems(t, [selected]));
+    setSelected(null);
+  }, [history, selected]);
+
+  // Keyboard ------------------------------------------------------------------------
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]")) return;
+      const mod = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+      if (key === " " && !target.closest("button")) {
+        event.preventDefault();
+        if (playing) pause();
+        else play();
+        return;
+      }
+      if (key === "home") return void (event.preventDefault(), seek(0));
+      if (key === "escape") return void setSelected(null);
+      if (readOnly) return;
+      if (mod && key === "z") return void (event.preventDefault(), event.shiftKey ? history.redo() : history.undo());
+      if (mod && key === "y") return void (event.preventDefault(), history.redo());
+      if (key === "delete" || key === "backspace") return void (event.preventDefault(), remove());
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [history, pause, play, playing, readOnly, remove, seek]);
+
+  // Saving ---------------------------------------------------------------------------
+
+  const version = useRef(project.version);
+  const saved = useRef({ timeline: initial, name: project.name });
+  const inFlight = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [retry, setRetry] = useState(0);
+  const latest = history.current;
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (readOnly) return true;
+    if (inFlight.current) return false;
+    const currentTimeline = latest.current;
+    const currentName = name.trim();
+    const last = saved.current;
+    const change: Parameters<typeof saveProject>[2] = {};
+    if (currentTimeline !== last.timeline) change.document = currentTimeline as unknown as Record<string, unknown>;
+    if (currentName && currentName !== last.name) change.name = currentName;
+    if (Object.keys(change).length === 0) {
+      setSave({ status: "saved" });
+      return true;
+    }
+    inFlight.current = true;
+    setSave({ status: "saving" });
+    const result = await saveProject(project.id, version.current, change);
+    inFlight.current = false;
+    if (result.ok) {
+      version.current = result.version;
+      saved.current = { timeline: currentTimeline, name: change.name ?? last.name };
+      const stillChanged = latest.current !== currentTimeline;
+      setSave({ status: stillChanged ? "unsaved" : "saved" });
+      return !stillChanged;
+    }
+    const blocked = result.reason === "conflict" || result.reason === "forbidden";
+    const detail = result.fields ? Object.values(result.fields)[0] : undefined;
+    setSave({ status: "error", message: detail ? `${result.message}: ${detail}` : result.message, blocked });
+    // A refused timeline is sent again only once it changes.
+    if (result.reason === "unreachable") timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+    return false;
+  }, [latest, name, project.id, readOnly]);
+
+  useEffect(() => {
+    if (readOnly || save.blocked) return;
+    const nameChanged = name.trim() !== "" && name.trim() !== saved.current.name;
+    // Undo can lead back to what is saved; flushing then just says so.
+    const changed = timeline !== saved.current.timeline || nameChanged;
+    if (changed) setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), changed ? SAVE_DELAY : 0);
+    return () => clearTimeout(timer.current);
+  }, [timeline, name, flush, readOnly, save.blocked, retry]);
+
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (save.status === "unsaved" || save.status === "saving" || (save.status === "error" && !save.blocked)) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [save]);
+
+  const saveText =
+    save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
+
+  // Layout ---------------------------------------------------------------------------
+
+  return (
+    <div className="flex h-dvh flex-col bg-background">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
+        <Link
+          href={`/video/${brand.id}`}
+          aria-label="All videos"
+          title="All videos"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <BrandLogo brand={brand} size="xs" />
+          <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
+          <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
+            /
+          </span>
+          <span className="truncate text-sm font-medium">{name.trim() || project.name}</span>
+        </div>
+        <span aria-live="polite" className={cn("hidden truncate text-xs sm:inline", save.status === "error" ? "text-destructive" : "text-muted-foreground")}>
+          {readOnly ? "View only" : saveText}
+        </span>
+        {save.blocked && (
+          <Button size="xs" variant="outline" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        )}
+        {!readOnly && (
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
+              <Undo2Icon />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
+              <Redo2Icon />
+            </Button>
+          </div>
+        )}
+      </header>
+      {save.status === "error" && (
+        <p role="alert" className="border-b px-4 py-2 text-xs text-destructive sm:hidden">
+          {save.message}
+        </p>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="h-[36dvh] min-h-40 shrink-0 bg-muted/30 p-4 lg:h-auto lg:min-w-0 lg:flex-1">
+          <Preview
+            brandId={brand.id}
+            timeline={timeline}
+            width={project.width}
+            height={project.height}
+            time={time}
+            playing={playing}
+            available={available}
+          />
+        </div>
+        <aside aria-label="Project and files" className="flex min-h-0 flex-1 flex-col border-t lg:w-80 lg:flex-none lg:border-t-0 lg:border-l">
+          <div className="flex flex-col gap-2 px-4 pt-4">
+            <Label htmlFor="project-name" className="text-xs font-medium text-muted-foreground">
+              Name
+            </Label>
+            <Input
+              id="project-name"
+              value={name}
+              maxLength={100}
+              readOnly={readOnly}
+              aria-invalid={name.trim() === "" ? true : undefined}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {project.width} × {project.height}, {project.fps} frames per second
+            </p>
+          </div>
+          <Separator className="mt-4" />
+          <MediaPanel brandId={brand.id} media={media} onMedia={setMedia} onAdd={add} readOnly={readOnly} />
+        </aside>
+      </div>
+
+      <section aria-label="Timeline" className="flex max-h-[45dvh] shrink-0 flex-col border-t">
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={playing ? "Pause" : "Play"}
+            title={playing ? "Pause (space)" : "Play (space)"}
+            disabled={total === 0}
+            onClick={playing ? pause : play}
+          >
+            {playing ? <PauseIcon /> : <PlayIcon />}
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Back to the start" title="Back to the start (Home)" onClick={() => seek(0)}>
+            <SkipBackIcon />
+          </Button>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatTime(time, true)} / {formatTime(total, true)}
+          </span>
+          {notice && (
+            <span role="alert" className="text-xs text-destructive">
+              {notice}
+            </span>
+          )}
+          {selectedItem && (
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              <span className="truncate text-xs text-muted-foreground tabular-nums">
+                {selectedItem.item.type === "clip" ? (names.get(selectedItem.item.resource_id) ?? "Missing file") : selectedItem.item.text},{" "}
+                {formatTime(selectedItem.item.start, true)} to {formatTime(selectedItem.item.end, true)}
+              </span>
+              {!readOnly && (
+                <Button variant="ghost" size="icon-sm" aria-label="Delete the selected item" title="Delete (⌫)" onClick={remove}>
+                  <Trash2Icon />
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="min-h-0 overflow-y-auto border-t">
+          <TimelineView
+            timeline={timeline}
+            time={time}
+            selected={selected}
+            names={names}
+            available={available}
+            onSeek={seek}
+            onSelect={setSelected}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
