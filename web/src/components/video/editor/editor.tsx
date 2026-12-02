@@ -439,8 +439,10 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     return false;
   }, [frameSize, latest, name, project.id, readOnly]);
 
+  // A boolean, so a failed save (blocked: false) does not count as a change and send it again.
+  const blocked = save.blocked === true;
   useEffect(() => {
-    if (readOnly || save.blocked) return;
+    if (readOnly || blocked) return;
     const nameChanged = name.trim() !== "" && name.trim() !== saved.current.name;
     // Undo can lead back to what is saved; flushing then just says so.
     const changed = timeline !== saved.current.timeline || nameChanged || !sameFrame(frameSize, saved.current.frame);
@@ -448,7 +450,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), changed ? SAVE_DELAY : 0);
     return () => clearTimeout(timer.current);
-  }, [timeline, name, frameSize, flush, readOnly, save.blocked, retry]);
+  }, [timeline, name, frameSize, flush, readOnly, blocked, retry]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
