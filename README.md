@@ -2,23 +2,23 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. The web app is scaffolded and the first backend service, auth, is working. Everything else described below is still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
 Whoever makes content for a brand usually works across four or five apps: one for video, one for graphics, one for AI, and a folder somewhere with the logos and colors. rlx media brings them together.
 
-You save your brand once. After that you edit video and illustrations directly in the browser, and the generative AI already knows what the brand looks like and can work inside the project alongside you.
+You save your brand once. After that you edit video and illustrations directly in the browser, and the generative AI already knows what the brand looks like and can work on it alongside you.
 
 ## Features
 
 - **Video editor.** Multi-track timeline, cutting and joining clips, text, transitions, audio and export.
 - **Illustration editor.** Canvas with layers, shapes, text and images, with PNG and SVG export.
-- **Generative AI.** Images, clips, voice and subtitles generated from text. The result lands directly in the project and follows the selected brand.
+- **Generative AI.** Images, clips, voice and subtitles generated from text. The result lands directly in the brand and follows its look.
 - **MCP connections.** The app connects to MCP servers, so the AI assistant can use external tools and act in the editor on its own, for example "cut the pauses and add the logo at the end".
-- **Brands.** Each brand holds logos, colors, fonts and a tone of voice, reused in any project.
+- **Brands** (available). Each brand has a name, a logo, a color scheme, a short description, a long description written in a Notion-style editor, files of any kind, and collaborators invited by email as editors or viewers. The dashboard shows every brand you work on in a grid, with totals for all of them or for the one you select.
 - **Media library.** Upload files and organize them with folders and tags.
-- **Templates and public gallery.** Projects can be published as templates that others can view, like and copy.
+- **Templates and public gallery.** Work can be published as templates that others can view, like and copy.
 - **Other tools.** Resizing for social network formats, background removal and version history.
 
 ## Users and access
@@ -26,7 +26,7 @@ You save your brand once. After that you edit video and illustrations directly i
 | Role | What they can do |
 | --- | --- |
 | **Visitor** | Read-only access to the landing page, the public gallery and public profiles. |
-| **Member** | Has an account and a profile (name, email, bio, picture). Creates, edits and deletes their own projects, brands and files. |
+| **Member** | Has an account and a profile (name, email, bio, picture). Creates, edits and deletes their own brands and files, and works on the brands they were invited to. |
 | **Administrator** | Full rights over any resource. Manages users and roles. |
 
 Authentication uses JWT, and passwords are hashed with bcrypt. A Go middleware checks the token and the role on every route.
@@ -35,7 +35,7 @@ A profile is either public or private. Members can follow each other, and the de
 
 ## Search and browsing
 
-Projects, templates, brands and files can be:
+Templates, brands and files can be:
 
 - **searched**,
 - **filtered** by type, brand, tag and author,
@@ -53,11 +53,15 @@ rlx media is split into services. Each backend service is a Go program with its 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| **web** | `web/` | The Next.js app the user sees. |
+| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages and account settings. Built with stock shadcn/ui in its dark theme. |
 | **auth** | `services/auth/` | Accounts, sign-in and roles. Publishes account events. See [its README](services/auth/README.md). |
+| **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
+| **brands** | `services/brands/` | Brands, their logos, colors, descriptions, files and collaborators. Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
 | **Kafka** | `docker-compose.yml` | The event bus between services. |
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
+
+The browser never talks to the services directly. The web server calls them and keeps the session tokens in http-only cookies. Logos and downloads also pass through the web server. It finds the services through `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`, which default to `http://localhost:8081`, `:8082` and `:8083`.
 
 ## Getting started
 
@@ -73,8 +77,12 @@ devbox run up
 | --- | --- |
 | http://localhost:3000 | web |
 | http://localhost:8081 | auth service |
+| http://localhost:8082 | brands service |
+| http://localhost:8083 | designs service |
 | `localhost:29092` | Kafka, from the host |
 | `localhost:5433` | auth database (user `auth`, password `auth`) |
+| `localhost:5435` | brands database (user `brands`, password `brands`) |
+| `localhost:5436` | designs database (user `designs`, password `designs`) |
 
 An administrator is created on first start: `admin@rlxmedia.local` with the password `admin-password`. These and the other development defaults can be overridden in a `.env` file; see `.env.example`.
 
@@ -83,6 +91,8 @@ To work on one part, run only Kafka and the databases in Docker and the code on 
 ```sh
 devbox run infra   # Kafka and the databases
 devbox run auth    # auth service on :8081
+devbox run brands  # brands service on :8082
+devbox run designs # designs service on :8083
 devbox run web     # Next.js dev server on :3000
 ```
 
@@ -101,8 +111,8 @@ Other scripts:
 | --- | --- |
 | **Backend** | Go services with Gin, each split into handlers, services and repositories. JSON responses with standard HTTP status codes. |
 | **Messaging** | Apache Kafka between services. |
-| **Data** | One PostgreSQL database per service, with GORM and golang-migrate migrations. Media files will live in S3-compatible storage. |
-| **Frontend** | Next.js with TypeScript and Tailwind CSS. The editors run in the browser. |
+| **Data** | One PostgreSQL database per service, with GORM and golang-migrate migrations. Brand files are stored on a volume of the brands service for now; S3-compatible storage is planned. |
+| **Frontend** | Next.js with TypeScript, Tailwind CSS, stock shadcn/ui and the BlockNote editor. The editors will run in the browser. |
 | **Video export** | Rendered on the server with FFmpeg. |
 | **AI** | External generation APIs, plus an MCP client in the backend that exposes the app's tools to the assistant. |
 | **Tooling** | Docker Compose and devbox for local development. Kubernetes manifests are planned and not written yet. |

@@ -86,24 +86,31 @@ Dependencies point one way: handlers call services, services call repositories. 
 - TypeScript everywhere, no `any`. Import from `src` with the `@/` alias.
 - Server components by default. Add `"use client"` only for state, effects or browser APIs, and keep that component small.
 - Components live in `src/components/<area>/`. A component used by one page stays in that page's area.
-- Styling is Tailwind utilities. Shared class strings and shared pieces go in the area's `ui.tsx`.
-- The page must pass `npm run lint` and `npx tsc --noEmit`, and must work at phone width (390px) without horizontal scroll.
-- Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library.
+- Styling is Tailwind utilities on top of the shadcn components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/site/`, `src/components/forms/`).
+- The page must pass `npm run lint`, `npx tsc --noEmit` and `npm test` (unit tests with `node --test`, next to the code as `*.test.ts`), and must work at phone width (390px) without horizontal scroll.
+- Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library. shadcn/ui, lucide and the BlockNote editor (`@blocknote/shadcn`) are already in.
+
+### Sessions and data
+
+- The browser never calls a backend service and never holds a token. Server code calls the services through `src/lib/auth/api.ts` (`authRequest`) and `src/lib/brands/api.ts` (`brandsRequest`), both built on `src/lib/http.ts`. Files (logos, downloads) reach the browser through Route Handlers under `/dashboard` that attach the token on the server. The tokens live in http-only cookies written only by `src/lib/auth/session.ts` and `src/proxy.ts`.
+- Signed-in pages get the account from `requireAccount()`, inside a `<Suspense>` boundary. Reading cookies outside one is a build error in this Next.js setup, so keep layouts static and push the session read into a component.
+- `src/proxy.ts` is only an optimistic gate and the place where an expired access token is renewed. Authorization is always decided by the service. Add a new signed-in area to its `matcher`.
+- Forms submit to Server Actions and show errors with `useActionState`. Validate in the action before calling the service, map the service's field errors onto the fields, and never send a password back to the browser.
+- Do not show a control for something that does not exist yet. Unbuilt sections are plain text, not links or buttons.
 
 ### Design rules
 
-The look is dark, minimal and industrial, with a luxury feel that comes from restraint. These rules apply to every page.
+The app uses stock shadcn/ui (the `base-nova` style on Base UI, neutral base color, Geist) in its dark theme (`dark` on `<html>`), and nothing on top of it. These rules apply to every page.
 
-- **Tokens only.** Colors, fonts and easing come from the `@theme` block in `web/src/app/globals.css` (`deep`, `page`, `card`, `raised`, `line`, `line-strong`, `fg`, `fg-2`, `fg-3`, `accent`). Do not hardcode a new color in a component. The only exception is the sample brand content inside the product preview and the poster.
-- **Neutral surfaces.** Everything is the graphite ramp. Depth comes from surface steps and hairline borders, not from shadows or glows.
-- **One accent.** The champagne `accent` marks very few things: a selection, the playhead, a step number. It is never a background for a section or a button.
-- **Banned:** gradients between hues, gradient text, glows, colored shadows, glassmorphism, background dot grids or blobs, emoji as icons, pill badges, and looping or decorative animation.
-- **Type.** Newsreader (`font-display`) for large headlines only. Instrument Sans for everything else. Weights 400 to 600. Sentence case everywhere; no uppercase tracked labels and no italics for emphasis. Use `tabular-nums` for figures.
-- **Spacing.** Multiples of 4px. Content sits in a `max-w-[1200px]` column with `px-6 lg:px-8`.
-- **Radius.** Buttons and inputs 8 to 10px, cards and panels 16px. Not everything is a pill.
-- **Motion.** Transition only named properties (`transition-colors`, `transition-[background-color,transform]`) with `ease-soft`, 150ms for hover. No `transition-all`, no `hover:scale` on cards. At most one entrance animation per page, and `prefers-reduced-motion` must be respected.
+- **Stock shadcn only.** Build from the components in `src/components/ui/` (add more with `npx shadcn@latest add <name>`) and the theme variables in `globals.css` (`background`, `foreground`, `muted-foreground`, `primary`, `border`, `destructive` and the rest). Do not add custom colors, fonts or theme tokens, and do not restyle the generated components. Brand content (a brand's own colors and logo, the sample brand on the landing page) is the only exception.
+- **No boxes.** No cards, bordered panels or tinted section backgrounds. Group with whitespace, headings and `Separator` hairlines. Popovers, dialogs, inputs and tables keep their stock look.
+- **Centered.** No sidebar. Every page sits in the same centered `max-w-5xl` column with `px-6`, set once by the layout; pages do not narrow or widen it.
+- **Banned:** gradients, gradient text, glows, colored shadows, glassmorphism, background patterns or blobs, emoji as icons, pill badges, and looping or decorative animation.
+- **Type.** Sentence case everywhere; no uppercase tracked labels and no italics for emphasis. Weights 400 to 600. Use `tabular-nums` for figures. Icons are lucide, at the size the components give them.
+- **Spacing.** Multiples of 4px.
+- **Motion.** Only what the stock components do, plus named-property transitions (`transition-colors`, `transition-opacity`). No `transition-all` in our own code, no `hover:scale`. `prefers-reduced-motion` must be respected.
 - **Copy.** Plain words that say what the product does. No exclamation marks and no hype words. Headlines, labels and buttons end without a period.
-- **Honesty.** Do not invent prices, customer counts, testimonials, team members or features. Sample data in previews must be plausible and consistent with itself.
+- **Honesty.** Do not invent prices, customer counts, testimonials, team members or features. Sample data must be plausible and consistent with itself.
 - **Accessibility.** Visible keyboard focus, text contrast of at least 4.5 to 1, real `alt` text or `aria-hidden` on decoration.
 
 ## Working rules

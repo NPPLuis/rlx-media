@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# web
 
-## Getting Started
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages and account settings.
 
-First, run the development server:
+Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen.
+
+### The Design editor
+
+A vector editor drawn as SVG with no canvas library. The code is in `src/components/design/editor/`, and the document model and geometry are in `src/lib/design/scene.ts`, which has unit tests (`npm test`).
+
+- **Tools:** select (V), hand (H or hold space), rectangle (R), ellipse (O), line (L), pen (P: click for corners, drag for curves, click the first point to close, Enter to finish), text (T), and images from the brand's files (I).
+- **Editing:** move with snapping to the artboard and other layers (hold Alt to skip it), resize from eight handles (Shift keeps proportions), rotate from the top handle (Shift steps by 15°), align, nudge with the arrows, duplicate, copy, cut and paste, bring forward and back, undo and redo.
+- **Layers:** rename, hide, lock and drag to reorder.
+- **Properties:** position, size, rotation, opacity, fill and stroke from the brand's colors or any hex code, corner radius, and font, weight, size, line height and alignment for text.
+- **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
+- **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
+
+It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
+
+## Running it
+
+From the repository root:
+
+```sh
+devbox run infra    # Kafka and the databases
+devbox run auth     # auth service on :8081
+devbox run brands   # brands service on :8082
+devbox run designs  # designs service on :8083
+devbox run web      # this app on :3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Default | What |
+| --- | --- | --- |
+| `AUTH_SERVICE_URL` | `http://localhost:8081` | Where the auth service is. |
+| `BRANDS_SERVICE_URL` | `http://localhost:8082` | Where the brands service is. |
+| `DESIGNS_SERVICE_URL` | `http://localhost:8083` | Where the designs service is. |
+| `SESSION_COOKIE_SECURE` | `true` in production | Set to `false` to serve the session cookies over plain http. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it talks to the backend
 
-## Learn More
+The browser never calls a service and never sees a token. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos and file downloads go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers.
 
-To learn more about Next.js, take a look at the following resources:
+Uploads go through Server Actions, whose body limit is raised to 26 MB in `next.config.ts` for files of up to 25 MB.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Geist font ships with the app in `src/app/fonts/` (with its SIL Open Font License) and is loaded with `next/font/local`, so building the image does not need to reach Google Fonts.
