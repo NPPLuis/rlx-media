@@ -38,6 +38,21 @@ type Config struct {
 	Workers int
 	// JobTimeout caps one generation.
 	JobTimeout time.Duration
+	// Assistant configures the assistant; it is off without an API key.
+	Assistant Assistant
+}
+
+// Assistant configures the assistant, which is backed by the Claude API.
+type Assistant struct {
+	// APIKey is the Claude API key. Empty means the assistant is not
+	// configured.
+	APIKey string
+	// BaseURL is the Claude API's address, empty for the real one.
+	BaseURL string
+	// Model is the Claude model asked.
+	Model string
+	// Timeout caps one answer from Claude.
+	Timeout time.Duration
 }
 
 // OpenAI configures the OpenAI provider.
@@ -72,6 +87,11 @@ func Load() (*Config, error) {
 			SubtitleModel: env("OPENAI_SUBTITLE_MODEL", "whisper-1"),
 		},
 		FFmpegPath: env("FFMPEG_PATH", "ffmpeg"),
+		Assistant: Assistant{
+			APIKey:  strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
+			BaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("ANTHROPIC_BASE_URL")), "/"),
+			Model:   env("ASSISTANT_MODEL", "claude-opus-5-5"),
+		},
 	}
 	var err error
 	if cfg.Workers, err = positive("AI_WORKERS", 2, 16); err != nil {
@@ -82,6 +102,10 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.JobTimeout = time.Duration(minutes) * time.Minute
+	if minutes, err = positive("ASSISTANT_TIMEOUT_MINUTES", 5, 60); err != nil {
+		return nil, err
+	}
+	cfg.Assistant.Timeout = time.Duration(minutes) * time.Minute
 	if cfg.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
 	}
@@ -111,6 +135,9 @@ func Load() (*Config, error) {
 	}
 	if !strings.HasPrefix(cfg.OpenAI.BaseURL, "https://") && !strings.HasPrefix(cfg.OpenAI.BaseURL, "http://") {
 		return nil, fmt.Errorf("OPENAI_BASE_URL must be an http or https URL, got %q", cfg.OpenAI.BaseURL)
+	}
+	if b := cfg.Assistant.BaseURL; b != "" && !strings.HasPrefix(b, "https://") && !strings.HasPrefix(b, "http://") {
+		return nil, fmt.Errorf("ANTHROPIC_BASE_URL must be an http or https URL, got %q", b)
 	}
 	return cfg, nil
 }

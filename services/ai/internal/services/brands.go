@@ -92,8 +92,9 @@ func collaborator(event events.Incoming) (events.CollaboratorData, error) {
 	return data, nil
 }
 
-// removeBrand deletes the brand, its memberships and its jobs, announcing
-// each removed job. The cleanup removes their files.
+// removeBrand deletes the brand, its memberships, its jobs and its
+// assistant conversations, announcing each one removed. The cleanup
+// removes the jobs' files.
 func removeBrand(ctx context.Context, tx *repositories.Store, brandID uuid.UUID) error {
 	if err := tx.Members.DeleteAllForBrand(ctx, brandID); err != nil {
 		return err
@@ -105,9 +106,19 @@ func removeBrand(ctx context.Context, tx *repositories.Store, brandID uuid.UUID)
 	if err != nil {
 		return err
 	}
-	now := time.Now().UTC()
+	at := time.Now().UTC()
 	for i := range removed {
-		if err := emitJob(ctx, tx, events.TypeJobDeleted, &removed[i], now); err != nil {
+		if err := emitJob(ctx, tx, events.TypeJobDeleted, &removed[i], at); err != nil {
+			return err
+		}
+	}
+	// A turn still running finds its conversation gone and stops there.
+	conversations, err := tx.Conversations.DeleteAllForBrand(ctx, brandID)
+	if err != nil {
+		return err
+	}
+	for i := range conversations {
+		if err := emitConversation(ctx, tx, events.TypeConversationDeleted, &conversations[i], at); err != nil {
 			return err
 		}
 	}

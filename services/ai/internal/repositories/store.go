@@ -18,23 +18,26 @@ var (
 // Store groups the repositories over one database handle, so a set of
 // changes can run inside a single transaction.
 type Store struct {
-	db        *gorm.DB
-	Brands    *BrandRepository
-	Members   *MemberRepository
-	Jobs      *JobRepository
-	Processed *ProcessedEventRepository
-	Outbox    *OutboxRepository
+	db      *gorm.DB
+	Brands  *BrandRepository
+	Members *MemberRepository
+	Jobs    *JobRepository
+	// Conversations holds the assistant conversations.
+	Conversations *ConversationRepository
+	Processed     *ProcessedEventRepository
+	Outbox        *OutboxRepository
 }
 
 // NewStore wraps db.
 func NewStore(db *gorm.DB) *Store {
 	return &Store{
-		db:        db,
-		Brands:    &BrandRepository{db: db},
-		Members:   &MemberRepository{db: db},
-		Jobs:      &JobRepository{db: db},
-		Processed: &ProcessedEventRepository{db: db},
-		Outbox:    &OutboxRepository{db: db},
+		db:            db,
+		Brands:        &BrandRepository{db: db},
+		Members:       &MemberRepository{db: db},
+		Jobs:          &JobRepository{db: db},
+		Conversations: &ConversationRepository{db: db},
+		Processed:     &ProcessedEventRepository{db: db},
+		Outbox:        &OutboxRepository{db: db},
 	}
 }
 

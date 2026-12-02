@@ -158,6 +158,104 @@ type Job struct {
 	FinishedAt       *time.Time
 }
 
+// Editors a conversation can belong to.
+const (
+	EditorDesign = "design"
+	EditorVideo  = "video"
+)
+
+// Statuses of a conversation.
+const (
+	// ConversationIdle waits for the person's next message.
+	ConversationIdle = "idle"
+	// ConversationRunning means Claude is answering.
+	ConversationRunning = "running"
+	// ConversationWaiting means Claude asked the editor to run tools and
+	// waits for their results.
+	ConversationWaiting = "waiting"
+	// ConversationFailed means the last turn could not finish.
+	ConversationFailed = "failed"
+)
+
+// Kinds of conversation message.
+const (
+	// MessageText is what the person wrote.
+	MessageText = "text"
+	// MessageToolResults carries the results of the tools Claude asked for.
+	MessageToolResults = "tool_results"
+	// MessageReply is Claude's answer.
+	MessageReply = "reply"
+)
+
+// Tool is an action the editor offers to the assistant and runs itself.
+type Tool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	InputSchema json.RawMessage `json:"input_schema"`
+}
+
+// Tools is stored as a jsonb array.
+type Tools []Tool
+
+// Value implements driver.Valuer.
+func (t Tools) Value() (driver.Value, error) {
+	if t == nil {
+		t = Tools{}
+	}
+	b, err := json.Marshal(t)
+	return string(b), err
+}
+
+// Scan implements sql.Scanner.
+func (t *Tools) Scan(src any) error {
+	switch v := src.(type) {
+	case []byte:
+		return json.Unmarshal(v, t)
+	case string:
+		return json.Unmarshal([]byte(v), t)
+	case nil:
+		*t = Tools{}
+		return nil
+	}
+	return errors.New("tools: unsupported column type")
+}
+
+// Conversation is one person's chat with the assistant about a brand.
+type Conversation struct {
+	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
+	BrandID uuid.UUID `gorm:"type:uuid"`
+	UserID  uuid.UUID `gorm:"type:uuid"`
+	Title   string
+	// Editor is the editor the conversation belongs to, if any, and
+	// SubjectID the design or video project open in it.
+	Editor    *string
+	SubjectID *uuid.UUID `gorm:"type:uuid"`
+	Status    string
+	// Error says why the last turn failed, for the person.
+	Error *string
+	// Tools are the tools the editor offered with the last message.
+	Tools        Tools `gorm:"type:jsonb"`
+	MessageCount int
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// ConversationMessage is one message of a conversation, stored exactly as
+// it was sent to or received from Claude.
+type ConversationMessage struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ConversationID uuid.UUID `gorm:"type:uuid"`
+	Seq            int
+	Role           string
+	Kind           string
+	// Text is what the person wrote, for a text message.
+	Text *string
+	// Content is the message in the Messages API shape.
+	Content    json.RawMessage `gorm:"type:jsonb"`
+	StopReason *string
+	CreatedAt  time.Time
+}
+
 // ProcessedEvent records an event a consumer group handled, so a redelivery
 // is ignored.
 type ProcessedEvent struct {

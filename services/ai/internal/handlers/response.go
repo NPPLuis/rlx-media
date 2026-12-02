@@ -63,9 +63,17 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusNotFound, "brand_not_found", err.Error())
 	case errors.Is(err, services.ErrJobNotFound):
 		respondError(c, http.StatusNotFound, "job_not_found", err.Error())
+	case errors.Is(err, services.ErrConversationNotFound):
+		respondError(c, http.StatusNotFound, "conversation_not_found", err.Error())
+	case errors.Is(err, services.ErrConversationBusy):
+		respondError(c, http.StatusConflict, "conversation_busy", err.Error())
+	case errors.Is(err, services.ErrConversationFull):
+		respondError(c, http.StatusConflict, "conversation_full", err.Error())
+	case errors.Is(err, services.ErrNotWaitingForTools):
+		respondError(c, http.StatusConflict, "not_waiting_for_tools", err.Error())
 	case errors.Is(err, services.ErrForbidden):
 		respondError(c, http.StatusForbidden, "forbidden", err.Error())
-	case errors.Is(err, services.ErrNotConfigured):
+	case errors.Is(err, services.ErrNotConfigured), errors.Is(err, services.ErrAssistantNotConfigured):
 		respondError(c, http.StatusServiceUnavailable, "not_configured", err.Error())
 	case errors.Is(err, services.ErrJobNotDone):
 		respondError(c, http.StatusConflict, "job_not_done", err.Error())
@@ -128,10 +136,16 @@ func fieldMessage(fe validator.FieldError) string {
 		if isNumber(fe.Kind()) {
 			return "must be at most " + fe.Param()
 		}
+		if fe.Kind() == reflect.Slice {
+			return "must list at most " + fe.Param()
+		}
 		return "must be at most " + fe.Param() + " characters"
 	case "min":
 		if isNumber(fe.Kind()) {
 			return "must be at least " + fe.Param()
+		}
+		if fe.Kind() == reflect.Slice {
+			return "must list at least " + fe.Param()
 		}
 		return "must be at least " + fe.Param() + " characters"
 	case "len", "lowercase", "alpha":

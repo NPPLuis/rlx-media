@@ -42,6 +42,18 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("subtitles = %q with %q", cfg.SubtitleProvider, cfg.FFmpegPath)
 			}
 		}},
+		{"assistant off by default", nil, "", func(t *testing.T, cfg *Config) {
+			if cfg.Assistant.APIKey != "" || cfg.Assistant.Model != "claude-opus-5-5" || cfg.Assistant.Timeout != 5*time.Minute || cfg.Assistant.BaseURL != "" {
+				t.Fatalf("assistant = %+v", cfg.Assistant)
+			}
+		}},
+		{"assistant with a key", map[string]string{"ANTHROPIC_API_KEY": " sk-ant-test ", "ANTHROPIC_BASE_URL": "http://localhost:9998/", "ASSISTANT_TIMEOUT_MINUTES": "2"}, "", func(t *testing.T, cfg *Config) {
+			if cfg.Assistant.APIKey != "sk-ant-test" || cfg.Assistant.BaseURL != "http://localhost:9998" || cfg.Assistant.Timeout != 2*time.Minute {
+				t.Fatalf("assistant = %+v", cfg.Assistant)
+			}
+		}},
+		{"assistant base URL not http", map[string]string{"ANTHROPIC_BASE_URL": "localhost:9998"}, "ANTHROPIC_BASE_URL", nil},
+		{"assistant timeout too long", map[string]string{"ASSISTANT_TIMEOUT_MINUTES": "61"}, "ASSISTANT_TIMEOUT_MINUTES", nil},
 		{"openai without a key", map[string]string{"VIDEO_PROVIDER": "openai"}, "OPENAI_API_KEY", nil},
 		{"subtitles without a key", map[string]string{"SUBTITLE_PROVIDER": "openai"}, "OPENAI_API_KEY", nil},
 		{"unknown subtitle provider", map[string]string{"SUBTITLE_PROVIDER": "ears"}, "SUBTITLE_PROVIDER", nil},
@@ -57,7 +69,7 @@ func TestLoad(t *testing.T) {
 			for k, v := range base {
 				t.Setenv(k, v)
 			}
-			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH"} {
+			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ASSISTANT_MODEL", "ASSISTANT_TIMEOUT_MINUTES"} {
 				t.Setenv(k, "")
 			}
 			for k, v := range tt.env {
