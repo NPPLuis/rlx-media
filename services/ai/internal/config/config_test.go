@@ -52,6 +52,25 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("assistant = %+v", cfg.Assistant)
 			}
 		}},
+		{"no MCP servers by default", nil, "", func(t *testing.T, cfg *Config) {
+			if len(cfg.Assistant.MCPServers) != 0 || cfg.Assistant.MCPTimeout != time.Minute {
+				t.Fatalf("mcp = %+v, %v", cfg.Assistant.MCPServers, cfg.Assistant.MCPTimeout)
+			}
+		}},
+		{"MCP servers", map[string]string{"MCP_SERVERS": `[{"name":"docs","url":"https://docs.example/mcp","headers":{"Authorization":"Bearer t"}},{"name":"stock-photos","url":"http://localhost:9000/mcp"}]`, "MCP_TIMEOUT_SECONDS": "30"}, "", func(t *testing.T, cfg *Config) {
+			s := cfg.Assistant.MCPServers
+			if len(s) != 2 || s[0].Name != "docs" || s[0].Headers["Authorization"] != "Bearer t" || s[1].URL != "http://localhost:9000/mcp" || cfg.Assistant.MCPTimeout != 30*time.Second {
+				t.Fatalf("mcp = %+v, %v", s, cfg.Assistant.MCPTimeout)
+			}
+		}},
+		{"MCP servers not JSON", map[string]string{"MCP_SERVERS": "docs=https://docs.example"}, "MCP_SERVERS", nil},
+		{"MCP server unknown field", map[string]string{"MCP_SERVERS": `[{"name":"docs","url":"https://d.example","token":"x"}]`}, "MCP_SERVERS", nil},
+		{"MCP server name with underscores", map[string]string{"MCP_SERVERS": `[{"name":"my__docs","url":"https://d.example"}]`}, "name", nil},
+		{"MCP server name too long", map[string]string{"MCP_SERVERS": `[{"name":"` + strings.Repeat("a", 21) + `","url":"https://d.example"}]`}, "name", nil},
+		{"MCP server name twice", map[string]string{"MCP_SERVERS": `[{"name":"docs","url":"https://a.example"},{"name":"docs","url":"https://b.example"}]`}, "used twice", nil},
+		{"MCP server URL not http", map[string]string{"MCP_SERVERS": `[{"name":"docs","url":"ws://d.example"}]`}, "url", nil},
+		{"MCP server bad header", map[string]string{"MCP_SERVERS": `[{"name":"docs","url":"https://d.example","headers":{"Bad Header":"x"}}]`}, "header", nil},
+		{"MCP timeout too long", map[string]string{"MCP_TIMEOUT_SECONDS": "601"}, "MCP_TIMEOUT_SECONDS", nil},
 		{"assistant base URL not http", map[string]string{"ANTHROPIC_BASE_URL": "localhost:9998"}, "ANTHROPIC_BASE_URL", nil},
 		{"assistant timeout too long", map[string]string{"ASSISTANT_TIMEOUT_MINUTES": "61"}, "ASSISTANT_TIMEOUT_MINUTES", nil},
 		{"openai without a key", map[string]string{"VIDEO_PROVIDER": "openai"}, "OPENAI_API_KEY", nil},
@@ -69,7 +88,7 @@ func TestLoad(t *testing.T) {
 			for k, v := range base {
 				t.Setenv(k, v)
 			}
-			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ASSISTANT_MODEL", "ASSISTANT_TIMEOUT_MINUTES"} {
+			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ASSISTANT_MODEL", "ASSISTANT_TIMEOUT_MINUTES", "MCP_SERVERS", "MCP_TIMEOUT_SECONDS"} {
 				t.Setenv(k, "")
 			}
 			for k, v := range tt.env {

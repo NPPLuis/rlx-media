@@ -108,8 +108,13 @@ func hold(started chan<- struct{}, release <-chan struct{}, then func(context.Co
 
 func newAssistant(t *testing.T, f *fixture, model assistant.Model, timeout time.Duration) *AssistantService {
 	t.Helper()
+	return newAssistantWith(t, f, model, timeout, nil)
+}
+
+func newAssistantWith(t *testing.T, f *fixture, model assistant.Model, timeout time.Duration, servers ToolServers) *AssistantService {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	s := NewAssistantService(ctx, f.store, model, "claude-opus-5-5", timeout)
+	s := NewAssistantService(ctx, f.store, model, "claude-opus-5-5", timeout, servers)
 	t.Cleanup(func() {
 		cancel()
 		s.Wait()
@@ -427,6 +432,7 @@ func TestCheckMessage(t *testing.T) {
 		{"schema not an object", NewMessage{Text: "Hi", Tools: []models.Tool{tool("a", "A.", `[1]`)}}, "tools.0.input_schema"},
 		{"schema of a string", NewMessage{Text: "Hi", Tools: []models.Tool{tool("a", "A.", `{"type":"string"}`)}}, "tools.0.input_schema"},
 		{"too many tools", NewMessage{Text: "Hi", Tools: many}, "tools"},
+		{"name of an MCP tool", NewMessage{Text: "Hi", Tools: []models.Tool{tool("mcp__docs__search", "Search.", `{"type":"object"}`)}}, "tools.0.name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

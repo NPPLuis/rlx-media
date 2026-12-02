@@ -2,9 +2,12 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,9 +54,32 @@ type Assistant struct {
 	BaseURL string
 	// Model is the Claude model asked.
 	Model string
-	// Timeout caps one answer from Claude.
+	// Timeout caps one turn: the answers from Claude and the MCP calls
+	// between them.
 	Timeout time.Duration
+	// MCPServers are the MCP servers whose tools the assistant may use.
+	MCPServers []MCPServer
+	// MCPTimeout caps one call to an MCP server.
+	MCPTimeout time.Duration
 }
+
+// MCPServer is an MCP server reached over streamable HTTP.
+type MCPServer struct {
+	// Name names the server in its tools' names: mcp__<name>__<tool>.
+	Name string `json:"name"`
+	// URL is the server's MCP endpoint.
+	URL string `json:"url"`
+	// Headers are sent with every request, for example an Authorization
+	// header with the server's token.
+	Headers map[string]string `json:"headers"`
+}
+
+// MaxMCPServers caps the configured MCP servers.
+const MaxMCPServers = 16
+
+// mcpServerName keeps a server's name short and free of the "__" that
+// separates the parts of a tool name.
+var mcpServerName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // OpenAI configures the OpenAI provider.
 type OpenAI struct {
@@ -106,6 +132,14 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.Assistant.Timeout = time.Duration(minutes) * time.Minute
+	seconds, err := positive("MCP_TIMEOUT_SECONDS", 60, 600)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Assistant.MCPTimeout = time.Duration(seconds) * time.Second
+	if cfg.Assistant.MCPServers, err = mcpServers(os.Getenv("MCP_SERVERS")); err != nil {
+		return nil, err
+	}
 	if cfg.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
 	}
@@ -140,6 +174,45 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("ANTHROPIC_BASE_URL must be an http or https URL, got %q", b)
 	}
 	return cfg, nil
+}
+
+// mcpServers reads MCP_SERVERS, a JSON array of servers:
+// [{"name": "docs", "url": "https://…/mcp", "headers": {"Authorization": "Bearer …"}}].
+func mcpServers(raw string) ([]MCPServer, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	var servers []MCPServer
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&servers); err != nil {
+		return nil, fmt.Errorf("MCP_SERVERS must be a JSON array of {name, url, headers}: %w", err)
+	}
+	if len(servers) > MaxMCPServers {
+		return nil, fmt.Errorf("MCP_SERVERS may list at most %d servers", MaxMCPServers)
+	}
+	seen := map[string]bool{}
+	for i, s := range servers {
+		// The name and the longest tool names must fit Claude's 64
+		// characters with the mcp__ prefix and the separator.
+		if len(s.Name) > 20 || !mcpServerName.MatchString(s.Name) {
+			return nil, fmt.Errorf("MCP_SERVERS[%d]: name must be 1 to 20 lowercase letters, digits and single hyphens, got %q", i, s.Name)
+		}
+		if seen[s.Name] {
+			return nil, fmt.Errorf("MCP_SERVERS[%d]: name %q is used twice", i, s.Name)
+		}
+		seen[s.Name] = true
+		u, err := url.Parse(s.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("MCP_SERVERS[%d] (%s): url must be an http or https URL", i, s.Name)
+		}
+		for k := range s.Headers {
+			if k == "" || strings.ContainsAny(k, " :\r\n") {
+				return nil, fmt.Errorf("MCP_SERVERS[%d] (%s): header name %q is not valid", i, s.Name, k)
+			}
+		}
+	}
+	return servers, nil
 }
 
 // positive reads a whole number from 1 to max.

@@ -60,6 +60,8 @@ func (h *Handler) Router() *gin.Engine {
 	chat.POST("/conversations/:id/messages", h.sendMessage)
 	chat.POST("/conversations/:id/tool-results", h.submitToolResults)
 
+	api.GET("/mcp/servers", h.listMCPServers)
+
 	return r
 }
 

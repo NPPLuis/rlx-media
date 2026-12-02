@@ -85,7 +85,7 @@ func (r *ConversationRepository) List(ctx context.Context, brandID, userID uuid.
 // Save writes the fields a turn changes.
 func (r *ConversationRepository) Save(ctx context.Context, c *models.Conversation) error {
 	res := r.db.WithContext(ctx).Model(c).
-		Select("title", "status", "error", "tools", "message_count", "updated_at").
+		Select("title", "status", "error", "tools", "tool_results", "message_count", "updated_at").
 		Updates(c)
 	if res.Error != nil {
 		return translate(res.Error)

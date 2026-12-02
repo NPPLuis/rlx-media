@@ -19,6 +19,7 @@ import (
 
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/assistant"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/events"
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/mcpclient"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/prompts"
 	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/repositories"
@@ -55,7 +56,25 @@ const (
 	reasonTurnRefused    = "Claude declined to continue this conversation. Ask differently or start a new one."
 	reasonTurnCutOff     = "Claude's answer was cut off at its length limit."
 	reasonToolsAbandoned = "The person sent a new message instead of waiting for this tool."
+	reasonTooManyRounds  = "Claude stopped after using the MCP tools many times in one answer. Send a message to let it go on."
+	reasonNotRun         = "The tool was not run: Claude used the MCP tools too many times in one answer."
 )
+
+// MaxServerRounds caps how many times Claude may call MCP tools in one
+// answer before the turn stops and waits for the person.
+const MaxServerRounds = 10
+
+// ToolServers runs the MCP servers' tools within a turn. The service runs
+// these itself; the editor runs the rest.
+type ToolServers interface {
+	// Tools are the tools offered to Claude, all named mcp__…
+	Tools() []models.Tool
+	// Call runs one tool and returns its result for Claude and whether it
+	// is an error.
+	Call(ctx context.Context, name string, input json.RawMessage) (string, bool)
+	// Servers lists the configured servers and their tools.
+	Servers() []mcpclient.Status
+}
 
 // toolName is what the Claude API accepts as a tool name.
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
@@ -63,7 +82,9 @@ var toolName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 // AssistantService runs the assistant conversations. A turn runs in the
 // background: Claude answers, and when it asks for tools the conversation
 // waits for the caller, the web app, to run them in the editor and send the
-// results back. The editor offers its tools with every message.
+// results back. The editor offers its tools with every message. The MCP
+// servers' tools are offered too; the service runs those itself within the
+// turn.
 //
 // Conversations are private: only the person who started one sees it, and
 // only while they are still a member of its brand.
@@ -72,6 +93,7 @@ type AssistantService struct {
 	model   assistant.Model
 	name    string
 	timeout time.Duration
+	servers ToolServers
 
 	// ctx ends the running turns when the service stops.
 	ctx context.Context
@@ -84,9 +106,19 @@ type AssistantService struct {
 
 // NewAssistantService builds the service. model is nil when the assistant
 // is not configured; name is the model asked, for the capabilities. ctx
-// ends the running turns; timeout caps one call to Claude.
-func NewAssistantService(ctx context.Context, store *repositories.Store, model assistant.Model, name string, timeout time.Duration) *AssistantService {
-	return &AssistantService{store: store, model: model, name: name, timeout: timeout, ctx: ctx, cancels: map[uuid.UUID]context.CancelFunc{}}
+// ends the running turns; timeout caps one turn. servers may be nil when
+// no MCP server is configured.
+func NewAssistantService(ctx context.Context, store *repositories.Store, model assistant.Model, name string, timeout time.Duration, servers ToolServers) *AssistantService {
+	return &AssistantService{store: store, model: model, name: name, timeout: timeout, servers: servers, ctx: ctx, cancels: map[uuid.UUID]context.CancelFunc{}}
+}
+
+// MCPServers lists the configured MCP servers and their tools. Anyone
+// signed in may see them: they are the same for everyone.
+func (s *AssistantService) MCPServers() []mcpclient.Status {
+	if s.servers == nil {
+		return []mcpclient.Status{}
+	}
+	return s.servers.Servers()
 }
 
 // AssistantCapability says whether the assistant is configured and with
@@ -213,7 +245,7 @@ func (s *AssistantService) Get(ctx context.Context, caller Caller, id uuid.UUID)
 	}
 	d := &ConversationDetail{Conversation: c, Messages: msgs}
 	if c.Status == models.ConversationWaiting {
-		if d.Pending, err = openToolUses(msgs); err != nil {
+		if d.Pending, err = editorToolUses(c, msgs); err != nil {
 			return nil, err
 		}
 	}
@@ -283,9 +315,13 @@ func (s *AssistantService) Send(ctx context.Context, caller Caller, id uuid.UUID
 		if err != nil {
 			return err
 		}
+		// The MCP calls the service already ran keep their results.
 		results := make([]assistant.ToolResult, len(open))
 		for i, use := range open {
 			results[i] = assistant.ToolResult{ToolUseID: use.ID, Content: reasonToolsAbandoned, IsError: true}
+			if r, ok := answered(c, use.ID); ok {
+				results[i] = r
+			}
 		}
 		content, err := assistant.UserMessage(results, req.Context, req.Text)
 		if err != nil {
@@ -329,12 +365,21 @@ func (s *AssistantService) SubmitToolResults(ctx context.Context, caller Caller,
 		if err != nil {
 			return err
 		}
-		if err := checkResults(results, open); err != nil {
+		pending, err := editorToolUses(c, msgs)
+		if err != nil {
 			return err
 		}
-		// Answer in the order Claude asked.
+		if err := checkResults(results, pending); err != nil {
+			return err
+		}
+		// Answer in the order Claude asked, with the results of the MCP
+		// calls the service ran.
 		ordered := make([]assistant.ToolResult, 0, len(open))
 		for _, use := range open {
+			if r, ok := answered(c, use.ID); ok {
+				ordered = append(ordered, r)
+				continue
+			}
 			for _, r := range results {
 				if r.ToolUseID == use.ID {
 					ordered = append(ordered, r)
@@ -372,6 +417,7 @@ func (s *AssistantService) start(ctx context.Context, tx *repositories.Store, c 
 	c.MessageCount++
 	c.Status = models.ConversationRunning
 	c.Error = nil
+	c.ToolResults = models.ToolResults{}
 	c.UpdatedAt = at
 	if err := tx.Conversations.Save(ctx, c); err != nil {
 		return nil, conversationErr(err)
@@ -379,7 +425,10 @@ func (s *AssistantService) start(ctx context.Context, tx *repositories.Store, c 
 	return c, nil
 }
 
-// run answers the conversation in the background.
+// run answers the conversation in the background. When Claude asks only
+// for MCP tools, the service runs them and asks Claude again, up to
+// MaxServerRounds times; when it asks for editor tools too, the MCP ones
+// are run and kept until the editor sends the rest.
 func (s *AssistantService) run(c *models.Conversation) {
 	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	s.mu.Lock()
@@ -392,12 +441,127 @@ func (s *AssistantService) run(c *models.Conversation) {
 			s.mu.Unlock()
 			cancel()
 		}()
-		reply, err := s.ask(ctx, c)
-		s.finish(ctx, c.ID, reply, err)
+		count := c.MessageCount
+		for round := 1; ; round++ {
+			reply, err := s.ask(ctx, c)
+			if err != nil {
+				s.finish(ctx, c.ID, nil, err, nil)
+				return
+			}
+			served := serverToolUses(reply)
+			if len(served) == 0 {
+				s.finish(ctx, c.ID, reply, nil, nil)
+				return
+			}
+			// Another round stores two messages and needs room for the
+			// reply after them.
+			if round == MaxServerRounds || count+3 > MaxConversationMessages {
+				s.finish(ctx, c.ID, reply, nil, &stopped{results: notRun(served)})
+				return
+			}
+			results := s.callServers(ctx, served)
+			if ctx.Err() != nil {
+				s.finish(ctx, c.ID, nil, ctx.Err(), nil)
+				return
+			}
+			if len(served) < len(reply.ToolUses) {
+				s.finish(ctx, c.ID, reply, nil, &stopped{results: results, waiting: true})
+				return
+			}
+			ok, err := s.continueTurn(ctx, c.ID, reply, results)
+			if err != nil {
+				s.finish(ctx, c.ID, nil, err, nil)
+				return
+			}
+			if !ok {
+				return
+			}
+			count += 2
+		}
 	})
 }
 
-// ask sends the conversation to Claude.
+// serverToolUses returns the MCP tool calls of a reply that asks for tools.
+func serverToolUses(reply *assistant.Reply) []assistant.ToolUse {
+	if reply.StopReason != assistant.StopToolUse {
+		return nil
+	}
+	var out []assistant.ToolUse
+	for _, use := range reply.ToolUses {
+		if mcpclient.IsTool(use.Name) {
+			out = append(out, use)
+		}
+	}
+	return out
+}
+
+// callServers runs MCP tool calls one after the other, in the order Claude
+// asked, since one may depend on another.
+func (s *AssistantService) callServers(ctx context.Context, uses []assistant.ToolUse) []assistant.ToolResult {
+	results := make([]assistant.ToolResult, len(uses))
+	for i, use := range uses {
+		content, isError := "No MCP server is configured.", true
+		if s.servers != nil {
+			content, isError = s.servers.Call(ctx, use.Name, use.Input)
+		}
+		results[i] = assistant.ToolResult{ToolUseID: use.ID, Content: content, IsError: isError}
+	}
+	return results
+}
+
+// notRun answers MCP tool calls the service did not run.
+func notRun(uses []assistant.ToolUse) []assistant.ToolResult {
+	out := make([]assistant.ToolResult, len(uses))
+	for i, use := range uses {
+		out[i] = assistant.ToolResult{ToolUseID: use.ID, Content: reasonNotRun, IsError: true}
+	}
+	return out
+}
+
+// continueTurn stores Claude's reply and the results of its MCP calls, and
+// keeps the turn running. It reports false when the conversation was
+// deleted or its turn ended meanwhile.
+func (s *AssistantService) continueTurn(ctx context.Context, id uuid.UUID, reply *assistant.Reply, results []assistant.ToolResult) (bool, error) {
+	content, err := assistant.UserMessage(results, "", "")
+	if err != nil {
+		return false, err
+	}
+	going := false
+	err = s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		c, err := tx.Conversations.FindForUpdate(ctx, id)
+		if err != nil {
+			return err
+		}
+		if c.Status != models.ConversationRunning {
+			return nil
+		}
+		at := now()
+		stop := reply.StopReason
+		for _, m := range []*models.ConversationMessage{
+			{Role: "assistant", Kind: models.MessageReply, Content: reply.Message, StopReason: &stop},
+			{Role: "user", Kind: models.MessageToolResults, Content: content},
+		} {
+			if m.ID, err = uuid.NewV7(); err != nil {
+				return err
+			}
+			c.MessageCount++
+			m.ConversationID, m.Seq, m.CreatedAt = id, c.MessageCount, at
+			if err := tx.Conversations.AddMessage(ctx, m); err != nil {
+				return err
+			}
+		}
+		c.UpdatedAt = at
+		going = true
+		return tx.Conversations.Save(ctx, c)
+	})
+	if errors.Is(err, repositories.ErrNotFound) {
+		return false, nil
+	}
+	return going, err
+}
+
+// ask sends the conversation to Claude with the editor's tools and the MCP
+// servers' tools.
 func (s *AssistantService) ask(ctx context.Context, c *models.Conversation) (*assistant.Reply, error) {
 	msgs, err := s.store.Conversations.Messages(ctx, c.ID)
 	if err != nil {
@@ -413,16 +577,28 @@ func (s *AssistantService) ask(ctx context.Context, c *models.Conversation) (*as
 	if c.Editor != nil {
 		editor = *c.Editor
 	}
-	req := assistant.Request{System: prompts.AssistantSystem(brand, editor), Tools: c.Tools}
+	tools := slices.Clone(c.Tools)
+	if s.servers != nil {
+		tools = append(tools, s.servers.Tools()...)
+	}
+	outside := len(tools) > len(c.Tools)
+	req := assistant.Request{System: prompts.AssistantSystem(brand, editor, outside), Tools: tools}
 	for _, m := range msgs {
 		req.Messages = append(req.Messages, m.Content)
 	}
 	return s.model.Reply(ctx, req)
 }
 
+// stopped is how a turn with MCP tool calls ends: waiting for the editor
+// with the results the service has, or stopped after too many rounds.
+type stopped struct {
+	results []assistant.ToolResult
+	waiting bool
+}
+
 // finish stores Claude's reply, or why there is none. A conversation
 // deleted meanwhile is left alone.
-func (s *AssistantService) finish(turnCtx context.Context, id uuid.UUID, reply *assistant.Reply, askErr error) {
+func (s *AssistantService) finish(turnCtx context.Context, id uuid.UUID, reply *assistant.Reply, askErr error, end *stopped) {
 	// The turn's context may be over; the outcome is still written.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(turnCtx), 10*time.Second)
 	defer cancel()
@@ -459,6 +635,15 @@ func (s *AssistantService) finish(turnCtx context.Context, id uuid.UUID, reply *
 		c.MessageCount++
 		c.Status = models.ConversationIdle
 		switch {
+		case end != nil && end.waiting:
+			c.Status = models.ConversationWaiting
+			c.ToolResults = end.results
+		case end != nil:
+			// The calls stay open; the person's next message answers
+			// them, the MCP ones as not run.
+			reason := reasonTooManyRounds
+			c.Error = &reason
+			c.ToolResults = end.results
 		case stop == assistant.StopRefusal:
 			reason := reasonTurnRefused
 			c.Status, c.Error = models.ConversationFailed, &reason
@@ -498,6 +683,32 @@ func openToolUses(msgs []models.ConversationMessage) ([]assistant.ToolUse, error
 	return assistant.ToolUses(msgs[len(msgs)-1].Content)
 }
 
+// editorToolUses returns the open tool calls the editor has to run: those
+// the service did not answer itself.
+func editorToolUses(c *models.Conversation, msgs []models.ConversationMessage) ([]assistant.ToolUse, error) {
+	open, err := openToolUses(msgs)
+	if err != nil {
+		return nil, err
+	}
+	var out []assistant.ToolUse
+	for _, use := range open {
+		if _, ok := answered(c, use.ID); !ok {
+			out = append(out, use)
+		}
+	}
+	return out, nil
+}
+
+// answered returns the result the service holds for a tool call.
+func answered(c *models.Conversation, toolUseID string) (assistant.ToolResult, bool) {
+	for _, r := range c.ToolResults {
+		if r.ToolUseID == toolUseID {
+			return r, true
+		}
+	}
+	return assistant.ToolResult{}, false
+}
+
 // checkMessage trims and checks a message and the tools sent with it.
 func checkMessage(req *NewMessage) error {
 	fields := map[string]string{}
@@ -521,6 +732,8 @@ func checkMessage(req *NewMessage) error {
 		switch {
 		case !toolName.MatchString(t.Name):
 			fields[key+".name"] = "must be 1 to 64 letters, digits, underscores or hyphens"
+		case mcpclient.IsTool(t.Name):
+			fields[key+".name"] = "must not start with " + mcpclient.Prefix + ", which names the MCP servers' tools"
 		case seen[t.Name]:
 			fields[key+".name"] = "is used by another tool"
 		}
