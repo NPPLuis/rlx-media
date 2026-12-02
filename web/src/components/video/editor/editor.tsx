@@ -13,6 +13,7 @@ import {
   ScissorsIcon,
   SkipBackIcon,
   Trash2Icon,
+  TypeIcon,
   Undo2Icon,
   ZoomInIcon,
   ZoomOutIcon,
@@ -25,9 +26,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import type { BrandColor } from "@/lib/brands/api";
 import type { Media } from "@/lib/video/api";
 import {
   addClip,
+  addText,
   addTrack,
   cutItems,
   DEFAULT_ZOOM,
@@ -44,8 +47,10 @@ import {
   renameTrack,
   setTrackFlag,
   trimItem,
+  updateText,
   zoomStep,
   ZOOM_LEVELS,
+  type TextChange,
   type Timeline,
   type TrackKind,
 } from "@/lib/video/timeline";
@@ -53,13 +58,14 @@ import { cn } from "@/lib/utils";
 
 import { useHistory } from "./history";
 import { MediaPanel } from "./media-panel";
-import { Preview } from "./preview";
+import { Preview, type TextMove } from "./preview";
 import { Shortcuts } from "./shortcuts";
+import { TextPanel, type LiveEdit } from "./text-panel";
 import { TimelineView, type Gesture } from "./timeline-view";
 import type { TrackChange } from "./track-header";
 
 type Props = {
-  brand: { id: string; name: string; has_logo: boolean; updated_at: string };
+  brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[] };
   project: { id: string; name: string; width: number; height: number; fps: number; version: number; document: unknown };
   media: Media[] | null;
   readOnly: boolean;
@@ -272,6 +278,50 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     [history, selected],
   );
 
+  const newText = useCallback(() => {
+    const t = history.current.current;
+    const found = selected ? findItem(t, selected) : null;
+    const trackId = found?.track.kind === "text" ? found.track.id : undefined;
+    const result = addText(t, timeRef.current, project.height, trackId);
+    if ("error" in result) {
+      setNotice(result.error);
+      return;
+    }
+    setNotice("");
+    history.commit(() => result.timeline);
+    setSelected(result.item.id);
+  }, [history, project.height, selected]);
+
+  const changeText = useCallback(
+    (change: TextChange) => {
+      if (selected) history.commit((t) => updateText(t, selected, change));
+    },
+    [history, selected],
+  );
+
+  const { begin, preview, end } = history;
+  const liveText = useMemo<LiveEdit>(
+    () => ({
+      begin,
+      preview: (change) => {
+        if (selected) preview((t) => updateText(t, selected, change));
+      },
+      end,
+    }),
+    [begin, end, preview, selected],
+  );
+
+  // Texts dragged in the preview are one undo step per drag.
+  const moveText = useCallback(
+    (move: TextMove) => {
+      if (readOnly) return;
+      if (move.phase === "start") return void history.begin();
+      if (move.phase === "end") return void history.end();
+      history.preview((t) => updateText(t, move.id, { x: move.x, y: move.y }));
+    },
+    [history, readOnly],
+  );
+
   const remove = useCallback(() => {
     if (!selected) return;
     history.commit((t) => removeItems(t, [selected]));
@@ -307,13 +357,14 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
       if (event.altKey && (key === "arrowup" || key === "arrowdown")) return void (event.preventDefault(), nudge(0, key === "arrowup" ? -1 : 1));
       if (!mod && !event.altKey && key === "s") return void (event.preventDefault(), cut());
       if (!mod && !event.altKey && key === "j") return void (event.preventDefault(), join());
+      if (!mod && !event.altKey && key === "t") return void (event.preventDefault(), newText());
       if (mod && key === "z") return void (event.preventDefault(), event.shiftKey ? history.redo() : history.undo());
       if (mod && key === "y") return void (event.preventDefault(), history.redo());
       if (key === "delete" || key === "backspace") return void (event.preventDefault(), remove());
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cut, frame, history, join, nudge, pause, play, playing, readOnly, remove, seek, total, zoom]);
+  }, [cut, frame, history, join, newText, nudge, pause, play, playing, readOnly, remove, seek, total, zoom]);
 
   // Saving ---------------------------------------------------------------------------
 
@@ -434,6 +485,10 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             time={time}
             playing={playing}
             available={available}
+            selected={selected}
+            editable={!readOnly}
+            onSelect={setSelected}
+            onTextMove={moveText}
           />
         </div>
         <aside aria-label="Project and files" className="flex min-h-0 flex-1 flex-col border-t lg:w-80 lg:flex-none lg:border-t-0 lg:border-l">
@@ -454,7 +509,18 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             </p>
           </div>
           <Separator className="mt-4" />
-          <MediaPanel brandId={brand.id} media={media} onMedia={setMedia} onAdd={add} readOnly={readOnly} />
+          {selectedItem?.item.type === "text" ? (
+            <TextPanel
+              item={selectedItem.item}
+              colors={brand.colors}
+              readOnly={readOnly}
+              onChange={changeText}
+              live={liveText}
+              onClose={() => setSelected(null)}
+            />
+          ) : (
+            <MediaPanel brandId={brand.id} media={media} onMedia={setMedia} onAdd={add} readOnly={readOnly} />
+          )}
         </aside>
       </div>
 
@@ -497,6 +563,10 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
                 onClick={join}
               >
                 <CombineIcon />
+              </Button>
+              <Button variant="ghost" size="sm" title="Add a text at the playhead (T)" onClick={newText}>
+                <TypeIcon data-icon="inline-start" />
+                Text
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger

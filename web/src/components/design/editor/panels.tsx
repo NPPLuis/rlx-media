@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { ColorPicker } from "@/components/forms/color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,7 +36,6 @@ import {
   selectionBounds,
   type DesignNode,
   type FontFamily,
-  type Paint,
   type Scene,
   type TextAlign,
   type TextNode,
@@ -43,8 +43,6 @@ import {
 import { cn } from "@/lib/utils";
 
 import { layoutText, updateNodes, type SceneHistory } from "./state";
-
-const HEX = /^#[0-9a-fA-F]{6}$/;
 
 // Small building blocks ---------------------------------------------------------------
 
@@ -140,88 +138,6 @@ function IconToggle({
     >
       <Icon />
     </Button>
-  );
-}
-
-/** None, the brand's colors and any hex code. */
-function PaintPicker({
-  label,
-  value,
-  colors,
-  allowNone,
-  onChange,
-}: {
-  label: string;
-  value: Paint;
-  colors: BrandColor[];
-  allowNone: boolean;
-  onChange: (paint: Paint) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? (value ?? "").toUpperCase();
-  const apply = () => {
-    if (draft === null) return;
-    const hex = draft.startsWith("#") ? draft : `#${draft}`;
-    setDraft(null);
-    if (HEX.test(hex)) onChange(hex.toLowerCase());
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          aria-label={`${label} color`}
-          value={value ?? "#000000"}
-          onChange={(e) => onChange(e.target.value)}
-          className="size-7 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
-        />
-        <Input
-          aria-label={`${label} hex code`}
-          value={value === null && draft === null ? "" : shown}
-          placeholder={value === null ? "None" : "#000000"}
-          maxLength={7}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={apply}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") apply();
-            e.stopPropagation();
-          }}
-          className="h-7 px-2 font-mono text-xs uppercase"
-        />
-        {allowNone && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-pressed={value === null}
-            onClick={() => onChange(null)}
-            className={cn(value === null && "bg-muted")}
-          >
-            None
-          </Button>
-        )}
-      </div>
-      {colors.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={`Brand colors for ${label.toLowerCase()}`}>
-          {colors.map((c) => (
-            <li key={`${c.name}-${c.hex}`}>
-              <button
-                type="button"
-                title={`${c.name} ${c.hex.toUpperCase()}`}
-                aria-label={`${c.name}, ${c.hex.toUpperCase()}`}
-                aria-pressed={value?.toLowerCase() === c.hex.toLowerCase()}
-                onClick={() => onChange(c.hex.toLowerCase())}
-                className={cn(
-                  "size-6 rounded-md ring-1 ring-foreground/15 ring-inset outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  value?.toLowerCase() === c.hex.toLowerCase() && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
-                )}
-                style={{ backgroundColor: c.hex }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -493,7 +409,7 @@ export function PropertiesPanel({
         <>
           <Separator />
           <PanelSection title={texts.length === selected.length ? "Color" : "Fill"}>
-            <PaintPicker
+            <ColorPicker
               label="Fill"
               value={"fill" in fillable[0] ? fillable[0].fill : null}
               colors={colors}
@@ -507,7 +423,7 @@ export function PropertiesPanel({
         <>
           <Separator />
           <PanelSection title="Stroke">
-            <PaintPicker
+            <ColorPicker
               label="Stroke"
               value={"stroke" in strokable[0] ? strokable[0].stroke : null}
               colors={colors}
@@ -669,7 +585,7 @@ function ArtboardProperties({
             {scene.background}
           </span>
         ) : (
-          <PaintPicker
+          <ColorPicker
             label="Background"
             value={scene.background}
             colors={backgrounds}
