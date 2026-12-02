@@ -24,7 +24,7 @@ async function Account() {
   const session = await optionalAccount();
   if (session) {
     const { account } = session;
-    return <AccountMenu id={account.id} name={account.name} email={account.email} />;
+    return <AccountMenu id={account.id} name={account.name} email={account.email} role={account.role} />;
   }
   return (
     <nav className="flex items-center gap-2">

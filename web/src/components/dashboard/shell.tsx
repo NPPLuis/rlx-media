@@ -22,5 +22,5 @@ export function Shell({ children }: { children: ReactNode }) {
 
 async function Account() {
   const { account } = await requireAccount();
-  return <AccountMenu id={account.id} name={account.name} email={account.email} />;
+  return <AccountMenu id={account.id} name={account.name} email={account.email} role={account.role} />;
 }
