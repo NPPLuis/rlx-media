@@ -2,7 +2,7 @@
 
 One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
 
-> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, files and collaborators, backed by the auth and brands services. The brands service also organizes a brand's files into folders and tags with search and filters; the web pages for that are next. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
 
 ## The idea
 
@@ -17,7 +17,7 @@ You save your brand once. After that you edit video and illustrations directly i
 - **Generative AI.** Images, clips, voice and subtitles generated from text. The result lands directly in the brand and follows its look.
 - **MCP connections.** The app connects to MCP servers, so the AI assistant can use external tools and act in the editor on its own, for example "cut the pauses and add the logo at the end".
 - **Brands** (available). Each brand has a name, a logo, a color scheme, a short description, a long description written in a Notion-style editor, files of any kind, and collaborators invited by email as editors or viewers. The dashboard shows every brand you work on in a grid, with totals for all of them or for the one you select.
-- **Media library.** Upload files and organize them with folders and tags.
+- **Media library.** Upload files and organize them with folders and tags, then search and filter them by type, tag and author. The brands service API is in place ([its README](services/brands/README.md#the-media-library)); the web pages are planned.
 - **Templates and public gallery.** Work can be published as templates that others can view, like and copy.
 - **Other tools.** Resizing for social network formats, background removal and version history.
 
@@ -56,7 +56,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 | **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
 | **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
-| **brands** | `services/brands/` | Brands, their logos, colors, descriptions, files and collaborators. Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
+| **brands** | `services/brands/` | Brands, their logos, colors, descriptions, collaborators and media library (files, folders and tags). Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
 | **Kafka** | `docker-compose.yml` | The event bus between services. |
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.

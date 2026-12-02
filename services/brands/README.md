@@ -1,6 +1,6 @@
 # brands service
 
-Brands for rlx media: each brand has a name, a logo, a color scheme, a short description, a long description, files (resources) and collaborators. It owns the `brands` PostgreSQL database and a directory of uploaded files, publishes every brand change to Kafka and reads the account events of the auth service.
+Brands for rlx media: each brand has a name, a logo, a color scheme, a short description, a long description, a media library of files (resources) in folders and with tags, and collaborators. It owns the `brands` PostgreSQL database and a directory of uploaded files, publishes every brand change to Kafka and reads the account events of the auth service.
 
 ## Layout
 
@@ -8,7 +8,7 @@ Brands for rlx media: each brand has a name, a logo, a color scheme, a short des
 | --- | --- |
 | `cmd/brands` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, uploads and downloads, responses. |
-| `internal/services` | Business rules: roles, brands, logos, resources, collaborators, the account copy. |
+| `internal/services` | Business rules: roles, brands, logos, resources, folders and tags, collaborators, the account copy. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/storage` | Uploaded files on disk. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the auth events. |
@@ -24,8 +24,8 @@ Each member of a brand has a role on it:
 
 | Role | What they can do |
 | --- | --- |
-| `viewer` | See the brand, its files and its collaborators, and download files. Leave the brand. |
-| `editor` | Everything a viewer can, and change the name, descriptions, colors and logo, and upload and delete files. |
+| `viewer` | See the brand, its files, folders, tags and collaborators, and download files. Leave the brand. |
+| `editor` | Everything a viewer can, and change the name, descriptions, colors and logo, upload, rename, move, tag and delete files, and create, rename, move and delete folders. |
 | `owner` | Everything an editor can, and add, change and remove collaborators and delete the brand. The person who creates a brand is its owner, and the owner cannot be changed or removed. |
 
 An administrator (token role `admin`) acts as the owner of every brand. Someone who is not a member gets `404 brand_not_found`, so they cannot tell whether a brand exists. A member whose role is too low gets `403 forbidden`.
@@ -46,16 +46,43 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/brands/:id/logo` | viewer | The logo image. |
 | `PUT` | `/brands/:id/logo` | editor | Upload the logo, multipart field `file`. Returns the brand. |
 | `DELETE` | `/brands/:id/logo` | editor | Remove the logo. Returns the brand. |
-| `GET` | `/brands/:id/resources` | viewer | The brand's files. Query: `q`, `sort`, `page`, `per_page`. |
-| `POST` | `/brands/:id/resources` | editor | Upload a file, multipart field `file`. |
+| `GET` | `/brands/:id/resources` | viewer | The brand's files. Query: `q`, `folder`, `type`, `tag`, `author`, `sort`, `page`, `per_page`. |
+| `POST` | `/brands/:id/resources` | editor | Upload a file, multipart field `file`. Query: `folder_id` to upload into a folder. |
 | `GET` | `/brands/:id/resources/:resourceId/file` | viewer | Download a file. |
+| `PATCH` | `/brands/:id/resources/:resourceId` | editor | Rename or move a file. Body: any of `name`, `folder_id` (`null` for the top of the library). |
 | `DELETE` | `/brands/:id/resources/:resourceId` | editor | Delete a file. |
+| `POST` | `/brands/:id/resources/:resourceId/tags` | editor | Tag a file. Body: `name`. Returns the file. |
+| `DELETE` | `/brands/:id/resources/:resourceId/tags/:tag` | editor | Remove a tag from a file. Returns the file. |
+| `GET` | `/brands/:id/tags` | viewer | The brand's tags with the number of files carrying each. Query: `q` (start of the tag), `sort`, `page`, `per_page`. |
+| `GET` | `/brands/:id/folders` | viewer | The brand's folders. Query: `parent`, `q`, `sort`, `page`, `per_page`. |
+| `POST` | `/brands/:id/folders` | editor | Create a folder. Body: `name`, optional `parent_id`. |
+| `GET` | `/brands/:id/folders/:folderId` | viewer | One folder with its path. |
+| `PATCH` | `/brands/:id/folders/:folderId` | editor | Rename or move a folder. Body: any of `name`, `parent_id` (`null` for the top of the library). |
+| `DELETE` | `/brands/:id/folders/:folderId` | editor | Delete an empty folder. |
 | `GET` | `/brands/:id/collaborators` | viewer | The members, owner first, then in the order they were added. Query: `page`, `per_page`. |
 | `POST` | `/brands/:id/collaborators` | owner | Body: `email`, `role` (`editor` or `viewer`). |
 | `PATCH` | `/brands/:id/collaborators/:userId` | owner | Body: `role` (`editor` or `viewer`). |
 | `DELETE` | `/brands/:id/collaborators/:userId` | owner, or the member themselves | Remove a collaborator, or leave the brand. |
 
-Brand `sort` accepts `name`, `created_at` or `updated_at`; resource `sort` accepts `name`, `created_at` or `size`. A leading `-` sorts descending. Brands default to `-updated_at`, resources to `-created_at`. Uploading or deleting a file counts as updating its brand.
+Brand `sort` accepts `name`, `created_at` or `updated_at`; resource `sort` accepts `name`, `created_at` or `size`; folder `sort` accepts `name`, `created_at` or `updated_at`; tag `sort` accepts `name` or `count`. A leading `-` sorts descending. Brands default to `-updated_at`, resources to `-created_at`, folders and tags to `name`. Any change to the files or folders counts as updating the brand.
+
+### The media library
+
+Files sit at the top of the library or in a folder, and folders nest. The `folder` filter of the file list and the `parent` filter of the folder list take the same values:
+
+| Value | Lists |
+| --- | --- |
+| absent | Everything, in every folder. Use it to search the whole library. |
+| `root` | Only what sits at the top of the library. |
+| a folder ID | Only what sits directly in that folder. An unknown folder is `404 folder_not_found`. |
+
+The other file filters combine with it and with each other:
+
+- `type` is the kind of file: `image`, `video`, `audio`, `document` or `other`. The kind is judged from the content type: `image/*`, `video/*`, `audio/*`; `text/*`, PDF, RTF and the Microsoft Office and OpenDocument formats are documents; everything else is other.
+- `tag` keeps the files that carry the tag.
+- `author` is an account ID and keeps the files that account uploaded.
+
+An unknown `sort`, `type`, `folder`, `parent`, `author` or a malformed `tag` is `400 invalid_query`.
 
 A brand in a list:
 
@@ -76,7 +103,7 @@ A brand in a list:
 
 A single brand adds `description`, `storage_bytes` and `owner` (`id`, `name`, `email`). `role` is the role the caller acts with, so `owner` for an administrator. `collaborator_count` includes the owner.
 
-A resource has `id`, `name`, `content_type`, `size_bytes`, `uploaded_by` (`id`, `name`) and `created_at`. A collaborator has `user` (`id`, `name`, `email`, `avatar_url`), `role` and `added_at`.
+A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (`null` at the top of the library), `tags` (alphabetical), `uploaded_by` (`id`, `name`) and `created_at`. A folder has `id`, `name`, `parent_id`, `folder_count` and `resource_count` (what sits directly in it), `created_at` and `updated_at`; a single folder adds `path`, the folders from the top of the library down to and including itself, each with `id` and `name`, for breadcrumbs. A tag in the tag list has `name` and `count`. A collaborator has `user` (`id`, `name`, `email`, `avatar_url`), `role` and `added_at`.
 
 ### Rules
 
@@ -87,6 +114,9 @@ A resource has `id`, `name`, `content_type`, `size_bytes`, `uploaded_by` (`id`, 
 - **Logo:** PNG, JPEG, WebP or SVG, at most `MAX_LOGO_BYTES`. The type is judged from the content, not the name or the declared type. Otherwise `415 unsupported_file`.
 - **Resources:** any type, at most `MAX_UPLOAD_BYTES`, not empty. The name is the client's file name without its path or control characters, at most 255 bytes. The type is sniffed from the content and, when the content says only "binary", from the extension.
 - A file over its limit gets `413 file_too_large`.
+- **File names:** a rename takes 1 to 255 bytes without slashes, backslashes or control characters; surrounding spaces are trimmed. A name that breaks the rules is refused (`422`), not repaired as on upload.
+- **Folders:** a name of 1 to 100 characters with the same rules, unique among the folders next to it regardless of case (`409 folder_exists`). A folder cannot move into itself or one of its subfolders (`409 folder_cycle`), and only an empty folder can be deleted (`409 folder_not_empty`), so deleting a folder never deletes files. A file or folder can only go into a folder of the same brand (`404 folder_not_found`).
+- **Tags:** 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit. Tags are stored lowercase with runs of spaces collapsed, so `Print  Ready` and `print ready` are the same tag. Adding a tag the file already has changes nothing; a file has at most 20 tags (`409 too_many_tags`). Removing a tag the file does not have is `404 tag_not_found`.
 
 ### Files
 
@@ -108,8 +138,14 @@ The service publishes to the Kafka topic `brands.brands`. The message key is the
 | `brand.collaborator_added` | A collaborator is added. | `brand_id`, `user_id`, `role` |
 | `brand.collaborator_updated` | A collaborator's role changes. | `brand_id`, `user_id`, the new `role` |
 | `brand.collaborator_removed` | A collaborator is removed or leaves, or their account is deleted. | `brand_id`, `user_id`, `role` |
-| `brand.resource_added` | A file is uploaded. | `brand_id`, `resource_id`, `name`, `content_type`, `size_bytes`, `uploaded_by` |
+| `brand.resource_added` | A file is uploaded. | `brand_id`, `resource_id`, `name`, `content_type`, `size_bytes`, `uploaded_by`, `folder_id`, `tags` |
+| `brand.resource_updated` | A file is renamed, moved, tagged or untagged. | The same fields, after the change. |
 | `brand.resource_removed` | A file is deleted. | `brand_id`, `resource_id` |
+| `brand.folder_created` | A folder is created. | `brand_id`, `folder_id`, `name`, `parent_id` |
+| `brand.folder_updated` | A folder is renamed or moved. | The same fields, after the change. |
+| `brand.folder_deleted` | A folder is deleted. | `brand_id`, `folder_id` |
+
+A rename, move or tag that changes nothing publishes nothing. Deleting a brand publishes only `brand.deleted`, not an event per file or folder.
 
 Events are written to an `outbox_events` table in the same transaction as the change and relayed to Kafka, so they are delivered at least once; a consumer should ignore an event ID it has already handled.
 
@@ -140,7 +176,7 @@ In Docker the files live in the `brands-files` volume, mounted at `/data`. `devb
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
