@@ -195,6 +195,45 @@ services:
       kafka:
         condition: service_healthy
 
+  ai-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ai
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:-ai}
+      POSTGRES_DB: ai
+    ports:
+      - "5439:5432"
+    volumes:
+      - ai-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai -d ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai:
+    build: ./services/ai
+    environment:
+      PORT: 8087
+      DATABASE_URL: postgres://ai:${AI_DB_PASSWORD:-ai}@ai-db:5432/ai?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      RESULT_DIR: /data
+      # Generation stays off until a provider and its key are set in .env.
+      IMAGE_PROVIDER: ${IMAGE_PROVIDER:-}
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-}
+      VOICE_PROVIDER: ${VOICE_PROVIDER:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8087:8087"
+    volumes:
+      - ai-results:/data
+    depends_on:
+      ai-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   web:
     build: ./web
     environment:
@@ -223,3 +262,5 @@ volumes:
   gallery-db-data:
   video-db-data:
   video-exports:
+  ai-db-data:
+  ai-results:

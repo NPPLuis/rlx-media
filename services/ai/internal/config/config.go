@@ -1,0 +1,135 @@
+// Package config reads the service configuration from the environment.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Providers lists the generation providers the service can use. An empty
+// value means a kind of generation is not configured.
+var Providers = []string{"openai"}
+
+// Config is the validated configuration of the AI service.
+type Config struct {
+	Port         string
+	DatabaseURL  string
+	KafkaBrokers []string
+	JWTSecret    string
+	// ResultDir holds the generated files.
+	ResultDir string
+	// ImageProvider, VideoProvider and VoiceProvider name the provider of
+	// each kind of generation, or are empty when it is not configured.
+	ImageProvider string
+	VideoProvider string
+	VoiceProvider string
+	OpenAI        OpenAI
+	// Workers is how many jobs run at once.
+	Workers int
+	// JobTimeout caps one generation.
+	JobTimeout time.Duration
+}
+
+// OpenAI configures the OpenAI provider.
+type OpenAI struct {
+	APIKey     string
+	BaseURL    string
+	ImageModel string
+	VideoModel string
+	VoiceModel string
+}
+
+// Load reads the configuration and fails when a required value is missing.
+func Load() (*Config, error) {
+	cfg := &Config{
+		Port:          env("PORT", "8087"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		KafkaBrokers:  splitList(env("KAFKA_BROKERS", "localhost:29092")),
+		JWTSecret:     os.Getenv("JWT_SECRET"),
+		ResultDir:     os.Getenv("RESULT_DIR"),
+		ImageProvider: strings.TrimSpace(os.Getenv("IMAGE_PROVIDER")),
+		VideoProvider: strings.TrimSpace(os.Getenv("VIDEO_PROVIDER")),
+		VoiceProvider: strings.TrimSpace(os.Getenv("VOICE_PROVIDER")),
+		OpenAI: OpenAI{
+			APIKey:     strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
+			BaseURL:    strings.TrimRight(env("OPENAI_BASE_URL", "https://api.openai.com/v1"), "/"),
+			ImageModel: env("OPENAI_IMAGE_MODEL", "gpt-image-1"),
+			VideoModel: env("OPENAI_VIDEO_MODEL", "sora-2"),
+			VoiceModel: env("OPENAI_VOICE_MODEL", "gpt-4o-mini-tts"),
+		},
+	}
+	var err error
+	if cfg.Workers, err = positive("AI_WORKERS", 2, 16); err != nil {
+		return nil, err
+	}
+	minutes, err := positive("JOB_TIMEOUT_MINUTES", 20, 24*60)
+	if err != nil {
+		return nil, err
+	}
+	cfg.JobTimeout = time.Duration(minutes) * time.Minute
+	if cfg.DatabaseURL == "" {
+		return nil, errors.New("DATABASE_URL is required")
+	}
+	if len(cfg.JWTSecret) < 32 {
+		return nil, errors.New("JWT_SECRET is required and must be at least 32 characters")
+	}
+	if len(cfg.KafkaBrokers) == 0 {
+		return nil, errors.New("KAFKA_BROKERS must list at least one broker")
+	}
+	if cfg.ResultDir == "" {
+		return nil, errors.New("RESULT_DIR is required")
+	}
+	usesOpenAI := false
+	for _, p := range []struct{ key, value string }{
+		{"IMAGE_PROVIDER", cfg.ImageProvider},
+		{"VIDEO_PROVIDER", cfg.VideoProvider},
+		{"VOICE_PROVIDER", cfg.VoiceProvider},
+	} {
+		if p.value != "" && !slices.Contains(Providers, p.value) {
+			return nil, fmt.Errorf("%s must be empty or one of %s, got %q", p.key, strings.Join(Providers, ", "), p.value)
+		}
+		usesOpenAI = usesOpenAI || p.value == "openai"
+	}
+	if usesOpenAI && cfg.OpenAI.APIKey == "" {
+		return nil, errors.New("OPENAI_API_KEY is required when a provider is openai")
+	}
+	if !strings.HasPrefix(cfg.OpenAI.BaseURL, "https://") && !strings.HasPrefix(cfg.OpenAI.BaseURL, "http://") {
+		return nil, fmt.Errorf("OPENAI_BASE_URL must be an http or https URL, got %q", cfg.OpenAI.BaseURL)
+	}
+	return cfg, nil
+}
+
+// positive reads a whole number from 1 to max.
+func positive(key string, fallback, max int) (int, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > max {
+		return 0, fmt.Errorf("%s must be a whole number from 1 to %d, got %q", key, max, v)
+	}
+	return n, nil
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}

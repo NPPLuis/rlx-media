@@ -1,0 +1,59 @@
+package prompts
+
+import (
+	"testing"
+
+	"github.com/in-th3-l00p/rlxmedia/services/ai/internal/models"
+)
+
+func TestCompose(t *testing.T) {
+	northwind := &models.Brand{
+		Name:             "Northwind Coffee",
+		ShortDescription: "Small-batch roaster\nin the harbor district",
+		Colors:           models.Colors{{Name: "Espresso", Hex: "#3b2a20"}, {Name: "Cream", Hex: "#F4EBDD"}},
+	}
+	tests := []struct {
+		name   string
+		kind   string
+		prompt string
+		brand  *models.Brand
+		want   string
+	}{
+		{
+			name:   "image with description and colors",
+			kind:   models.KindImage,
+			prompt: "  A cup of coffee on a wooden table ",
+			brand:  northwind,
+			want: "A cup of coffee on a wooden table\n\nThis is for the brand “Northwind Coffee”. About the brand: Small-batch roaster in the harbor district." +
+				"\nBrand colors: Espresso #3B2A20, Cream #F4EBDD.\nFollow the brand's look and use these colors where they fit.",
+		},
+		{
+			name:   "video of a brand without description or colors",
+			kind:   models.KindVideo,
+			prompt: "Waves at dawn",
+			brand:  &models.Brand{Name: "Harbor Books"},
+			want:   "Waves at dawn\n\nThis is for the brand “Harbor Books”.\nFollow the brand's look.",
+		},
+		{
+			name:   "color without a name",
+			kind:   models.KindImage,
+			prompt: "A bicycle",
+			brand:  &models.Brand{Name: "Lumen", ShortDescription: "Lights.", Colors: models.Colors{{Hex: "#ffcc00"}}},
+			want:   "A bicycle\n\nThis is for the brand “Lumen”. About the brand: Lights.\nBrand colors: #FFCC00.\nFollow the brand's look and use these colors where they fit.",
+		},
+		{
+			name:   "voice is read as written",
+			kind:   models.KindVoice,
+			prompt: " Fresh beans every Monday. ",
+			brand:  northwind,
+			want:   "Fresh beans every Monday.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Compose(tt.kind, tt.prompt, tt.brand); got != tt.want {
+				t.Fatalf("Compose =\n%q\nwant\n%q", got, tt.want)
+			}
+		})
+	}
+}
