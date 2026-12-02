@@ -1,0 +1,134 @@
+# rlx media
+
+One web app for everything a brand's content needs: a video editor, an illustration editor, generative AI and the brand's own assets, all in the same place.
+
+> **Status:** early stage. Accounts and brands work: sign-in, registration, account settings, public profile pages with follows and follow requests, an admin area for accounts and roles, and brands with a logo, colors, a description, collaborators and a media library of files in folders and with tags, searchable and filterable by type, tag and author, backed by the auth and brands services. The Design app is a vector editor with shapes, the pen, text, the brand's images, layers, undo, autosave and PNG and SVG export. `devbox run seed` fills the stack with sample accounts, brands and designs. The video editor, the AI and everything else described below are still planned.
+
+## The idea
+
+Whoever makes content for a brand usually works across four or five apps: one for video, one for graphics, one for AI, and a folder somewhere with the logos and colors. rlx media brings them together.
+
+You save your brand once. After that you edit video and illustrations directly in the browser, and the generative AI already knows what the brand looks like and can work on it alongside you.
+
+## Features
+
+- **Video editor.** Multi-track timeline, cutting and joining clips, text, transitions, audio and export.
+- **Illustration editor.** Canvas with layers, shapes, text and images, with PNG and SVG export.
+- **Generative AI.** Images, clips, voice and subtitles generated from text. The result lands directly in the brand and follows its look.
+- **MCP connections.** The app connects to MCP servers, so the AI assistant can use external tools and act in the editor on its own, for example "cut the pauses and add the logo at the end".
+- **Brands** (available). Each brand has a name, a logo, a color scheme, a short description, a long description written in a Notion-style editor, files of any kind, and collaborators invited by email as editors or viewers. The dashboard shows every brand you work on in a grid, with totals for all of them or for the one you select.
+- **Media library** (available). Each brand's Files page: upload files into folders, rename and move files and folders, tag and untag files, and search the library by name with filters for type, tag and author and a choice of sort. The rules are in the [brands service README](services/brands/README.md#the-media-library).
+- **Templates and public gallery.** Work can be published as templates that others can view, like and copy.
+- **Other tools.** Resizing for social network formats, background removal and version history.
+
+## Users and access
+
+| Role | What they can do |
+| --- | --- |
+| **Visitor** | Read-only access to the landing page, the public gallery and public profiles. |
+| **Member** | Has an account and a profile (name, email, bio, picture). Creates, edits and deletes their own brands and files, and works on the brands they were invited to. |
+| **Administrator** | Full rights over any resource. Manages users and roles on the Users page (`/dashboard/admin`), which only administrators see. |
+
+Authentication uses JWT, and passwords are hashed with bcrypt. A Go middleware checks the token and the role on every route.
+
+A profile is either public or private. Each member has a profile page at `/u/<id>` with their picture, name, bio and the people they follow and who follow them. Members can follow each other, and the details of a private profile are visible only after the follow request is accepted; the owner accepts or declines requests on their own profile page.
+
+## Search and browsing
+
+Templates, brands and files can be:
+
+- **searched**,
+- **filtered** by type, brand, tag and author,
+- **sorted** by date, alphabetically or by popularity.
+
+Lists are paginated. The landing page shows the newest and the most liked templates, plus the main categories.
+
+Forms are validated in both the frontend and the backend, with rules for each data type. A clip cannot end before it starts, and a color has to be a valid hex code.
+
+`devbox run seed` fills a running stack with sample data; see [Sample data](#sample-data).
+
+## Architecture
+
+rlx media is split into services. Each backend service is a Go program with its own PostgreSQL database, and no service reads another one's database. Services tell each other what happened by publishing events to Apache Kafka.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
+| **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
+| **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
+| **brands** | `services/brands/` | Brands, their logos, colors, descriptions, collaborators and media library (files, folders and tags). Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
+| **Kafka** | `docker-compose.yml` | The event bus between services. |
+
+Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
+
+The browser never talks to the services directly. The web server calls them and keeps the session tokens in http-only cookies. Logos and downloads also pass through the web server. It finds the services through `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`, which default to `http://localhost:8081`, `:8082` and `:8083`.
+
+## Getting started
+
+You need [Docker](https://docs.docker.com/get-docker/) and [devbox](https://www.jetify.com/devbox). Devbox provides Go, Node.js and the `migrate` CLI at the versions the project uses.
+
+Start everything in containers:
+
+```sh
+devbox run up
+```
+
+| URL | What |
+| --- | --- |
+| http://localhost:3000 | web |
+| http://localhost:8081 | auth service |
+| http://localhost:8082 | brands service |
+| http://localhost:8083 | designs service |
+| `localhost:29092` | Kafka, from the host |
+| `localhost:5433` | auth database (user `auth`, password `auth`) |
+| `localhost:5435` | brands database (user `brands`, password `brands`) |
+| `localhost:5436` | designs database (user `designs`, password `designs`) |
+
+An administrator is created on first start: `admin@rlxmedia.local` with the password `admin-password`. These and the other development defaults can be overridden in a `.env` file; see `.env.example`.
+
+To work on one part, run only Kafka and the databases in Docker and the code on your machine:
+
+```sh
+devbox run infra   # Kafka and the databases
+devbox run auth    # auth service on :8081
+devbox run brands  # brands service on :8082
+devbox run designs # designs service on :8083
+devbox run web     # Next.js dev server on :3000
+```
+
+Other scripts:
+
+| Script | What it does |
+| --- | --- |
+| `devbox run test` | Vet and test the Go services and the seed program. Tests that need PostgreSQL are skipped. |
+| `devbox run test-db` | Run every service's tests, including those against a real PostgreSQL. Starts the databases if they are not running; each test uses a throwaway database. |
+| `devbox run seed` | Fill the running stack with sample data. |
+| `devbox run lint` | Lint the web app. |
+| `devbox run logs` | Follow the container logs. |
+| `devbox run down` | Stop the containers. |
+
+## Sample data
+
+With the stack running, `devbox run seed` adds five sample members and four brands (Northwind Coffee, Lumen Cycling, Harbor Books and Fieldnote Studio), each with a logo, colors, a short and a long description, files, collaborators and designs. The program in `tools/seed` goes through the services' HTTP APIs like any other client, so every change emits its events and the brands and designs services fill their copies from Kafka.
+
+| Email | Name | Profile |
+| --- | --- | --- |
+| `sara.lindqvist@example.com` | Sara Lindqvist | public, owns Northwind Coffee |
+| `mihai.popescu@example.com` | Mihai Popescu | public, owns Lumen Cycling |
+| `ioana.stan@example.com` | Ioana Stan | private, owns Harbor Books |
+| `tom.becker@example.com` | Tom Becker | private, owns Fieldnote Studio |
+| `elena.radu@example.com` | Elena Radu | public, editor or viewer on three brands |
+
+They all sign in with the password `sample-password`, or the value of `SEED_PASSWORD` when it is set. Running the seed again signs in instead of registering and adds only what is missing: a brand, logo, text, collaborator, file or design that is already there is left as it is, so later edits are kept. If one of these emails is already registered with another password, the seed stops and says so. The service addresses come from `AUTH_SERVICE_URL`, `BRANDS_SERVICE_URL` and `DESIGNS_SERVICE_URL`.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| **Backend** | Go services with Gin, each split into handlers, services and repositories. JSON responses with standard HTTP status codes. |
+| **Messaging** | Apache Kafka between services. |
+| **Data** | One PostgreSQL database per service, with GORM and golang-migrate migrations. Brand files are stored on a volume of the brands service for now; S3-compatible storage is planned. |
+| **Frontend** | Next.js with TypeScript, Tailwind CSS, stock shadcn/ui and the BlockNote editor. The editors will run in the browser. |
+| **Video export** | Rendered on the server with FFmpeg. |
+| **AI** | External generation APIs, plus an MCP client in the backend that exposes the app's tools to the assistant. |
+| **Tooling** | Docker Compose and devbox for local development. Kubernetes manifests are planned and not written yet. |

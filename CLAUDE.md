@@ -1,0 +1,122 @@
+# rlx media
+
+One web app for a brand's content: a video editor, an illustration editor, generative AI and the brand's assets. `README.md` describes the product and how to run it. This file is the rulebook for agents working in the repository.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `web/` | Next.js app (TypeScript, Tailwind CSS v4, App Router). |
+| `services/<name>/` | One Go backend service per directory. `services/auth` is the reference for all others. |
+| `docker-compose.yml` | Local stack: Kafka, one PostgreSQL per service, the services, web. |
+| `devbox.json` | Toolchain (Go, Node.js, `migrate`) and the project scripts. |
+
+Kubernetes is planned and not implemented. Do not add manifests unless asked.
+
+## Commands
+
+Run everything through devbox so the tool versions match.
+
+| Command | What it does |
+| --- | --- |
+| `devbox run up` / `down` / `logs` | Whole stack in Docker. |
+| `devbox run infra` | Only Kafka and the databases. |
+| `devbox run auth` | Auth service on the host, port 8081. |
+| `devbox run web` | Next.js dev server, port 3000. |
+| `devbox run test` | `go vet` and `go test` for the services. |
+| `devbox run lint` | ESLint for the web app. |
+
+In `web/`, also run `npx tsc --noEmit` before calling a change done.
+
+## Git
+
+- Commit messages are one line, lowercase, past tense, plain words: `added the auth service`, `changed the landing page color scheme`. No conventional-commit prefixes.
+- No commit body, no description and no `Co-Authored-By` or other attribution lines.
+- One commit per logical change, in an order that keeps the history readable (scaffold, then feature, then docs).
+- Commit only when asked. Never push unless asked.
+- Never commit `.env` files, secrets, `node_modules`, `.next`, `.devbox` or editor swap files.
+
+## Architecture rules
+
+- Each backend service owns its own PostgreSQL database. A service never reads or writes another service's database.
+- Services talk to each other through Apache Kafka events. Do not add direct service-to-service database access or shared tables.
+- A new service gets its own directory under `services/`, its own database and service entries in `docker-compose.yml`, its own Dockerfile and README, and a devbox script.
+- The web app reaches the backend over HTTP only.
+- Access tokens are JWTs signed with HS256 and the shared `JWT_SECRET`. Other services verify the token themselves and read the user ID from `sub` and the role from `role`. Roles are `member` and `admin`; a request without a token is a visitor.
+
+## Go services
+
+Follow `services/auth`. Its README documents the API, the events and the configuration; keep a service's README in step with its code.
+
+### Structure
+
+```
+cmd/<service>/main.go     wiring and graceful shutdown only
+internal/config           environment variables, validated at startup
+internal/database         connection and migrations
+internal/models           database records
+internal/repositories     the only package that touches GORM
+internal/services         business rules
+internal/handlers         Gin routes, validation, middleware, responses
+internal/events           event definitions and the outbox relay
+migrations/               SQL migrations, embedded in the binary
+```
+
+Dependencies point one way: handlers call services, services call repositories. Handlers never touch the database, and repositories hold no business rules.
+
+### Rules
+
+- **Stack:** Gin, GORM with PostgreSQL, golang-migrate, `log/slog` for logging. Do not introduce another framework, ORM or logger.
+- **Schema:** every schema change is a new numbered pair of files in `migrations/` (`migrate create -ext sql -dir migrations -seq <name>`). Never use GORM AutoMigrate and never edit a migration that has been committed.
+- **IDs and time:** primary keys are UUIDv7 generated in Go (`uuid.NewV7()`). Timestamps are UTC.
+- **Transactions:** changes that belong together run inside `Store.Transaction`.
+- **Events:** never publish to Kafka directly from a request. Write an outbox row in the same transaction as the change; the relay publishes it. Events use the envelope `{id, type, occurred_at, data}`, are keyed by the entity ID, and are delivered at least once, so consumers must ignore an event ID they have already handled.
+- **Errors:** services return the sentinel errors from `internal/services/errors.go`. Repositories translate GORM errors into their own. Only `handlers/response.go` maps errors to HTTP statuses, and it never leaks an internal error message to the client.
+- **Responses:** JSON with standard HTTP status codes. Errors have the shape `{"error": {"code", "message", "fields"}}`. Validation failures are 422 with a message per field. Lists are `{"data": [...], "meta": {"page", "per_page", "total"}}`.
+- **Validation:** validate in the handler with `binding` tags, and again in the frontend. Each data type gets real rules (an email is an email, a color is a hex code, a clip cannot end before it starts).
+- **Lists:** paginate every list and accept only whitelisted sort keys. Never pass user input into `ORDER BY`.
+- **Auth:** protect routes with the `authenticate` and `requireRole` middleware. Passwords are hashed with bcrypt and never logged or returned. Refresh tokens are stored hashed.
+- **Config:** read configuration only in `internal/config`, from environment variables, and fail at startup when a required one is missing. No hardcoded secrets outside the development defaults in `docker-compose.yml` and `devbox.json`.
+- **Style:** code is `gofmt`-formatted and passes `go vet`. Exported names and packages have doc comments. Comments explain why, not what.
+- **Tests:** add tests next to the code they cover (`_test.go`, table-driven where it fits). `devbox run test` must pass.
+
+## Web app
+
+- Read `web/AGENTS.md` first. This Next.js version differs from older ones; check the bundled docs in `web/node_modules/next/dist/docs/` before using an API from memory.
+- TypeScript everywhere, no `any`. Import from `src` with the `@/` alias.
+- Server components by default. Add `"use client"` only for state, effects or browser APIs, and keep that component small.
+- Components live in `src/components/<area>/`. A component used by one page stays in that page's area.
+- Styling is Tailwind utilities on top of the shadcn components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/site/`, `src/components/forms/`).
+- The page must pass `npm run lint`, `npx tsc --noEmit` and `npm test` (unit tests with `node --test`, next to the code as `*.test.ts`), and must work at phone width (390px) without horizontal scroll.
+- Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library. shadcn/ui, lucide and the BlockNote editor (`@blocknote/shadcn`) are already in.
+
+### Sessions and data
+
+- The browser never calls a backend service and never holds a token. Server code calls the services through `src/lib/auth/api.ts` (`authRequest`) and `src/lib/brands/api.ts` (`brandsRequest`), both built on `src/lib/http.ts`. Files (logos, downloads) reach the browser through Route Handlers under `/dashboard` that attach the token on the server. The tokens live in http-only cookies written only by `src/lib/auth/session.ts` and `src/proxy.ts`.
+- Signed-in pages get the account from `requireAccount()`, inside a `<Suspense>` boundary. Reading cookies outside one is a build error in this Next.js setup, so keep layouts static and push the session read into a component.
+- `src/proxy.ts` is only an optimistic gate and the place where an expired access token is renewed. Authorization is always decided by the service. Add a new signed-in area to its `matcher`.
+- Forms submit to Server Actions and show errors with `useActionState`. Validate in the action before calling the service, map the service's field errors onto the fields, and never send a password back to the browser.
+- Do not show a control for something that does not exist yet. Unbuilt sections are plain text, not links or buttons.
+
+### Design rules
+
+The app uses stock shadcn/ui (the `base-nova` style on Base UI, neutral base color, Geist) in its dark theme (`dark` on `<html>`), and nothing on top of it. These rules apply to every page.
+
+- **Stock shadcn only.** Build from the components in `src/components/ui/` (add more with `npx shadcn@latest add <name>`) and the theme variables in `globals.css` (`background`, `foreground`, `muted-foreground`, `primary`, `border`, `destructive` and the rest). Do not add custom colors, fonts or theme tokens, and do not restyle the generated components. Brand content (a brand's own colors and logo, the sample brand on the landing page) is the only exception.
+- **No boxes.** No cards, bordered panels or tinted section backgrounds. Group with whitespace, headings and `Separator` hairlines. Popovers, dialogs, inputs and tables keep their stock look.
+- **Centered.** No sidebar. Every page sits in the same centered `max-w-5xl` column with `px-6`, set once by the layout; pages do not narrow or widen it.
+- **Banned:** gradients, gradient text, glows, colored shadows, glassmorphism, background patterns or blobs, emoji as icons, pill badges, and looping or decorative animation.
+- **Type.** Sentence case everywhere; no uppercase tracked labels and no italics for emphasis. Weights 400 to 600. Use `tabular-nums` for figures. Icons are lucide, at the size the components give them.
+- **Spacing.** Multiples of 4px.
+- **Motion.** Only what the stock components do, plus named-property transitions (`transition-colors`, `transition-opacity`). No `transition-all` in our own code, no `hover:scale`. `prefers-reduced-motion` must be respected.
+- **Copy.** Plain words that say what the product does. No exclamation marks and no hype words. Headlines, labels and buttons end without a period.
+- **Honesty.** Do not invent prices, customer counts, testimonials, team members or features. Sample data must be plausible and consistent with itself.
+- **Accessibility.** Visible keyboard focus, text contrast of at least 4.5 to 1, real `alt` text or `aria-hidden` on decoration.
+
+## Working rules
+
+- Verify before reporting. Run the tests, the linter and, for anything visible or network-facing, the thing itself. Say plainly what was and was not checked.
+- Keep the README files accurate. When behavior, endpoints, events, configuration or commands change, update the matching README in the same piece of work.
+- Do not create planning or analysis documents unless asked.
+- Ask before destructive actions: dropping volumes or data, rewriting git history, deleting files you did not create.
+- Do not weaken a security rule (token checks, password hashing, role checks, validation) to make something work.

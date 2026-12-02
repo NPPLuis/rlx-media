@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.19.0/.schema/devbox.schema.json",
+  "packages": [
+    "go@1.27",
+    "nodejs@26",
+    "go-migrate@latest"
+  ],
+  "env": {
+    "DATABASE_URL": "postgres://auth:auth@localhost:5433/auth?sslmode=disable",
+    "KAFKA_BROKERS": "localhost:29092",
+    "AUTH_SERVICE_URL": "http://localhost:8081",
+    "BRANDS_SERVICE_URL": "http://localhost:8082",
+    "DESIGNS_SERVICE_URL": "http://localhost:8083",
+    "JWT_SECRET": "dev-only-secret-change-me-0123456789abcdef",
+    "ADMIN_EMAIL": "admin@rlxmedia.local",
+    "ADMIN_PASSWORD": "admin-password"
+  },
+  "shell": {
+    "scripts": {
+      "up": "docker compose up -d --build",
+      "down": "docker compose down",
+      "logs": "docker compose logs -f",
+      "infra": "docker compose up -d kafka auth-db brands-db designs-db",
+      "auth": "cd services/auth && go run ./cmd/auth",
+      "brands": "cd services/brands && DATABASE_URL=postgres://brands:brands@localhost:5435/brands?sslmode=disable STORAGE_DIR=${STORAGE_DIR:-.data} go run ./cmd/brands",
+      "designs": "cd services/designs && DATABASE_URL=postgres://designs:designs@localhost:5436/designs?sslmode=disable go run ./cmd/designs",
+      "web": "cd web && npm install && npm run dev",
+      "test": "(cd services/auth && go vet ./... && go test ./...) && (cd services/brands && go vet ./... && go test ./...) && (cd services/designs && go vet ./... && go test ./...) && (cd tools/seed && go vet ./... && go test ./...)",
+      "test-db": "docker compose up -d --wait auth-db brands-db designs-db && (cd services/auth && TEST_DATABASE_URL=${AUTH_TEST_DATABASE_URL:-postgres://auth:auth@localhost:5433/auth?sslmode=disable} go test -count=1 ./...) && (cd services/brands && TEST_DATABASE_URL=${BRANDS_TEST_DATABASE_URL:-postgres://brands:brands@localhost:5435/brands?sslmode=disable} go test -count=1 ./...) && (cd services/designs && TEST_DATABASE_URL=${DESIGNS_TEST_DATABASE_URL:-postgres://designs:designs@localhost:5436/designs?sslmode=disable} go test -count=1 ./...)",
+      "seed": "cd tools/seed && go run .",
+      "lint": "cd web && npm run lint"
+    }
+  }
+}

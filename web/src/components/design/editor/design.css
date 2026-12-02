@@ -1,0 +1,9 @@
+/* The design editor draws text in Geist under a fixed name, so a document
+   looks the same here and in the files it exports, where the font is
+   embedded under the same name. */
+@font-face {
+  font-family: "Geist Design";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}

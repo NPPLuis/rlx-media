@@ -1,0 +1,131 @@
+import Link from "next/link";
+
+import { Wordmark } from "@/components/site/wordmark";
+import { buttonVariants } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+
+export function Header() {
+  return (
+    <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
+      <Wordmark />
+      <nav className="flex items-center gap-2">
+        <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+          Sign in
+        </Link>
+        <Link href="/register" className={buttonVariants()}>
+          Create account
+        </Link>
+      </nav>
+    </header>
+  );
+}
+
+export function Hero() {
+  return (
+    <section className="mx-auto flex w-full max-w-3xl flex-col items-center px-6 pt-24 pb-16 text-center sm:pt-32">
+      <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">A home for every brand you work on</h1>
+      <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
+        Keep a brand&apos;s logo, colors, description and files in one place, and invite the people who work on it
+        with you
+      </p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Link href="/register" className={buttonVariants({ size: "lg" })}>
+          Create account
+        </Link>
+        <Link href="/login" className={buttonVariants({ size: "lg", variant: "outline" })}>
+          Sign in
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** A sample brand, shown the way the dashboard shows one. */
+const sample = {
+  name: "Atelier Nord",
+  colors: [
+    { name: "Bone", hex: "#E8E6E1" },
+    { name: "Roast", hex: "#8A5A3C" },
+    { name: "Fjord", hex: "#3E5C6B" },
+    { name: "Graphite", hex: "#1C1D1F" },
+  ],
+};
+
+export function SampleBrand() {
+  return (
+    <section aria-label="An example brand" className="mx-auto w-full max-w-3xl px-6 pb-24">
+      <div className="flex flex-col items-center gap-4">
+        <div
+          aria-hidden="true"
+          className="flex size-20 items-center justify-center rounded-2xl bg-[#1C1D1F] text-2xl font-semibold text-[#E8E6E1]"
+        >
+          AN
+        </div>
+        <p className="text-lg font-medium">{sample.name}</p>
+      </div>
+      <ul className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4">
+        {sample.colors.map((color) => (
+          <li key={color.hex} className="flex flex-col items-center gap-3">
+            <span aria-hidden="true" className="h-24 w-full rounded-xl" style={{ backgroundColor: color.hex }} />
+            <span className="text-sm">{color.name}</span>
+            <span className="-mt-2 font-mono text-xs text-muted-foreground">{color.hex}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const holds = [
+  { title: "Name and logo", body: "The mark people recognize, uploaded as PNG, JPEG, WebP or SVG" },
+  { title: "Color scheme", body: "Up to twelve named colors, each with its hex code" },
+  {
+    title: "Description",
+    body: "Written in an editor that works like a document, with headings, lists, quotes and checklists",
+  },
+  { title: "Files", body: "Fonts, photos, guidelines and anything else the brand needs, up to 25 MB each" },
+  { title: "Collaborators", body: "Invite people by email as editors, who can change things, or viewers, who can look" },
+];
+
+export function WhatABrandHolds() {
+  return (
+    <section className="mx-auto w-full max-w-3xl px-6 pb-24">
+      <h2 className="text-center text-2xl font-semibold tracking-tight">What a brand holds</h2>
+      <dl className="mt-10">
+        {holds.map((item, i) => (
+          <div key={item.title}>
+            {i > 0 && <Separator />}
+            <div className="grid gap-1 py-5 sm:grid-cols-[200px_1fr] sm:gap-6">
+              <dt className="font-medium">{item.title}</dt>
+              <dd className="text-muted-foreground">{item.body}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function ComingLater() {
+  return (
+    <section className="mx-auto w-full max-w-3xl px-6 pb-24 text-center">
+      <h2 className="text-2xl font-semibold tracking-tight">Planned next</h2>
+      <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
+        A video editor, an illustration editor and generative AI that work from the brand you saved. None of them
+        are available yet
+      </p>
+    </section>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="mx-auto w-full max-w-5xl px-6">
+      <Separator />
+      <div className="flex flex-col items-center justify-between gap-2 py-8 text-sm text-muted-foreground sm:flex-row">
+        <span>rlx media</span>
+        <span>Brands, their files and the people who work on them</span>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,63 @@
+# web
+
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, profiles, account settings and the admin area.
+
+### Profiles
+
+`/u/[id]` is a member's profile, open to visitors too: picture, name, bio, join date, follower and following counts, and the followers and following lists (`?list=following`, `?page=2`). The button next to the name follows, asks to follow a private profile, withdraws a pending request or unfollows; visitors get a link to sign in, and the owner a link to account settings. A private profile shows only the name, picture and counts until the viewer's request is accepted. On their own private profile the owner also sees the requests waiting on them (`?list=requests`) to accept or decline, and can remove followers. The account menu links to your own profile. The rules for what to show are in `src/lib/auth/profiles.ts`, with unit tests.
+
+### Admin area
+
+`/dashboard/admin` lists every account for administrators, 25 per page: search by name or email (`?q=`), filter by role (`?role=member` or `admin`) and sort by join date, name or email (`?sort=`, the values the auth service accepts). Each row links to the profile and has a role menu and a delete button that asks first. An administrator's own row has neither; they change their own account from account settings. The service refuses to demote or delete the last administrator, and the page shows its message. The account menu shows the Users link only to administrators, and members get a 404 for the page; the auth service checks the role on every call anyway. The query rules are in `src/lib/auth/admin.ts`, with unit tests.
+
+Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
+
+Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen.
+
+### Files
+
+`/dashboard/brands/[id]/files` is the brand's media library. It opens at the top of the library with its folders first, then its files, 20 files per page; a folder opens with `?folder=<id>` and breadcrumbs lead back up. Searching by file name (`?q=`) or filtering by type (`?type=image`, `video`, `audio`, `document`, `other`), tag (`?tag=`) or the person who added the file (`?author=<account id>`) covers the whole library and shows each file's folder; `?sort=` takes the file sorts the brands service accepts. All of it lives in the URL, and changing a filter starts again at page one. A file's tags link to that tag's filter.
+
+Editors and owners upload into the folder they are in, create folders there, and use each row's menu to rename, move or delete a file and to add or remove its tags, or to rename, move or delete a folder. A folder can only be deleted once it is empty, and a folder cannot be moved into itself or a folder inside it. Viewers browse, search and download. The query rules, the folder tree and the name and tag checks are in `src/lib/brands/library.ts`, with unit tests, and the Server Actions in `src/app/dashboard/brands/library-actions.ts`.
+
+### The Design editor
+
+A vector editor drawn as SVG with no canvas library. The code is in `src/components/design/editor/`, and the document model and geometry are in `src/lib/design/scene.ts`, which has unit tests (`npm test`).
+
+- **Tools:** select (V), hand (H or hold space), rectangle (R), ellipse (O), line (L), pen (P: click for corners, drag for curves, click the first point to close, Enter to finish), text (T), and images from the brand's files (I).
+- **Editing:** move with snapping to the artboard and other layers (hold Alt to skip it), resize from eight handles (Shift keeps proportions), rotate from the top handle (Shift steps by 15°), align, nudge with the arrows, duplicate, copy, cut and paste, bring forward and back, undo and redo.
+- **Layers:** rename, hide, lock and drag to reorder.
+- **Properties:** position, size, rotation, opacity, fill and stroke from the brand's colors or any hex code, corner radius, and font, weight, size, line height and alignment for text.
+- **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
+- **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
+
+It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
+
+## Running it
+
+From the repository root:
+
+```sh
+devbox run infra    # Kafka and the databases
+devbox run auth     # auth service on :8081
+devbox run brands   # brands service on :8082
+devbox run designs  # designs service on :8083
+devbox run web      # this app on :3000
+```
+
+## Configuration
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `AUTH_SERVICE_URL` | `http://localhost:8081` | Where the auth service is. |
+| `BRANDS_SERVICE_URL` | `http://localhost:8082` | Where the brands service is. |
+| `DESIGNS_SERVICE_URL` | `http://localhost:8083` | Where the designs service is. |
+| `SESSION_COOKIE_SECURE` | `true` in production | Set to `false` to serve the session cookies over plain http. |
+
+## How it talks to the backend
+
+The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile pages, which visitors see too. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos and file downloads go through the Route Handlers under `src/app/dashboard/brands/[id]/`, which attach the token on the server and pass the file on with the service's safety headers.
+
+Uploads go through Server Actions, whose body limit is raised to 26 MB in `next.config.ts` for files of up to 25 MB.
+
+The Geist font ships with the app in `src/app/fonts/` (with its SIL Open Font License) and is loaded with `next/font/local`, so building the image does not need to reach Google Fonts.

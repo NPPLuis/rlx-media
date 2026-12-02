@@ -1,0 +1,1 @@
+ALTER TABLE designs DROP COLUMN IF EXISTS template_id;
