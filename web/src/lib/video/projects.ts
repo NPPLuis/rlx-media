@@ -22,19 +22,36 @@ function side(value: string) {
   return Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE && n % 2 === 0 ? n : null;
 }
 
-/** The same rules as the video service: a name, even sides from 16 to 4096, a known frame rate. */
-export function checkProject(input: ProjectInput): { values: ProjectValues } | { fields: Record<string, string> } {
-  const name = input.name.trim();
+export type FrameInput = Omit<ProjectInput, "name">;
+export type Frame = Omit<ProjectValues, "name">;
+
+/** The frame size and rate, by the video service's rules: even sides from 16 to 4096, a known frame rate. */
+export function checkFrame(input: FrameInput): { values: Frame } | { fields: Record<string, string> } {
   const width = side(input.width);
   const height = side(input.height);
   const fps = Number(input.fps);
   const fields: Record<string, string> = {};
-  if (!name) fields.name = "Enter a name";
-  else if (name.length > 100) fields.name = "Name must be at most 100 characters";
   const sideRule = `an even whole number from ${MIN_SIDE} to ${MAX_SIDE}`;
   if (width === null) fields.width = `Width must be ${sideRule}`;
   if (height === null) fields.height = `Height must be ${sideRule}`;
   if (!(frameRates as readonly number[]).includes(fps)) fields.fps = "Choose a frame rate";
   if (width === null || height === null || Object.keys(fields).length > 0) return { fields };
-  return { values: { name, width, height, fps } };
+  return { values: { width, height, fps } };
+}
+
+/** The same rules as the video service: a name, and a frame `checkFrame` accepts. */
+export function checkProject(input: ProjectInput): { values: ProjectValues } | { fields: Record<string, string> } {
+  const name = input.name.trim();
+  const fields: Record<string, string> = {};
+  if (!name) fields.name = "Enter a name";
+  else if (name.length > 100) fields.name = "Name must be at most 100 characters";
+  const frame = checkFrame(input);
+  if ("fields" in frame) Object.assign(fields, frame.fields);
+  if ("fields" in frame || Object.keys(fields).length > 0) return { fields };
+  return { values: { name, ...frame.values } };
+}
+
+/** The ID of the format with this size, or "custom". */
+export function formatFor(width: number, height: number): string {
+  return videoFormats.find((f) => f.width === width && f.height === height)?.id ?? "custom";
 }

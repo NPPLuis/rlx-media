@@ -40,6 +40,7 @@ import {
   formatTime,
   joinItems,
   joinPair,
+  missingClips,
   moveItem,
   readTimeline,
   removeItems,
@@ -57,11 +58,14 @@ import {
   type Timeline,
   type TrackKind,
 } from "@/lib/video/timeline";
+import type { Frame } from "@/lib/video/projects";
 import { cn } from "@/lib/utils";
 
 import { ClipPanel } from "./clip-panel";
+import { FrameSettings } from "./frame-settings";
 import { useHistory } from "./history";
 import { MediaPanel } from "./media-panel";
+import { MissingClips } from "./missing-clips";
 import { Preview, type TextMove } from "./preview";
 import { Shortcuts } from "./shortcuts";
 import { TextPanel, type LiveEdit } from "./text-panel";
@@ -93,6 +97,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   const [notice, setNotice] = useState("");
   const [save, setSave] = useState<SaveState>({ status: "saved" });
   const [scale, setScale] = useState(DEFAULT_ZOOM);
+  const [frameSize, setFrame] = useState<Frame>({ width: project.width, height: project.height, fps: project.fps });
 
   const total = duration(timeline);
   // Undo can take the selected item away.
@@ -106,6 +111,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     for (const t of timeline.tracks) for (const i of t.items) if (i.type === "clip") ids.add(i.resource_id);
     return ids;
   }, [media, timeline]);
+  const missing = useMemo(() => missingClips(timeline, available), [timeline, available]);
 
   // Playback ------------------------------------------------------------------------
 
@@ -154,7 +160,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
 
   // File lengths for trimming; a file that is gone or unknown has none.
   const lengths = useMemo(() => new Map((media ?? []).map((m) => [m.id, m.duration_ms])), [media]);
-  const frame = 1000 / project.fps;
+  const frame = 1000 / frameSize.fps;
 
   const commitTimeline = useCallback(
     (update: (t: Timeline) => Timeline | { error: string }, select?: (t: Timeline) => string | null) => {
@@ -286,7 +292,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     const t = history.current.current;
     const found = selected ? findItem(t, selected) : null;
     const trackId = found?.track.kind === "text" ? found.track.id : undefined;
-    const result = addText(t, timeRef.current, project.height, trackId);
+    const result = addText(t, timeRef.current, frameSize.height, trackId);
     if ("error" in result) {
       setNotice(result.error);
       return;
@@ -294,7 +300,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     setNotice("");
     history.commit(() => result.timeline);
     setSelected(result.item.id);
-  }, [history, project.height, selected]);
+  }, [history, frameSize.height, selected]);
 
   const changeText = useCallback(
     (change: TextChange) => {
@@ -331,6 +337,19 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
       history.preview((t) => updateText(t, move.id, { x: move.x, y: move.y }));
     },
     [history, readOnly],
+  );
+
+  const removeMissing = useCallback(() => {
+    history.commit((t) => removeItems(t, missingClips(t, available).map((m) => m.item.id)));
+    setSelected(null);
+  }, [available, history]);
+
+  const showClip = useCallback(
+    (item: { id: string; start: number }) => {
+      setSelected(item.id);
+      seek(item.start);
+    },
+    [seek],
   );
 
   const remove = useCallback(() => {
@@ -380,7 +399,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   // Saving ---------------------------------------------------------------------------
 
   const version = useRef(project.version);
-  const saved = useRef({ timeline: initial, name: project.name });
+  const saved = useRef({ timeline: initial, name: project.name, frame: { width: project.width, height: project.height, fps: project.fps } });
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [retry, setRetry] = useState(0);
@@ -395,6 +414,8 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     const change: Parameters<typeof saveProject>[2] = {};
     if (currentTimeline !== last.timeline) change.document = currentTimeline as unknown as Record<string, unknown>;
     if (currentName && currentName !== last.name) change.name = currentName;
+    const currentFrame = frameSize;
+    if (!sameFrame(currentFrame, last.frame)) Object.assign(change, currentFrame);
     if (Object.keys(change).length === 0) {
       setSave({ status: "saved" });
       return true;
@@ -405,7 +426,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     inFlight.current = false;
     if (result.ok) {
       version.current = result.version;
-      saved.current = { timeline: currentTimeline, name: change.name ?? last.name };
+      saved.current = { timeline: currentTimeline, name: change.name ?? last.name, frame: currentFrame };
       const stillChanged = latest.current !== currentTimeline;
       setSave({ status: stillChanged ? "unsaved" : "saved" });
       return !stillChanged;
@@ -416,18 +437,18 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     // A refused timeline is sent again only once it changes.
     if (result.reason === "unreachable") timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
     return false;
-  }, [latest, name, project.id, readOnly]);
+  }, [frameSize, latest, name, project.id, readOnly]);
 
   useEffect(() => {
     if (readOnly || save.blocked) return;
     const nameChanged = name.trim() !== "" && name.trim() !== saved.current.name;
     // Undo can lead back to what is saved; flushing then just says so.
-    const changed = timeline !== saved.current.timeline || nameChanged;
+    const changed = timeline !== saved.current.timeline || nameChanged || !sameFrame(frameSize, saved.current.frame);
     if (changed) setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), changed ? SAVE_DELAY : 0);
     return () => clearTimeout(timer.current);
-  }, [timeline, name, flush, readOnly, save.blocked, retry]);
+  }, [timeline, name, frameSize, flush, readOnly, save.blocked, retry]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -443,7 +464,9 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   // Layout ---------------------------------------------------------------------------
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
+    // On a phone the page scrolls: the preview stays on top, the timeline comes
+    // next and the panels last. From lg up everything fits the window.
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
         <Link
           href={`/video/${brand.id}`}
@@ -486,23 +509,25 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="h-[36dvh] min-h-40 shrink-0 bg-muted/30 p-4 lg:h-auto lg:min-w-0 lg:flex-1">
-          <Preview
-            brandId={brand.id}
-            timeline={timeline}
-            width={project.width}
-            height={project.height}
-            time={time}
-            playing={playing}
-            available={available}
-            selected={selected}
-            editable={!readOnly}
-            onSelect={setSelected}
-            onTextMove={moveText}
-          />
+      <div className="contents lg:order-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-row">
+        <div className="sticky top-0 z-30 order-1 h-[36dvh] min-h-40 shrink-0 bg-background lg:static lg:h-auto lg:min-w-0 lg:flex-1">
+          <div className="size-full bg-muted/30 p-4">
+            <Preview
+              brandId={brand.id}
+              timeline={timeline}
+              width={frameSize.width}
+              height={frameSize.height}
+              time={time}
+              playing={playing}
+              available={available}
+              selected={selected}
+              editable={!readOnly}
+              onSelect={setSelected}
+              onTextMove={moveText}
+            />
+          </div>
         </div>
-        <aside aria-label="Project and files" className="flex min-h-0 flex-1 flex-col border-t lg:w-80 lg:flex-none lg:border-t-0 lg:border-l">
+        <aside aria-label="Project and files" className="order-3 flex flex-col border-t pb-4 lg:min-h-0 lg:w-80 lg:flex-none lg:border-t-0 lg:border-l lg:pb-0">
           <div className="flex flex-col gap-2 px-4 pt-4">
             <Label htmlFor="project-name" className="text-xs font-medium text-muted-foreground">
               Name
@@ -515,9 +540,12 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               aria-invalid={name.trim() === "" ? true : undefined}
               onChange={(e) => setName(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {project.width} × {project.height}, {project.fps} frames per second
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {frameSize.width} × {frameSize.height}, {frameSize.fps} frames per second
+              </p>
+              {!readOnly && <FrameSettings frame={frameSize} onApply={setFrame} />}
+            </div>
           </div>
           <Separator className="mt-4" />
           {selectedItem?.item.type === "text" ? (
@@ -540,12 +568,15 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               onClose={() => setSelected(null)}
             />
           ) : (
-            <MediaPanel brandId={brand.id} media={media} onMedia={setMedia} onAdd={add} readOnly={readOnly} />
+            <>
+              <MissingClips clips={missing} readOnly={readOnly} onSelect={showClip} onRemoveAll={removeMissing} />
+              <MediaPanel brandId={brand.id} media={media} onMedia={setMedia} onAdd={add} readOnly={readOnly} />
+            </>
           )}
         </aside>
       </div>
 
-      <section aria-label="Timeline" className="flex max-h-[45dvh] shrink-0 flex-col border-t">
+      <section aria-label="Timeline" className="order-2 flex shrink-0 flex-col border-t lg:max-h-[45dvh]">
         <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
           <Button
             variant="ghost"
@@ -649,4 +680,8 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
       </section>
     </div>
   );
+}
+
+function sameFrame(a: Frame, b: Frame) {
+  return a.width === b.width && a.height === b.height && a.fps === b.fps;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { formatTime, rulerStep, type Item, type Timeline } from "@/lib/video/timeline";
 import { cn } from "@/lib/utils";
@@ -78,6 +78,15 @@ export function TimelineView({ timeline, time, scale, selected, names, available
     target.addEventListener("pointercancel", up);
   };
 
+  // On a touch screen a finger on an empty lane pans the timeline, so a tap
+  // moves the playhead instead of a press. The ruler scrubs for every pointer.
+  const pointerType = useRef("mouse");
+  const tapLane = (event: ReactMouseEvent<HTMLElement>) => {
+    if (pointerType.current !== "touch" || event.target !== event.currentTarget) return;
+    onSelect(null);
+    onSeek(timeAt(event.clientX));
+  };
+
   // Item drags read the latest scale and callbacks through a ref, so the
   // memoised items do not re-render on every frame of playback.
   const live = useRef({ scale, editable, onGesture, onSelect });
@@ -153,10 +162,12 @@ export function TimelineView({ timeline, time, scale, selected, names, available
             </div>
             <div
               data-track={track.id}
-              className={cn("relative h-14 shrink-0 touch-none", track.hidden && "opacity-50")}
+              className={cn("relative h-14 shrink-0 touch-pan-x touch-pan-y", track.hidden && "opacity-50")}
               style={{ width }}
+              onClick={tapLane}
               onPointerDown={(e) => {
-                if (e.target !== e.currentTarget) return;
+                pointerType.current = e.pointerType;
+                if (e.target !== e.currentTarget || e.pointerType === "touch") return;
                 onSelect(null);
                 scrub(e);
               }}
@@ -230,10 +241,15 @@ const TimelineItem = memo(function TimelineItem({
       aria-pressed={selected}
       aria-label={`${label}, ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${transition ? `, ${transition.kind} in over ${formatTime(transition.duration, true)}` : ""}${missing ? ", the file is missing" : ""}`}
       onClick={() => onSelect(item.id)}
-      onPointerDown={(e) => onPress(e, item.id, "move")}
+      onPointerDown={(e) => {
+        // A finger on an item that is not selected pans the timeline; a tap selects it, and then it can be dragged.
+        if (e.pointerType === "touch" && !selected) return;
+        onPress(e, item.id, "move");
+      }}
       className={cn(
-        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 touch-none flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
         editable && "cursor-grab active:cursor-grabbing",
+        editable && selected ? "touch-none" : "touch-pan-x touch-pan-y",
         selected && "ring-2 ring-foreground",
         missing && "text-destructive",
       )}
@@ -254,18 +270,22 @@ const TimelineItem = memo(function TimelineItem({
           <span
             aria-hidden="true"
             className={cn(
-              "absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
+              "absolute inset-y-0 left-0 w-2 cursor-ew-resize pointer-coarse:w-4 bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
               selected && "opacity-100",
             )}
-            onPointerDown={(e) => onPress(e, item.id, "start")}
+            onPointerDown={(e) => {
+              if (e.pointerType !== "touch" || selected) onPress(e, item.id, "start");
+            }}
           />
           <span
             aria-hidden="true"
             className={cn(
-              "absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
+              "absolute inset-y-0 right-0 w-2 cursor-ew-resize pointer-coarse:w-4 bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
               selected && "opacity-100",
             )}
-            onPointerDown={(e) => onPress(e, item.id, "end")}
+            onPointerDown={(e) => {
+              if (e.pointerType !== "touch" || selected) onPress(e, item.id, "end");
+            }}
           />
         </>
       )}

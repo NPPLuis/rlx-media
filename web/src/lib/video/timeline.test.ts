@@ -20,6 +20,7 @@ import {
   formatTime,
   joinItems,
   joinPair,
+  missingClips,
   moveItem,
   nearestSlot,
   readTimeline,
@@ -186,6 +187,28 @@ describe("removeItems and transitions", () => {
     const items = fixTransitions([clip("a", 0, 300), clip("b", 300, 1300, { transition: { kind: "wipe", duration: 500 } }), clip("c", 2000, 2200, { transition: { kind: "fade", duration: 300 } })]);
     assert.equal((items[1] as Clip).transition, undefined);
     assert.equal((items[2] as Clip).transition, undefined);
+  });
+});
+
+describe("missingClips", () => {
+  const t: Timeline = {
+    tracks: [
+      { id: "t", kind: "text", name: "Text", items: [] },
+      { id: "v", kind: "video", name: "Video", items: [clip("a", 0, 2000), clip("b", 3000, 4000, { resource_id: "gone" })] },
+      { id: "s", kind: "audio", name: "Audio", items: [clip("c", 0, 5000, { resource_id: "gone2", media: "audio" }), clip("d", 5000, 6000, { resource_id: "a1", media: "audio" })] },
+    ],
+  };
+  it("lists clips whose file is gone, by start", () => {
+    assert.deepEqual(
+      missingClips(t, new Set(["v1", "a1"])).map((m) => [m.track.id, m.item.id]),
+      [
+        ["s", "c"],
+        ["v", "b"],
+      ],
+    );
+  });
+  it("is empty when every file is there", () => {
+    assert.deepEqual(missingClips(t, new Set(["v1", "a1", "gone", "gone2"])), []);
   });
 });
 
