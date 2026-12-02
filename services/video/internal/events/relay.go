@@ -75,20 +75,24 @@ func (r *Relay) Run(ctx context.Context) {
 	}
 }
 
-// ensureTopic creates the topic with the broker's default partition count
-// and replication factor, unless it already exists.
+// ensureTopic creates the topics with the broker's default partition count
+// and replication factor, unless they already exist.
 func (r *Relay) ensureTopic(ctx context.Context) error {
 	if r.hasTopic {
 		return nil
 	}
-	resp, err := r.client.CreateTopics(ctx, &kafka.CreateTopicsRequest{
-		Topics: []kafka.TopicConfig{{Topic: TopicProjects, NumPartitions: -1, ReplicationFactor: -1}},
-	})
+	configs := make([]kafka.TopicConfig, len(Topics))
+	for i, topic := range Topics {
+		configs[i] = kafka.TopicConfig{Topic: topic, NumPartitions: -1, ReplicationFactor: -1}
+	}
+	resp, err := r.client.CreateTopics(ctx, &kafka.CreateTopicsRequest{Topics: configs})
 	if err != nil {
 		return err
 	}
-	if err := resp.Errors[TopicProjects]; err != nil && !errors.Is(err, kafka.TopicAlreadyExists) {
-		return err
+	for _, topic := range Topics {
+		if err := resp.Errors[topic]; err != nil && !errors.Is(err, kafka.TopicAlreadyExists) {
+			return err
+		}
 	}
 	r.hasTopic = true
 	return nil

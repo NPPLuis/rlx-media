@@ -72,6 +72,53 @@ type Media struct {
 // TableName keeps GORM from pluralizing the table name.
 func (Media) TableName() string { return "media" }
 
+// Statuses of an export, in the order they are reached.
+const (
+	ExportWaiting   = "waiting"
+	ExportQueued    = "queued"
+	ExportRendering = "rendering"
+	ExportDone      = "done"
+	ExportFailed    = "failed"
+)
+
+// Export is one render of a project to an MP4 file. It keeps the project as
+// it was when the export was asked for.
+type Export struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ProjectID uuid.UUID `gorm:"type:uuid"`
+	BrandID   uuid.UUID `gorm:"type:uuid"`
+	Name      string
+	Width     int
+	Height    int
+	FPS       int `gorm:"column:fps"`
+	// Duration is the length of the video in milliseconds.
+	Duration       int64
+	Document       json.RawMessage `gorm:"type:jsonb"`
+	ProjectVersion int
+	Status         string
+	// Progress is how much of the video is rendered, from 0 to 1.
+	Progress float64
+	// Error says why a failed export failed, for the person who asked.
+	Error     *string
+	SizeBytes *int64
+	// ResourceID is the brands file the result was saved as.
+	ResourceID *uuid.UUID `gorm:"type:uuid"`
+	CreatedBy  uuid.UUID  `gorm:"type:uuid"`
+	CreatedAt  time.Time
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+}
+
+// ExportSource is a file an export needs. ReceivedAt is set once the web app
+// handed it over.
+type ExportSource struct {
+	ExportID   uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ResourceID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	SizeBytes  int64
+	HasAudio   bool
+	ReceivedAt *time.Time
+}
+
 // ProcessedEvent records an event a consumer group handled, so a redelivery
 // is ignored. Each group keeps its own record.
 type ProcessedEvent struct {

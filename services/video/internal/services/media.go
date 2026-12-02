@@ -75,6 +75,10 @@ func (s *MediaSync) HandleBrandEvent(ctx context.Context, event events.Incoming)
 			if err := json.Unmarshal(event.Data, &data); err != nil || data.ResourceID == uuid.Nil {
 				return fmt.Errorf("%w: resource ID is missing", events.ErrMalformed)
 			}
+			// An export saved as this file can be saved again.
+			if err := tx.Exports.ForgetResource(ctx, data.ResourceID); err != nil {
+				return err
+			}
 			return tx.Media.Delete(ctx, data.ResourceID)
 		case events.TypeBrandDeleted:
 			var data events.BrandDeletedData

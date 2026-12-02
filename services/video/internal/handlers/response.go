@@ -71,6 +71,20 @@ func fail(c *gin.Context, err error) {
 		respondInvalid(c, map[string]string{"document": "breaks the timeline rules"})
 	case errors.Is(err, services.ErrVersionConflict):
 		respondError(c, http.StatusConflict, "version_conflict", err.Error())
+	case errors.Is(err, services.ErrExportNotFound):
+		respondError(c, http.StatusNotFound, "export_not_found", err.Error())
+	case errors.Is(err, services.ErrSourceNotFound):
+		respondError(c, http.StatusNotFound, "source_not_found", err.Error())
+	case errors.Is(err, services.ErrExportUnfinished):
+		respondError(c, http.StatusConflict, "export_in_progress", err.Error())
+	case errors.Is(err, services.ErrExportNotWaiting):
+		respondError(c, http.StatusConflict, "export_not_waiting", err.Error())
+	case errors.Is(err, services.ErrExportNotDone):
+		respondError(c, http.StatusConflict, "export_not_done", err.Error())
+	case errors.Is(err, services.ErrAlreadySaved):
+		respondError(c, http.StatusConflict, "already_saved", err.Error())
+	case errors.Is(err, services.ErrSourceSize):
+		respondInvalid(c, map[string]string{"file": "is not the size the brands service announced"})
 	default:
 		slog.Error("request failed", "method", c.Request.Method, "path", c.FullPath(), "error", err)
 		respondError(c, http.StatusInternalServerError, "internal_error", "something went wrong")
