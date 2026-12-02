@@ -171,7 +171,7 @@ Every item has an `id` (same rule as a track's), a `type`, a `start` and an `end
 | `transition` | Video tracks only, optional. How the clip comes in: `{"kind", "duration"}`. |
 | `fade_in`, `fade_out` | Audio tracks only, optional. Together no longer than the clip. |
 
-A transition's `kind` is `fade`, `dissolve`, `wipe` or `slide`, and its `duration` is 100 to 5000 and no longer than the clip. It covers the start of the clip. A `fade` comes in from what is below the track (black on the lowest one) and can go anywhere. The others come from the previous clip on the same track, which must end exactly where this one starts and be at least as long as the transition.
+A transition's `kind` is `fade`, `dissolve`, `wipe` or `slide`, and its `duration` is 100 to 5000 and no longer than the clip. It covers the start of the clip. A `fade` comes in from what is below the track (black on the lowest one) and can go anywhere. The others come from the previous clip on the same track, which must end exactly where this one starts and be at least as long as the transition; the web editor draws them over that clip's last frame. A `dissolve` raises the clip's opacity, a `wipe` uncovers it from left to right and a `slide` pushes the previous clip out to the left.
 
 **Texts** (`"type": "text"`, on text tracks):
 
