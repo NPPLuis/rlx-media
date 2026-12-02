@@ -17,12 +17,13 @@ const maxBodyBytes = maxDocumentBytes + 64<<10
 // Handler serves the video API.
 type Handler struct {
 	projects *services.ProjectService
+	media    *services.MediaService
 	tokens   *services.TokenVerifier
 }
 
 // New builds the handler.
-func New(projects *services.ProjectService, tokens *services.TokenVerifier) *Handler {
-	return &Handler{projects: projects, tokens: tokens}
+func New(projects *services.ProjectService, media *services.MediaService, tokens *services.TokenVerifier) *Handler {
+	return &Handler{projects: projects, media: media, tokens: tokens}
 }
 
 // Router returns the routes. Everything but the health check needs a token.
@@ -40,6 +41,7 @@ func (h *Handler) Router() *gin.Engine {
 	api := r.Group("", h.authenticate)
 	api.GET("/brands/:brandId/projects", h.listProjects)
 	api.POST("/brands/:brandId/projects", h.createProject)
+	api.GET("/brands/:brandId/media", h.listMedia)
 	api.GET("/projects/:id", h.getProject)
 	api.PATCH("/projects/:id", h.updateProject)
 	api.DELETE("/projects/:id", h.deleteProject)

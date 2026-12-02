@@ -64,12 +64,39 @@ func TestApplyUpdate(t *testing.T) {
 }
 
 func TestCheckDocument(t *testing.T) {
-	if d, err := checkDocument(json.RawMessage(storedTimeline)); err != nil || d != 4000 {
+	if doc, d, err := checkDocument(json.RawMessage(storedTimeline)); err != nil || d != 4000 || len(doc.Tracks) != 1 {
 		t.Fatalf("duration %d, err %v", d, err)
 	}
-	_, err := checkDocument(json.RawMessage(`{"tracks":[{"id":"main","kind":"video","name":"Main","items":[{"id":"a","type":"clip","resource_id":"01a22700-3c1e-7b45-9d0a-6f2e8c1b4a77","media":"video","start":5000,"end":4000}]}]}`))
+	_, _, err := checkDocument(json.RawMessage(`{"tracks":[{"id":"main","kind":"video","name":"Main","items":[{"id":"a","type":"clip","resource_id":"01a22700-3c1e-7b45-9d0a-6f2e8c1b4a77","media":"video","start":5000,"end":4000}]}]}`))
 	var invalid *DocumentError
 	if !errors.Is(err, ErrInvalidDocument) || !errors.As(err, &invalid) || invalid.Fields["document.tracks[0].items[0].end"] != "must be after start" {
 		t.Fatalf("err = %v (%+v)", err, invalid)
+	}
+}
+
+func TestMediaKind(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        string
+	}{
+		{"video/mp4", models.MediaVideo},
+		{"video/quicktime", models.MediaVideo},
+		{"video/webm", models.MediaVideo},
+		{"audio/mpeg", models.MediaAudio},
+		{"audio/mp4", models.MediaAudio},
+		{"application/ogg", models.MediaAudio},
+		{"image/png", models.MediaImage},
+		{"image/jpeg", models.MediaImage},
+		{"text/plain; charset=utf-8", ""},
+		{"image/svg+xml", ""},
+		{"image/svg+xml; charset=utf-8", ""},
+		{"application/pdf", ""},
+		{"", ""},
+		{"not a type", ""},
+	}
+	for _, tt := range tests {
+		if got := MediaKind(tt.contentType); got != tt.want {
+			t.Errorf("MediaKind(%q) = %q, want %q", tt.contentType, got, tt.want)
+		}
 	}
 }

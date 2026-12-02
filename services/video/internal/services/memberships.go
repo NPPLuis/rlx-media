@@ -28,7 +28,7 @@ func NewMembershipSync(store *repositories.Store) *MembershipSync {
 // in the same transaction as the change, and a recorded ID is skipped.
 func (s *MembershipSync) HandleBrandEvent(ctx context.Context, event events.Incoming) error {
 	return s.store.Transaction(ctx, func(tx *repositories.Store) error {
-		fresh, err := tx.Processed.Record(ctx, event.ID, time.Now().UTC())
+		fresh, err := tx.Processed.Record(ctx, events.GroupMembers, event.ID, time.Now().UTC())
 		if err != nil || !fresh {
 			return err
 		}

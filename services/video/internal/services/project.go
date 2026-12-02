@@ -63,7 +63,7 @@ func (s *ProjectService) Create(ctx context.Context, caller Caller, brandID uuid
 	if len(document) == 0 {
 		document = timeline.Empty
 	}
-	duration, err := checkDocument(document)
+	doc, duration, err := checkDocument(document)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +95,9 @@ func (s *ProjectService) Create(ctx context.Context, caller Caller, brandID uuid
 		if _, err := access(ctx, tx, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
 			return err
 		}
+		if err := checkSources(ctx, tx, brandID, doc); err != nil {
+			return err
+		}
 		if err := tx.Projects.Create(ctx, project); err != nil {
 			return err
 		}
@@ -122,10 +125,11 @@ func (s *ProjectService) Get(ctx context.Context, caller Caller, id uuid.UUID) (
 // A change that leaves the project as it was keeps its version and emits
 // nothing, so an autosave of an unchanged timeline is free.
 func (s *ProjectService) Update(ctx context.Context, caller Caller, id uuid.UUID, in ProjectUpdate) (*models.Project, error) {
+	var doc *timeline.Document
 	var duration int64
 	if in.Document != nil {
 		var err error
-		if duration, err = checkDocument(*in.Document); err != nil {
+		if doc, duration, err = checkDocument(*in.Document); err != nil {
 			return nil, err
 		}
 	}
@@ -140,9 +144,24 @@ func (s *ProjectService) Update(ctx context.Context, caller Caller, id uuid.UUID
 		if project.Version != in.Version {
 			return ErrVersionConflict
 		}
+		before := project.Document
 		changed, err := applyUpdate(project, in, duration)
 		if err != nil || !changed {
 			return err
+		}
+		// Only a changed timeline is checked against the files, so a file
+		// deleted since the last save does not block a rename or an
+		// unchanged autosave.
+		if doc != nil {
+			same, err := sameJSON(before, *in.Document)
+			if err != nil {
+				return err
+			}
+			if !same {
+				if err := checkSources(ctx, tx, project.BrandID, doc); err != nil {
+					return err
+				}
+			}
 		}
 		project.Version++
 		project.UpdatedBy = caller.ID
@@ -178,14 +197,14 @@ func (s *ProjectService) Delete(ctx context.Context, caller Caller, id uuid.UUID
 	})
 }
 
-// checkDocument applies the timeline rules and returns the timeline's
-// length.
-func checkDocument(raw json.RawMessage) (int64, error) {
-	_, duration, problems := timeline.Parse(raw)
+// checkDocument applies the timeline rules and returns the timeline and its
+// length. The files the clips use are checked by checkSources.
+func checkDocument(raw json.RawMessage) (*timeline.Document, int64, error) {
+	doc, duration, problems := timeline.Parse(raw)
 	if problems != nil {
-		return 0, &DocumentError{Fields: problems}
+		return nil, 0, &DocumentError{Fields: problems}
 	}
-	return duration, nil
+	return doc, duration, nil
 }
 
 // applyUpdate writes the set fields onto the project and reports whether

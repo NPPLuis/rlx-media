@@ -42,8 +42,40 @@ type BrandMember struct {
 	Role    string
 }
 
-// ProcessedEvent records a consumed event so a redelivery is ignored.
+// Kinds of media a brand file can be.
+const (
+	MediaVideo = "video"
+	MediaAudio = "audio"
+	MediaImage = "image"
+)
+
+// Media is the local copy of a video, audio or image file in a brand's media
+// library, as the brands service announced it. The details are what FFprobe
+// found there; they are nil when the file was not probed.
+type Media struct {
+	ResourceID   uuid.UUID `gorm:"type:uuid;primaryKey"`
+	BrandID      uuid.UUID `gorm:"type:uuid"`
+	Name         string
+	ContentType  string
+	Kind         string
+	SizeBytes    int64
+	DurationMS   *int64 `gorm:"column:duration_ms"`
+	Width        *int
+	Height       *int
+	HasVideo     *bool
+	HasAudio     *bool
+	HasThumbnail bool
+	AddedAt      time.Time
+	UpdatedAt    time.Time
+}
+
+// TableName keeps GORM from pluralizing the table name.
+func (Media) TableName() string { return "media" }
+
+// ProcessedEvent records an event a consumer group handled, so a redelivery
+// is ignored. Each group keeps its own record.
 type ProcessedEvent struct {
+	Consumer    string    `gorm:"primaryKey"`
 	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
 	ProcessedAt time.Time
 }
