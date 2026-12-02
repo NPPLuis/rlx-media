@@ -12,6 +12,7 @@ Designs for rlx media: the documents of the design editor, each made for one bra
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the brand events. |
 | `internal/models` | Database records. |
+| `internal/database/databasetest` | Gives tests a fresh, migrated PostgreSQL database. |
 | `migrations` | SQL migrations, embedded in the binary and applied at startup. |
 
 ## Access
@@ -111,6 +112,16 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `PORT` | `8083` | HTTP port. |
 
 `devbox run designs` runs the service on the host against the `designs-db` container (`localhost:5436`).
+
+## Tests
+
+`go test ./...` runs the unit tests. The tests of designs, access per role, versioned saves, listings, the outbox, the brand events (a redelivered event ID is ignored) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+
+```sh
+devbox run test-db
+```
+
+This starts the databases from `docker-compose.yml` and runs every service's tests against its own one. Each test creates its own database next to the `designs` one (`designs_test_<random>`), applies the migrations and drops it at the end, so the development data is never touched. Set `DESIGNS_TEST_DATABASE_URL` to point the script at another server; any PostgreSQL role with the `CREATEDB` privilege works.
 
 ## Migrations
 

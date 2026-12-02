@@ -13,6 +13,7 @@ Brands for rlx media: each brand has a name, a logo, a color scheme, a short des
 | `internal/storage` | Uploaded files on disk. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the auth events. |
 | `internal/models` | Database records. |
+| `internal/database/databasetest` | Gives tests a fresh, migrated PostgreSQL database. |
 | `migrations` | SQL migrations, embedded in the binary and applied at startup. |
 
 ## Access
@@ -136,6 +137,16 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `MAX_LOGO_BYTES` | `5242880` (5 MiB) | Largest logo. |
 
 In Docker the files live in the `brands-files` volume, mounted at `/data`. `devbox run brands` runs the service on the host against the `brands-db` container (`localhost:5435`) and stores files in `services/brands/.data`, which git ignores.
+
+## Tests
+
+`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+
+```sh
+devbox run test-db
+```
+
+This starts the databases from `docker-compose.yml` and runs every service's tests against its own one. Each test creates its own database next to the `brands` one (`brands_test_<random>`), applies the migrations and drops it at the end, and stores files in a temporary directory, so the development data is never touched. Set `BRANDS_TEST_DATABASE_URL` to point the script at another server; any PostgreSQL role with the `CREATEDB` privilege works.
 
 ## Migrations
 

@@ -106,7 +106,7 @@ Events are written to an `outbox_events` table in the same transaction as the ch
 devbox run test-db
 ```
 
-This starts the auth database from `docker-compose.yml` and runs every test against it. Each test creates its own database next to the `auth` one (`auth_test_<random>`), applies the migrations and drops it at the end, so the development data is never touched. Any PostgreSQL role with the `CREATEDB` privilege works as `TEST_DATABASE_URL`.
+This starts the databases from `docker-compose.yml` and runs every service's tests against its own one. Each test creates its own database next to the `auth` one (`auth_test_<random>`), applies the migrations and drops it at the end, so the development data is never touched. Set `AUTH_TEST_DATABASE_URL` to point the script at another server; any PostgreSQL role with the `CREATEDB` privilege works.
 
 ## Migrations
 
