@@ -12,9 +12,13 @@ import (
 // and videos get the brand's name, short description and colors after the
 // person's prompt. A voice job's prompt is the text to read, so it is sent
 // as it is. A subtitle job's prompt guides the transcription's spelling, so
-// it is the brand's name followed by the words the person gave.
+// it is the brand's name followed by the words the person gave. A cutout
+// has no prompt.
 func Compose(kind, prompt string, brand *models.Brand) string {
 	prompt = strings.TrimSpace(prompt)
+	if kind == models.KindCutout {
+		return ""
+	}
 	if kind == models.KindSubtitles {
 		name := ""
 		if brand != nil {

@@ -74,14 +74,23 @@ const (
 	KindVoice = "voice"
 	// KindSubtitles transcribes a brand's video or sound file.
 	KindSubtitles = "subtitles"
+	// KindCutout removes the background of a brand's image.
+	KindCutout = "cutout"
 )
 
 // Kinds lists every kind of generation, in the order they are shown.
-var Kinds = []string{KindImage, KindVideo, KindVoice, KindSubtitles}
+var Kinds = []string{KindImage, KindVideo, KindVoice, KindSubtitles, KindCutout}
+
+// HasSource reports whether jobs of kind work on a brand's file that the web
+// app hands over, instead of only on a prompt.
+func HasSource(kind string) bool {
+	return kind == KindSubtitles || kind == KindCutout
+}
 
 // Statuses of a job, in the order they are reached.
 const (
-	// JobWaiting is a subtitle job whose file has not been handed over yet.
+	// JobWaiting is a subtitle or cutout job whose file has not been handed
+	// over yet.
 	JobWaiting = "waiting"
 	JobQueued  = "queued"
 	JobRunning = "running"
@@ -147,8 +156,9 @@ type Job struct {
 	SizeBytes   *int64
 	// ResourceID is the brands file the result was saved as.
 	ResourceID *uuid.UUID `gorm:"type:uuid"`
-	// The brands file a subtitle job transcribes, as it was when the job
-	// was made. Unset for the other kinds.
+	// The brands file a subtitle job transcribes or a cutout job removes the
+	// background of, as it was when the job was made. Unset for the other
+	// kinds.
 	SourceResourceID *uuid.UUID `gorm:"type:uuid"`
 	SourceName       *string
 	SourceSizeBytes  *int64

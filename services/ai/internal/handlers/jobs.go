@@ -41,7 +41,8 @@ type jobView struct {
 	FinishedAt  *time.Time        `json:"finished_at"`
 }
 
-// sourceView is the brands file a subtitle job transcribes.
+// sourceView is the brands file a subtitle job transcribes or a cutout job
+// cuts out.
 type sourceView struct {
 	ResourceID uuid.UUID `json:"resource_id"`
 	Name       string    `json:"name"`
@@ -90,7 +91,7 @@ type capabilityView struct {
 // createJobRequest checks the shape of each field; whether a field applies
 // to the kind and the prompt's length per kind are the service's rules.
 type createJobRequest struct {
-	Kind        string         `json:"kind" binding:"required,oneof=image video voice subtitles"`
+	Kind        string         `json:"kind" binding:"required,oneof=image video voice subtitles cutout"`
 	Prompt      string         `json:"prompt" binding:"max=4096"`
 	Size        string         `json:"size" binding:"omitempty,oneof=square portrait landscape"`
 	Orientation string         `json:"orientation" binding:"omitempty,oneof=landscape portrait"`
@@ -101,7 +102,8 @@ type createJobRequest struct {
 	Source      *sourceRequest `json:"source"`
 }
 
-// sourceRequest describes the brands file a subtitle job transcribes.
+// sourceRequest describes the brands file a subtitle job transcribes or a
+// cutout job cuts out.
 type sourceRequest struct {
 	ResourceID string `json:"resource_id" binding:"required,uuid"`
 	Name       string `json:"name" binding:"required,max=255"`
@@ -224,8 +226,8 @@ func (h *Handler) downloadJob(c *gin.Context) {
 	c.FileAttachment(path, fileName(job))
 }
 
-// putJobSource takes the file a waiting subtitle job transcribes as the raw
-// request body.
+// putJobSource takes the file a waiting subtitle or cutout job works on as
+// the raw request body.
 func (h *Handler) putJobSource(c *gin.Context) {
 	id, ok := uuidParam(c, "id", services.ErrJobNotFound)
 	if !ok {
@@ -286,12 +288,15 @@ const maxNameRunes = 60
 
 // fileName names a result after the start of its prompt, cut at a word,
 // with the extension of its type. Subtitles are named after the file they
-// transcribe instead. Control characters, path separators and quotes become
+// transcribe instead, and a cutout after its image with " cutout" added. Control characters, path separators and quotes become
 // spaces.
 func fileName(j *models.Job) string {
 	base := j.Prompt
-	if j.Kind == models.KindSubtitles && j.SourceName != nil {
+	if models.HasSource(j.Kind) && j.SourceName != nil {
 		base = strings.TrimSuffix(*j.SourceName, filepath.Ext(*j.SourceName))
+		if j.Kind == models.KindCutout {
+			base = strings.TrimSpace(base) + " cutout"
+		}
 	}
 	clean := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || strings.ContainsRune(`/\"`, r) {

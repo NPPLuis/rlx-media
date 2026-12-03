@@ -14,9 +14,17 @@ import (
 	"time"
 )
 
-// Providers lists the generation providers the service can use. An empty
-// value means a kind of generation is not configured.
+// Providers lists the generation providers the service can use for images,
+// videos, voice and subtitles. An empty value means a kind of generation is
+// not configured.
 var Providers = []string{"openai"}
+
+// CutoutProviders lists the providers that can remove an image's
+// background.
+var CutoutProviders = []string{"removebg"}
+
+// RemoveBGSizes are the output resolutions remove.bg offers.
+var RemoveBGSizes = []string{"auto", "preview", "full", "50MP"}
 
 // Config is the validated configuration of the AI service.
 type Config struct {
@@ -26,14 +34,16 @@ type Config struct {
 	JWTSecret    string
 	// ResultDir holds the generated files.
 	ResultDir string
-	// ImageProvider, VideoProvider, VoiceProvider and SubtitleProvider name
-	// the provider of each kind of generation, or are empty when it is not
-	// configured.
+	// ImageProvider, VideoProvider, VoiceProvider, SubtitleProvider and
+	// CutoutProvider name the provider of each kind of generation, or are
+	// empty when it is not configured.
 	ImageProvider    string
 	VideoProvider    string
 	VoiceProvider    string
 	SubtitleProvider string
+	CutoutProvider   string
 	OpenAI           OpenAI
+	RemoveBG         RemoveBG
 	// FFmpegPath is the FFmpeg program that takes the sound out of a file
 	// before it is transcribed.
 	FFmpegPath string
@@ -92,6 +102,15 @@ type OpenAI struct {
 	SubtitleModel string
 }
 
+// RemoveBG configures the remove.bg provider, which removes the background
+// of images.
+type RemoveBG struct {
+	APIKey  string
+	BaseURL string
+	// Size is the output resolution asked for, one of RemoveBGSizes.
+	Size string
+}
+
 // Load reads the configuration and fails when a required value is missing.
 func Load() (*Config, error) {
 	cfg := &Config{
@@ -104,6 +123,7 @@ func Load() (*Config, error) {
 		VideoProvider:    strings.TrimSpace(os.Getenv("VIDEO_PROVIDER")),
 		VoiceProvider:    strings.TrimSpace(os.Getenv("VOICE_PROVIDER")),
 		SubtitleProvider: strings.TrimSpace(os.Getenv("SUBTITLE_PROVIDER")),
+		CutoutProvider:   strings.TrimSpace(os.Getenv("CUTOUT_PROVIDER")),
 		OpenAI: OpenAI{
 			APIKey:        strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
 			BaseURL:       strings.TrimRight(env("OPENAI_BASE_URL", "https://api.openai.com/v1"), "/"),
@@ -111,6 +131,11 @@ func Load() (*Config, error) {
 			VideoModel:    env("OPENAI_VIDEO_MODEL", "sora-2"),
 			VoiceModel:    env("OPENAI_VOICE_MODEL", "gpt-4o-mini-tts"),
 			SubtitleModel: env("OPENAI_SUBTITLE_MODEL", "whisper-1"),
+		},
+		RemoveBG: RemoveBG{
+			APIKey:  strings.TrimSpace(os.Getenv("REMOVEBG_API_KEY")),
+			BaseURL: strings.TrimRight(env("REMOVEBG_BASE_URL", "https://api.remove.bg/v1.0"), "/"),
+			Size:    env("REMOVEBG_SIZE", "auto"),
 		},
 		FFmpegPath: env("FFMPEG_PATH", "ffmpeg"),
 		Assistant: Assistant{
@@ -166,6 +191,18 @@ func Load() (*Config, error) {
 	}
 	if usesOpenAI && cfg.OpenAI.APIKey == "" {
 		return nil, errors.New("OPENAI_API_KEY is required when a provider is openai")
+	}
+	if cfg.CutoutProvider != "" && !slices.Contains(CutoutProviders, cfg.CutoutProvider) {
+		return nil, fmt.Errorf("CUTOUT_PROVIDER must be empty or one of %s, got %q", strings.Join(CutoutProviders, ", "), cfg.CutoutProvider)
+	}
+	if cfg.CutoutProvider == "removebg" && cfg.RemoveBG.APIKey == "" {
+		return nil, errors.New("REMOVEBG_API_KEY is required when CUTOUT_PROVIDER is removebg")
+	}
+	if !slices.Contains(RemoveBGSizes, cfg.RemoveBG.Size) {
+		return nil, fmt.Errorf("REMOVEBG_SIZE must be one of %s, got %q", strings.Join(RemoveBGSizes, ", "), cfg.RemoveBG.Size)
+	}
+	if !strings.HasPrefix(cfg.RemoveBG.BaseURL, "https://") && !strings.HasPrefix(cfg.RemoveBG.BaseURL, "http://") {
+		return nil, fmt.Errorf("REMOVEBG_BASE_URL must be an http or https URL, got %q", cfg.RemoveBG.BaseURL)
 	}
 	if !strings.HasPrefix(cfg.OpenAI.BaseURL, "https://") && !strings.HasPrefix(cfg.OpenAI.BaseURL, "http://") {
 		return nil, fmt.Errorf("OPENAI_BASE_URL must be an http or https URL, got %q", cfg.OpenAI.BaseURL)

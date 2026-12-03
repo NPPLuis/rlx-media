@@ -94,13 +94,14 @@ type fixture struct {
 	image     *fakeGenerator
 	voice     *fakeGenerator
 	subtitles *fakeGenerator
+	cutout    *fakeGenerator
 	sound     *fakeSound
 	jobs      *JobService
 	worker    *Worker
 	sync      *BrandSync
 }
 
-// newFixture configures images, voice and subtitles, not video.
+// newFixture configures images, voice, subtitles and cutouts, not video.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := databasetest.Open(t)
@@ -121,6 +122,7 @@ func newFixture(t *testing.T) *fixture {
 		image:     &fakeGenerator{contentType: "image/png", body: "PNGDATA"},
 		voice:     &fakeGenerator{contentType: "audio/mpeg", body: "MP3DATA"},
 		subtitles: &fakeGenerator{contentType: "text/vtt", body: "WEBVTT\n\n00:00.000 --> 00:01.000\nHello.\n"},
+		cutout:    &fakeGenerator{contentType: "image/png", body: "CUTOUT PNG"},
 		sound:     &fakeSound{},
 		sync:      NewBrandSync(store),
 	}
@@ -128,6 +130,7 @@ func newFixture(t *testing.T) *fixture {
 		models.KindImage:     {Name: "fake", Generator: f.image},
 		models.KindVoice:     {Name: "fake", Generator: f.voice},
 		models.KindSubtitles: {Name: "fake", Generator: f.subtitles},
+		models.KindCutout:    {Name: "fake", Generator: f.cutout},
 	})
 	queue := NewQueue()
 	f.jobs = NewJobService(store, files, sources, set, queue)
@@ -650,5 +653,58 @@ func TestSubtitleCleanup(t *testing.T) {
 		if kept := err == nil; kept != wantKept {
 			t.Fatalf("file of %v kept = %v, want %v", id, kept, wantKept)
 		}
+	}
+}
+
+func TestCutout(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	owner, viewer := person(), person()
+	brandID := f.brand(t, owner, map[Caller]string{viewer: models.RoleViewer})
+	const content = "JPEG IMAGE"
+	newCutout := NewJob{Kind: models.KindCutout, Source: &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: "Mug.jpg", SizeBytes: int64(len(content))}}
+
+	if _, err := f.jobs.Create(ctx, viewer, brandID, newCutout); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("viewer create: %v", err)
+	}
+	job, err := f.jobs.Create(ctx, owner, brandID, newCutout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.Status != models.JobWaiting || job.Prompt != "" || job.FullPrompt != "" || *job.SourceName != "Mug.jpg" {
+		t.Fatalf("job = %+v", job)
+	}
+	if f.worker.RunNext(ctx) {
+		t.Fatal("a cutout waiting for its image was run")
+	}
+	if _, err := f.jobs.PutSource(ctx, owner, job.ID, strings.NewReader(content)); err != nil {
+		t.Fatal(err)
+	}
+	if !f.worker.RunNext(ctx) {
+		t.Fatal("no job was run")
+	}
+	// The image goes to the provider as it was handed over, not through
+	// FFmpeg.
+	if len(f.sound.in) != 0 || len(f.cutout.sources) != 1 || f.cutout.sources[0] != content || f.cutout.got[0].Prompt != "" {
+		t.Fatalf("sound %v, sent %+v with %q", f.sound.in, f.cutout.got, f.cutout.sources)
+	}
+	if _, err := os.Stat(f.sources.Path(job.ID)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the handed-over image outlived the job's run")
+	}
+	done := f.job(t, job.ID)
+	if done.Status != models.JobDone || *done.ContentType != "image/png" || *done.SizeBytes != int64(len("CUTOUT PNG")) {
+		t.Fatalf("job = %+v", done)
+	}
+	list, total, err := f.jobs.List(ctx, viewer, brandID, repositories.JobFilter{Kind: models.KindCutout, Sort: "-created_at", Page: repositories.Page{Page: 1, PerPage: 20}})
+	if err != nil || total != 1 || list[0].ID != job.ID {
+		t.Fatalf("list = %v (%d), %v", list, total, err)
+	}
+
+	// A prompt is refused by the database too, not only by the service.
+	bad := *done
+	bad.ID = uuid.Must(uuid.NewV7())
+	bad.Prompt = "keep the mug"
+	if err := f.db.Create(&bad).Error; err == nil {
+		t.Fatal("the database took a cutout with a prompt")
 	}
 }

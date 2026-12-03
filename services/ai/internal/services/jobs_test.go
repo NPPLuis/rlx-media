@@ -20,6 +20,11 @@ func (stubVoice) Generate(context.Context, providers.Request, func(float64)) (*p
 	return nil, errors.New("not used")
 }
 
+// photo describes a brand's image to cut out.
+func photo() *Source {
+	return &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: " Mug.jpg ", SizeBytes: 3 << 20}
+}
+
 // clip describes a brand's video file to transcribe.
 func clip() *Source {
 	return &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: " Interview.mp4 ", SizeBytes: 1 << 20}
@@ -53,6 +58,11 @@ func TestCheckJob(t *testing.T) {
 		{"subtitles prompt too long", NewJob{Kind: models.KindSubtitles, Prompt: strings.Repeat("a", 501), Source: clip()}, models.JobOptions{}, "", map[string]string{"prompt": "must be at most 500 characters"}},
 		{"subtitles language not a code", NewJob{Kind: models.KindSubtitles, Source: clip(), Options: models.JobOptions{Language: "eng"}}, models.JobOptions{}, "", map[string]string{"language": "must be a two-letter ISO 639-1 code, such as en"}},
 		{"settings of other kinds on subtitles", NewJob{Kind: models.KindSubtitles, Source: clip(), Options: models.JobOptions{Size: "square", Voice: "alloy"}}, models.JobOptions{}, "", map[string]string{"size": "does not apply to subtitles", "voice": "does not apply to subtitles"}},
+		{"cutout takes no settings", NewJob{Kind: models.KindCutout, Source: photo()}, models.JobOptions{}, "", nil},
+		{"cutout needs an image", NewJob{Kind: models.KindCutout}, models.JobOptions{}, "", map[string]string{"source": "is required"}},
+		{"cutout takes no prompt", NewJob{Kind: models.KindCutout, Prompt: "the mug", Source: photo()}, models.JobOptions{}, "", map[string]string{"prompt": "does not apply to a cutout"}},
+		{"cutout image too large", NewJob{Kind: models.KindCutout, Source: &Source{ResourceID: uuid.Must(uuid.NewV7()), Name: "Poster.png", SizeBytes: MaxCutoutSourceBytes + 1}}, models.JobOptions{}, "", map[string]string{"source.size_bytes": "must be from 1 to 20971520 bytes"}},
+		{"settings of other kinds on a cutout", NewJob{Kind: models.KindCutout, Source: photo(), Options: models.JobOptions{Size: "square", Format: "srt", Language: "en"}}, models.JobOptions{}, "", map[string]string{"size": "does not apply to a cutout", "format": "does not apply to a cutout", "language": "does not apply to a cutout"}},
 		{"subtitle settings on an image", NewJob{Kind: models.KindImage, Prompt: "x", Source: clip(), Options: models.JobOptions{Format: "srt", Language: "en"}}, models.JobOptions{}, "", map[string]string{"format": "does not apply to an image", "language": "does not apply to an image", "source": "does not apply to an image"}},
 	}
 	for _, tt := range tests {
