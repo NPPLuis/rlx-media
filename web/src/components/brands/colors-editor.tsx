@@ -81,6 +81,10 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
         {rows.map((row, i) => {
           const error = state.errors?.[i];
           const valid = HEX_COLOR.test(row.hex);
+          // One message per row, so mark only the input it is about.
+          const name = row.name.trim();
+          const badName = !!error && (!name || name.length > 40);
+          const badHex = !!error && !badName && !HEX_COLOR.test(row.hex.trim().toLowerCase());
           return (
             <li key={row.key} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
@@ -96,7 +100,8 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                   placeholder="Name"
                   maxLength={40}
                   value={row.name}
-                  aria-invalid={error ? true : undefined}
+                  aria-invalid={badName || undefined}
+                  aria-describedby={badName ? `color-error-${row.key}` : undefined}
                   onChange={(e) => update(row.key, { name: e.target.value })}
                 />
                 <Input
@@ -104,7 +109,8 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                   placeholder="#000000"
                   maxLength={7}
                   value={row.hex}
-                  aria-invalid={error ? true : undefined}
+                  aria-invalid={badHex || undefined}
+                  aria-describedby={badHex ? `color-error-${row.key}` : undefined}
                   onChange={(e) => update(row.key, { hex: e.target.value })}
                   className="w-28 shrink-0 font-mono"
                 />
@@ -118,7 +124,11 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                   <XIcon />
                 </Button>
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p id={`color-error-${row.key}`} className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
             </li>
           );
         })}
