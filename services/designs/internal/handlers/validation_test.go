@@ -84,3 +84,21 @@ func TestUpdateDesignValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestRestoreValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want map[string]string
+	}{
+		{"ok", `{"version":4}`, nil},
+		{"missing version", `{}`, map[string]string{"version": "is required"}},
+		{"zero version", `{"version":0}`, map[string]string{"version": "is required"}},
+		{"negative version", `{"version":-2}`, map[string]string{"version": "must be at least 1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertFields(t, validate(t, tt.body, &restoreRequest{}), tt.want)
+		})
+	}
+}

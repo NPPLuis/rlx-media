@@ -21,6 +21,7 @@ var (
 type Store struct {
 	db        *gorm.DB
 	Designs   *DesignRepository
+	Versions  *VersionRepository
 	Members   *MemberRepository
 	Processed *ProcessedEventRepository
 	Outbox    *OutboxRepository
@@ -31,6 +32,7 @@ func NewStore(db *gorm.DB) *Store {
 	return &Store{
 		db:        db,
 		Designs:   &DesignRepository{db: db},
+		Versions:  &VersionRepository{db: db},
 		Members:   &MemberRepository{db: db},
 		Processed: &ProcessedEventRepository{db: db},
 		Outbox:    &OutboxRepository{db: db},
