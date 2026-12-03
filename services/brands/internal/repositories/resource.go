@@ -367,6 +367,26 @@ func (r *ResourceRepository) StorageKeys(ctx context.Context, brandIDs ...uuid.U
 	return keys, nil
 }
 
+// Unprobed returns up to limit files, in ID order after the given ID, that
+// FFprobe has not described: raster images without a size and video or sound
+// without a length. Files uploaded before the service probed media are like
+// this, and so are images FFprobe could not read.
+func (r *ResourceRepository) Unprobed(ctx context.Context, after uuid.UUID, limit int) ([]models.Resource, error) {
+	image, imageArgs := kindCondition(KindImage)
+	video, videoArgs := kindCondition(KindVideo)
+	audio, audioArgs := kindCondition(KindAudio)
+	cond := "((" + image + ") AND lower(r.content_type) NOT LIKE 'image/svg+xml%' AND r.width IS NULL)" +
+		" OR ((" + video + " OR " + audio + ") AND r.duration_ms IS NULL)"
+	args := append(append(imageArgs, videoArgs...), audioArgs...)
+	var resources []models.Resource
+	err := r.db.WithContext(ctx).Table("resources AS r").Select("r.*").
+		Where("r.id > ?", after).
+		Where(cond, args...).
+		Order("r.id ASC").Limit(limit).
+		Find(&resources).Error
+	return resources, translate(err)
+}
+
 func (r *ResourceRepository) rows(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx).Table("resources AS r").
 		Select("r.*, coalesce(u.name, '') AS uploader_name").

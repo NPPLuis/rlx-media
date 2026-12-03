@@ -330,6 +330,101 @@ func (s *ResourceService) inspect(ctx context.Context, resource *models.Resource
 	return nil
 }
 
+// probeBatch is how many files ProbeExisting reads from the database at a time.
+const probeBatch = 100
+
+// ProbeExisting looks inside the stored files FFprobe has not described yet,
+// most of all those uploaded before the service probed media, and announces
+// what it finds with brand.resource_updated. Without it the video service
+// never learns their size or length and leaves them off its timelines. A file
+// that still cannot be read stays as it is. It returns how many files gained
+// details.
+func (s *ResourceService) ProbeExisting(ctx context.Context) (int, error) {
+	updated := 0
+	after := uuid.Nil
+	for {
+		batch, err := s.store.Resources.Unprobed(ctx, after, probeBatch)
+		if err != nil {
+			return updated, err
+		}
+		for i := range batch {
+			if err := ctx.Err(); err != nil {
+				return updated, err
+			}
+			after = batch[i].ID
+			ok, err := s.probeExisting(ctx, &batch[i])
+			if err != nil {
+				return updated, err
+			}
+			if ok {
+				updated++
+			}
+		}
+		if len(batch) < probeBatch {
+			return updated, nil
+		}
+	}
+}
+
+// probeExisting probes one stored file and saves what it finds. False when
+// there was nothing to learn or the file is gone.
+func (s *ResourceService) probeExisting(ctx context.Context, found *models.Resource) (bool, error) {
+	probed := *found
+	if err := s.inspect(ctx, &probed); err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		// One bad file must not hold up the others.
+		if !errors.Is(err, ErrUnreadableMedia) {
+			slog.Warn("could not probe a stored file", "resource", found.ID, "error", err)
+		}
+		return false, nil
+	}
+	if probed.DurationMS == nil && probed.Width == nil {
+		return false, nil
+	}
+	// inspect stores a new thumbnail for a video; it stays only if the save
+	// below keeps it.
+	thumbnail := probed.ThumbnailKey
+	if thumbnail == found.ThumbnailKey {
+		thumbnail = nil
+	}
+	kept := false
+	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		// Library changes lock the brand first, so the file cannot be
+		// deleted between the read and the write.
+		if _, err := tx.Brands.FindForUpdate(ctx, found.BrandID); err != nil {
+			return err
+		}
+		current, err := tx.Resources.Find(ctx, found.BrandID, found.ID)
+		if err != nil {
+			return err
+		}
+		current.DurationMS, current.Width, current.Height = probed.DurationMS, probed.Width, probed.Height
+		current.HasVideo, current.HasAudio = probed.HasVideo, probed.HasAudio
+		if current.ThumbnailKey == nil && thumbnail != nil {
+			current.ThumbnailKey, kept = thumbnail, true
+		}
+		if err := tx.Resources.Save(ctx, current); err != nil {
+			return err
+		}
+		tags, err := tx.Resources.Tags(ctx, current.ID)
+		if err != nil {
+			return err
+		}
+		return emit(ctx, tx, func() (*models.OutboxEvent, error) {
+			return events.ResourceChanged(events.TypeResourceUpdated, current, tags, time.Now().UTC().Truncate(time.Microsecond))
+		})
+	})
+	if thumbnail != nil && (err != nil || !kept) {
+		s.files.Remove(*thumbnail)
+	}
+	if errors.Is(err, repositories.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // OpenThumbnail returns the thumbnail of a video for download. The caller
 // closes it.
 func (s *ResourceService) OpenThumbnail(ctx context.Context, caller Caller, brandID, id uuid.UUID) (*os.File, error) {

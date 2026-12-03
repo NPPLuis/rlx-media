@@ -76,6 +76,17 @@ func run() error {
 	wg.Go(func() { relay.Run(ctx) })
 	consumer := events.NewConsumer(cfg.KafkaBrokers, services.NewAccountSync(store, files))
 	wg.Go(func() { consumer.Run(ctx) })
+	// Files stored before the service probed media still lack their size or
+	// length, which the video service needs before it offers them.
+	wg.Go(func() {
+		n, err := resources.ProbeExisting(ctx)
+		if err != nil && ctx.Err() == nil {
+			slog.Error("could not probe the stored files", "error", err)
+		}
+		if n > 0 {
+			slog.Info("probed stored files", "files", n)
+		}
+	})
 
 	gin.SetMode(gin.ReleaseMode)
 	handler := handlers.New(brands, resources, folders, collaborators, tokens, handlers.Limits{

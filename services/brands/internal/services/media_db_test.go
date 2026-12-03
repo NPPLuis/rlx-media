@@ -5,13 +5,17 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/media"
 	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/models"
+	"github.com/in-th3-l00p/rlxmedia/services/brands/internal/repositories"
 )
 
 // fakeMedia stands in for FFprobe and FFmpeg. It answers by the content of
@@ -212,4 +216,113 @@ func show[T any](p *T) any {
 		return "nil"
 	}
 	return *p
+}
+
+func TestProbeExisting(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ana := f.account(t, "ana@example.com", "Ana Pop")
+	b := f.brand(t, ana, "Northwind")
+
+	const (
+		clip     = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom clip"
+		song     = "ID3\x04\x00\x00\x00\x00\x00\x00 song"
+		photo    = "\x89PNG\r\n\x1a\n photo"
+		badPhoto = "\x89PNG\r\n\x1a\n broken"
+		vector   = "<svg xmlns='http://www.w3.org/2000/svg'></svg>"
+		notes    = "plain notes"
+	)
+	known := map[string]media.Info{
+		clip:  {Duration: 3 * time.Second, Width: 640, Height: 360, HasVideo: true, HasAudio: true},
+		song:  {Duration: 90 * time.Second, HasAudio: true},
+		photo: {Width: 720, Height: 720, HasVideo: true},
+	}
+	// Upload as the service did before it probed media: nothing is known,
+	// so the video and the sound have to be stripped by hand afterwards.
+	f.media.infos = known
+	videoRow := f.upload(t, ana, b.ID, "clip.mp4", clip)
+	songRow := f.upload(t, ana, b.ID, "song.mp3", song)
+	f.media.infos = nil
+	photoRow := f.upload(t, ana, b.ID, "pattern.png", photo)
+	badRow := f.upload(t, ana, b.ID, "broken.png", badPhoto)
+	f.upload(t, ana, b.ID, "logo.svg", vector)
+	f.upload(t, ana, b.ID, "notes.txt", notes)
+	for _, row := range []*repositories.ResourceRow{videoRow, songRow} {
+		r, err := f.store.Resources.Find(ctx, b.ID, row.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.ThumbnailKey != nil {
+			f.files.Remove(*r.ThumbnailKey)
+		}
+		r.DurationMS, r.Width, r.Height, r.HasVideo, r.HasAudio, r.ThumbnailKey = nil, nil, nil, nil, nil, nil
+		if err := f.store.Resources.Save(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.resources.AddTag(ctx, ana, b.ID, photoRow.ID, "pattern"); err != nil {
+		t.Fatal(err)
+	}
+	f.drain(t)
+
+	f.media.infos = known
+	f.media.probed = nil
+	n, err := f.resources.ProbeExisting(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Fatalf("probed %d files, want 3", n)
+	}
+	// The SVG and the text file are never probed; the broken image is tried.
+	if len(f.media.probed) != 4 || !slices.Contains(f.media.probed, badPhoto) {
+		t.Fatalf("probed %q", f.media.probed)
+	}
+
+	tests := []struct {
+		name       string
+		id         uuid.UUID
+		durationMS *int64
+		width      *int
+		thumbnail  bool
+	}{
+		{"video", videoRow.ID, ptr(int64(3000)), ptr(640), true},
+		{"sound", songRow.ID, ptr(int64(90000)), nil, false},
+		{"image", photoRow.ID, nil, ptr(720), false},
+		{"unreadable image stays", badRow.ID, nil, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := f.store.Resources.Find(ctx, b.ID, tt.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !eqPtr(r.DurationMS, tt.durationMS) || !eqPtr(r.Width, tt.width) || (r.ThumbnailKey != nil) != tt.thumbnail {
+				t.Fatalf("duration %v, width %v, thumbnail %v", show(r.DurationMS), show(r.Width), r.ThumbnailKey)
+			}
+			if tt.thumbnail && !f.hasFile(*r.ThumbnailKey) {
+				t.Fatal("thumbnail not stored")
+			}
+		})
+	}
+
+	evs := f.wantEvents(t, events.TypeResourceUpdated, events.TypeResourceUpdated, events.TypeResourceUpdated)
+	for _, ev := range evs {
+		var data events.ResourceData
+		eventData(t, ev, &data)
+		if data.ResourceID == photoRow.ID && (!eqPtr(data.Width, ptr(720)) || !slices.Equal(data.Tags, []string{"pattern"})) {
+			t.Fatalf("image event = %+v", data)
+		}
+		if data.ResourceID == videoRow.ID && (!eqPtr(data.DurationMS, ptr(int64(3000))) || !data.HasThumbnail) {
+			t.Fatalf("video event = %+v", data)
+		}
+	}
+
+	t.Run("a second run finds nothing new", func(t *testing.T) {
+		n, err := f.resources.ProbeExisting(ctx)
+		if err != nil || n != 0 {
+			t.Fatalf("probed %d, %v", n, err)
+		}
+		f.wantEvents(t)
+	})
 }
