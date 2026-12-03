@@ -1,6 +1,6 @@
 # web
 
-The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the Video app, the Generate app, the public gallery, profiles, account settings and the admin area.
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app with its assistant, the Video app, the Generate app, the public gallery, profiles, account settings and the admin area.
 
 ### Profiles
 
@@ -43,6 +43,7 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
 - **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
 - **Gallery:** editors publish the design as a template from the same menu; see [Gallery](#gallery).
+- **Assistant:** editors open a chat with Claude from the header; see [Assistant](#assistant).
 
 ### The Video editor
 
@@ -67,6 +68,12 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 `/ai/[brandId]` is the brand's Generate app, linked from the brand overview. It reads `/capabilities` from the AI service and shows a tab per kind: image (prompt and size), video (prompt, orientation and 4, 8 or 12 seconds), voice (text and one of the provider's voices) and subtitles (a video or sound file of the brand, words to spell right, SubRip or WebVTT, and an optional two-letter language). A kind with no provider says it is not configured instead of showing its form, and with none configured the page says nothing can be generated. Only editors and owners see the forms; viewers see the results. The forms are checked in `src/lib/ai/jobs.ts` (with unit tests) before the Server Actions in `src/app/ai/actions.ts` call the service. The subtitle form lists the brand's newest 100 videos and 100 sound files, leaving out videos the brands service found silent; the action streams the chosen file from the brands service to `PUT /jobs/:id/source`, and deletes the job again if that fails.
 
 Below the forms the brand's jobs are listed newest first, 20 per page, with a filter by kind (`?kind=`, `?page=`). An unfinished job shows its state ("Waiting for the file", "Waiting to start", "Generating, 42 %", "Transcribing") and the page asks again every 2 seconds until none is left. Finished images are shown, and videos and voice get a player; failed jobs show the service's reason. A result the page watched finish, or that was started while the page was open, is saved to the brand's files once, at the top of the library under the service's file name; others get "Save to the brand", and results over the 100 MB upload limit can only be downloaded. Files load through `/dashboard/ai/jobs/[jobId]/file` (ranges pass through). Editors cancel an unfinished job or delete a finished one; a copy in the brand's files stays.
+
+### Assistant
+
+The Design editor has an Assistant button for the brand's owners and editors. It opens a panel on the right (over the whole editor on a phone) with a chat with Claude about the open design. The conversations live in the AI service, one person's own, per design: the panel opens the newest one, lists the earlier ones, starts a new one and deletes one after asking. Without a Claude API key in the AI service the panel says the assistant is not configured and has no message box. A wrench button lists the tools Claude can use: the editor's and those of each configured MCP server, with whether it is connected.
+
+Each message goes to the AI service with the editor's tools and a short note on where the person is (the design's name, size, background, layer count and selection). The panel asks for the conversation every second while Claude answers. When Claude calls the editor's tools, the panel runs them in the editor in order and sends the results back; each call that changes the design is one step in the undo history and is autosaved like any edit. The tools (`src/lib/design/assistant-tools.ts`, with unit tests) read the design (`get_design`), add a rectangle or ellipse, a text or one of the brand's images (`list_brand_images`, `add_image`), change layers with the same rules as the properties panel (locked layers only take `visible` and `locked` unless the call unlocks them; a text's height follows its text), delete, reorder, set the background and select layers. A call with a bad value changes nothing and tells Claude why, so it can try again. The chat shows what the person and Claude wrote and one line per tool with whether it worked; the results themselves stay hidden. Only turns sent from the open panel run tools: a conversation left waiting for the editor in an earlier visit says so and goes on with the next message. Closing the panel hides it, so a turn under way keeps running. The chat rules are in `src/lib/ai/assistant.ts` (with unit tests) and the Server Actions in `src/app/ai/assistant-actions.ts`; the panel itself, `src/components/ai/assistant-panel.tsx`, takes the editor's tools and a function that runs them, so the Video editor can use it too. The Video editor has no assistant yet.
 
 It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
 
