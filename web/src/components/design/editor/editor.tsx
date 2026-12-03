@@ -370,14 +370,14 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [save]);
 
-  // Publishing --------------------------------------------------------------------------
+  // Publishing and history ----------------------------------------------------------------
 
-  // The publish page reads the saved design, so save first and stay if that fails.
-  const openPublish = async () => {
+  // The publish and history pages read the saved design, so save first and stay if that fails.
+  const leaveTo = async (page: "publish" | "history") => {
     setLeaving(true);
     clearTimeout(timer.current);
     for (let i = 0; i < 100 && inFlight.current; i++) await new Promise((r) => setTimeout(r, 100));
-    if (await flush()) router.push(`/design/${brand.id}/${design.id}/publish`);
+    if (await flush()) router.push(`/design/${brand.id}/${design.id}/${page}`);
     else setLeaving(false);
   };
 
@@ -526,12 +526,19 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
                 <DropdownMenuItem onClick={() => runExport("png2")}>PNG at 2x</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => runExport("svg")}>SVG</DropdownMenuItem>
               </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>History</DropdownMenuLabel>
+                <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("history")}>
+                  Version history
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
               {!readOnly && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Gallery</DropdownMenuLabel>
-                    <DropdownMenuItem disabled={leaving} onClick={() => void openPublish()}>
+                    <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("publish")}>
                       {published ? "Manage the template" : "Publish as a template"}
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
