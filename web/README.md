@@ -18,6 +18,8 @@ The previews are drawn in the browser from the template's document with the Desi
 
 The landing page (`/`) shows the gallery under the sample brand: the six categories with their number of templates, each linking to `/gallery?category=…`, then the four newest templates and the four most liked, each row with a link to the full gallery in that order. The most liked row leaves out templates nobody liked and is hidden when there are none; with no templates at all the page says so. The landing page is the same for everyone, so it reads the gallery without a token, inside a `<Suspense>` boundary, and shows a short notice if the gallery service is down. The paths and the row rules are in `src/lib/gallery/landing.ts`, with unit tests.
 
+Below the gallery, the landing page lists what a brand holds and what the apps make: designs, videos, generated media (when a provider is configured), the assistant and the gallery. An address with no page shows the app's not-found page with the site header and a link to the home page.
+
 ### Admin area
 
 `/dashboard/admin` lists every account for administrators, 25 per page: search by name or email (`?q=`), filter by role (`?role=member` or `admin`) and sort by join date, name or email (`?sort=`, the values the auth service accepts). Each row links to the profile and has a role menu and a delete button that asks first. An administrator's own row has neither; they change their own account from account settings. The service refuses to demote or delete the last administrator, and the page shows its message. The account menu shows the Users link only to administrators, and members get a 404 for the page; the auth service checks the role on every call anyway. The query rules are in `src/lib/auth/admin.ts`, with unit tests.

@@ -1,5 +1,5 @@
 import { GalleryHighlights } from "@/components/landing/gallery-highlights";
-import { ComingLater, Footer, Header, Hero, SampleBrand, WhatABrandHolds } from "@/components/landing/landing";
+import { Footer, Header, Hero, SampleBrand, WhatABrandHolds, WhatYouMake } from "@/components/landing/landing";
 
 export default function Home() {
   return (
@@ -10,7 +10,7 @@ export default function Home() {
         <SampleBrand />
         <GalleryHighlights />
         <WhatABrandHolds />
-        <ComingLater />
+        <WhatYouMake />
       </main>
       <Footer />
     </>
