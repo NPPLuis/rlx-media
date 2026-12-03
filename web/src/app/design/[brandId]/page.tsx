@@ -2,14 +2,16 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronRightIcon, Trash2Icon } from "lucide-react";
 
-import { deleteDesign } from "@/app/design/actions";
+import { copyDesignAtSize, deleteDesign } from "@/app/design/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Shell } from "@/components/dashboard/shell";
+import { CopyAtSize } from "@/components/forms/copy-at-size";
 import { NewDesign } from "@/components/design/new-design";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/brands/api";
+import { formats } from "@/lib/design/formats";
 import { getBrand } from "@/lib/brands/data";
 import { designsRequest, type DesignSummary } from "@/lib/designs/api";
 import type { Page } from "@/lib/http";
@@ -95,7 +97,14 @@ async function Designs({ params }: Pick<PageProps<"/design/[brandId]">, "params"
                 </span>
               </Link>
               {allowed.edit && (
-                <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <CopyAtSize
+                    item={{ name: design.name, width: design.width, height: design.height }}
+                    formats={formats}
+                    noun="design"
+                    description="A new design with the layers refitted to the new artboard. This one stays as it is"
+                    action={copyDesignAtSize.bind(null, brand.id, design.id)}
+                  />
                   <ConfirmButton
                     variant="ghost"
                     size="icon-sm"

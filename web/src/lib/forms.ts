@@ -43,3 +43,9 @@ export function sentence(message: string) {
 }
 
 export const done = (): FormState => ({ done: Date.now() });
+
+/** The name of a copy made at another format: "Autumn post, Story", within the services' 100 characters. */
+export function copyName(name: string, format: string) {
+  const suffix = `, ${format}`;
+  return name.slice(0, Math.max(1, 100 - suffix.length)).trimEnd() + suffix;
+}
