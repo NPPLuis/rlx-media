@@ -349,21 +349,23 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     } else {
       const blocked = result.reason === "conflict" || result.reason === "forbidden";
       setSave({ status: "error", message: result.message, blocked });
-      // Try again shortly; the autosave effect below picks up the retry.
-      if (!blocked) timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+      // Only a network failure is worth sending again as it is; a refused (422) design waits for the next change.
+      if (result.reason === "unreachable") timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
       return false;
     }
   }, [design.id, latestScene, name, readOnly]);
 
+  // A boolean, so a failed save (blocked: false) does not count as a change and send it again.
+  const blocked = save.blocked === true;
   // Save a moment after the last change.
   useEffect(() => {
-    if (readOnly || save.blocked) return;
+    if (readOnly || blocked) return;
     if (scene === saved.current.scene && name === saved.current.name) return;
     setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), SAVE_DELAY);
     return () => clearTimeout(timer.current);
-  }, [scene, name, flush, readOnly, save.blocked, retry]);
+  }, [scene, name, flush, readOnly, blocked, retry]);
 
   // Warn before leaving with changes that are not saved yet.
   useEffect(() => {
