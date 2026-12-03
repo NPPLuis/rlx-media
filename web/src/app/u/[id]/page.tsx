@@ -39,6 +39,7 @@ async function Content({ params, searchParams }: PageProps<"/u/[id]">) {
 
   return (
     <div className="flex flex-col gap-12">
+      <title>{`${profile.name}, rlx media`}</title>
       <ProfileHeader profile={profile} rel={rel} />
       <Separator />
       {list ? (
