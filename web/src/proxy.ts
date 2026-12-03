@@ -1,12 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ACCESS_COOKIE, REFRESH_COOKIE, authRequest, sessionCookie, type Session } from "@/lib/auth/api";
+import { galleryRequest } from "@/lib/gallery/api";
+import { hasMalformedId, publicLookup } from "@/lib/not-found";
 
 // An optimistic check in front of the signed-in area and the sign-in pages.
 // It keeps signed-out visitors away from the dashboard and the apps, sends signed-in
 // members past the sign-in pages, and renews an expired access token, also on
 // the public profile and gallery pages so a signed-in member is not shown them
 // as a visitor. The real check is the auth service, on every data request.
+// It is also the only place that can still answer 404: pages stream, so their
+// status is sent before they know the thing is missing.
 
 export const config = {
   matcher: ["/dashboard/:path*", "/design/:path*", "/video/:path*", "/ai/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
@@ -39,6 +43,8 @@ export async function proxy(request: NextRequest) {
     response = NextResponse.redirect(new URL("/login", request.url));
   } else if (signInPage && signedIn) {
     response = NextResponse.redirect(new URL("/dashboard", request.url));
+  } else if (hasMalformedId(path) || (await missingPublicPage(path))) {
+    response = notFound(request);
   } else {
     if (renewed) {
       // Let this same request render with the new token.
@@ -56,6 +62,23 @@ export async function proxy(request: NextRequest) {
     response.cookies.delete(REFRESH_COOKIE);
   }
   return response;
+}
+
+/** Renders the site's not-found page with a 404 status. */
+function notFound(request: NextRequest) {
+  return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+}
+
+/**
+ * Whether a template or profile page would only show its not-found page. Both
+ * are open to visitors, so no token is needed. Unsure counts as no; the page
+ * decides then.
+ */
+async function missingPublicPage(path: string) {
+  const lookup = publicLookup(path);
+  if (!lookup) return false;
+  const result = lookup.service === "gallery" ? await galleryRequest(lookup.path) : await authRequest(lookup.path);
+  return !result.ok && result.status === 404;
 }
 
 /** Reads the expiry out of the token without verifying it. */
