@@ -85,6 +85,9 @@ func (s *DesignService) Create(ctx context.Context, caller Caller, brandID uuid.
 		if err := tx.Designs.Create(ctx, design); err != nil {
 			return err
 		}
+		if err := createVersion(ctx, tx, design, caller.ID, nil); err != nil {
+			return err
+		}
 		return emit(ctx, tx, events.TypeDesignCreated, design, now)
 	})
 	if err != nil {
@@ -121,20 +124,12 @@ func (s *DesignService) Update(ctx context.Context, caller Caller, id uuid.UUID,
 		if design.Version != in.Version {
 			return ErrVersionConflict
 		}
+		before := *design
 		changed, err := applyUpdate(design, in)
 		if err != nil || !changed {
 			return err
 		}
-		design.Version++
-		design.UpdatedBy = caller.ID
-		design.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
-		if err := tx.Designs.SaveIfVersion(ctx, design, in.Version); err != nil {
-			if errors.Is(err, repositories.ErrStale) {
-				return ErrVersionConflict
-			}
-			return err
-		}
-		return emit(ctx, tx, events.TypeDesignUpdated, design, design.UpdatedAt)
+		return save(ctx, tx, caller, &before, design, nil)
 	})
 	if err != nil {
 		return nil, err

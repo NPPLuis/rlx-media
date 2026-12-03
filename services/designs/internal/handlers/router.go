@@ -43,6 +43,9 @@ func (h *Handler) Router() *gin.Engine {
 	api.GET("/designs/:id", h.getDesign)
 	api.PATCH("/designs/:id", h.updateDesign)
 	api.DELETE("/designs/:id", h.deleteDesign)
+	api.GET("/designs/:id/versions", h.listVersions)
+	api.GET("/designs/:id/versions/:versionId", h.getVersion)
+	api.POST("/designs/:id/versions/:versionId/restore", h.restoreVersion)
 
 	return r
 }

@@ -59,6 +59,8 @@ func fail(c *gin.Context, err error) {
 		respondError(c, http.StatusNotFound, "brand_not_found", err.Error())
 	case errors.Is(err, services.ErrDesignNotFound):
 		respondError(c, http.StatusNotFound, "design_not_found", err.Error())
+	case errors.Is(err, services.ErrVersionNotFound):
+		respondError(c, http.StatusNotFound, "version_not_found", err.Error())
 	case errors.Is(err, services.ErrForbidden):
 		respondError(c, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, services.ErrVersionConflict):
