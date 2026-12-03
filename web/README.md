@@ -1,6 +1,6 @@
 # web
 
-The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the Video app, the public gallery, profiles, account settings and the admin area.
+The Next.js app of rlx media: the landing page, sign-in and registration, the dashboard with every brand you work on, the brand pages, the Design app, the Video app, the Generate app, the public gallery, profiles, account settings and the admin area.
 
 ### Profiles
 
@@ -62,6 +62,12 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Export:** "Export" (editors) saves any pending change, then starts an export of the saved version and hands the files the timeline uses from the brands service to the video service, which renders an MP4 with FFmpeg; the editor then opens `/video/[brandId]/[projectId]/exports`. A video with one export still unfinished, an empty timeline or a deleted file in use gets the service's reason next to the timeline tools, and an export whose files could not be handed over is deleted again. "Exports" in the header opens the same page for everyone who can see the video.
 - **Exports page:** the project's exports, newest first, 20 per page, with their size, frame rate, length and file size. An unfinished one shows its state ("Waiting for the files", "Waiting to render", "Rendering, 42 %") with a progress bar, and the page asks again every 1.5 seconds until none is left. An export the page watched finish is saved to the brand's files once, as `<name>.mp4` at the top of the library, and shows "Saved to the brand's files"; one that finished while the page was closed, or whose saved file was deleted later, gets a "Save to the brand" button. Videos over the brands service's 100 MB limit can only be downloaded. "Download" streams the file through `/dashboard/video/exports/[exportId]/file`. Editors cancel an unfinished export or delete a finished one (a copy in the brand's files stays). Viewers see the list and download. The rules for the page are in `src/lib/video/exports.ts`, with unit tests; the moving of files is in `src/app/video/export-actions.ts`.
 
+### Generate
+
+`/ai/[brandId]` is the brand's Generate app, linked from the brand overview. It reads `/capabilities` from the AI service and shows a tab per kind: image (prompt and size), video (prompt, orientation and 4, 8 or 12 seconds), voice (text and one of the provider's voices) and subtitles (a video or sound file of the brand, words to spell right, SubRip or WebVTT, and an optional two-letter language). A kind with no provider says it is not configured instead of showing its form, and with none configured the page says nothing can be generated. Only editors and owners see the forms; viewers see the results. The forms are checked in `src/lib/ai/jobs.ts` (with unit tests) before the Server Actions in `src/app/ai/actions.ts` call the service. The subtitle form lists the brand's newest 100 videos and 100 sound files, leaving out videos the brands service found silent; the action streams the chosen file from the brands service to `PUT /jobs/:id/source`, and deletes the job again if that fails.
+
+Below the forms the brand's jobs are listed newest first, 20 per page, with a filter by kind (`?kind=`, `?page=`). An unfinished job shows its state ("Waiting for the file", "Waiting to start", "Generating, 42 %", "Transcribing") and the page asks again every 2 seconds until none is left. Finished images are shown, and videos and voice get a player; failed jobs show the service's reason. A result the page watched finish, or that was started while the page was open, is saved to the brand's files once, at the top of the library under the service's file name; others get "Save to the brand", and results over the 100 MB upload limit can only be downloaded. Files load through `/dashboard/ai/jobs/[jobId]/file` (ranges pass through). Editors cancel an unfinished job or delete a finished one; a copy in the brand's files stays.
+
 It is built from stock [shadcn/ui](https://ui.shadcn.com) components in the dark theme (`src/components/ui/`) and uses [BlockNote](https://www.blocknotejs.org) with its shadcn theme for brand descriptions. The rules for working on it are in the repository's `CLAUDE.md`.
 
 ## Running it
@@ -75,6 +81,7 @@ devbox run brands   # brands service on :8082
 devbox run designs  # designs service on :8083
 devbox run gallery  # gallery service on :8084
 devbox run video    # video service on :8086
+devbox run ai       # AI service on :8087
 devbox run web      # this app on :3000
 ```
 
@@ -87,11 +94,12 @@ devbox run web      # this app on :3000
 | `DESIGNS_SERVICE_URL` | `http://localhost:8083` | Where the designs service is. |
 | `GALLERY_SERVICE_URL` | `http://localhost:8084` | Where the gallery service is. |
 | `VIDEO_SERVICE_URL` | `http://localhost:8086` | Where the video service is. |
+| `AI_SERVICE_URL` | `http://localhost:8087` | Where the AI service is. |
 | `SESSION_COOKIE_SECURE` | `true` in production | Set to `false` to serve the session cookies over plain http. |
 
 ## How it talks to the backend
 
-The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile and gallery pages, which visitors see too. The gallery is read with the member's token when there is one, so likes and edit rights show, and without it when the service no longer accepts it. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos, file downloads and video thumbnails go through the Route Handlers under `src/app/dashboard/brands/[id]/`, and exported videos through `src/app/dashboard/video/exports/[exportId]/file`; they attach the token on the server and pass the file on with the service's safety headers. The file and export routes also pass `Range`, `If-Range` and `If-Modified-Since` on and the answer's `206`, `304` or `416` back, so the video editor can stream and seek.
+The browser never calls a service and never sees a token. `src/proxy.ts` sends visitors from the signed-in area to the sign-in page and renews expired tokens there and on the profile and gallery pages, which visitors see too. The gallery is read with the member's token when there is one, so likes and edit rights show, and without it when the service no longer accepts it. Server Actions and server components call the services through `src/lib/http.ts`, and the tokens live in http-only cookies. Logos, file downloads and video thumbnails go through the Route Handlers under `src/app/dashboard/brands/[id]/`, exported videos through `src/app/dashboard/video/exports/[exportId]/file`, and generated results through `src/app/dashboard/ai/jobs/[jobId]/file`; they attach the token on the server and pass the file on with the service's safety headers. The file and export routes also pass `Range`, `If-Range` and `If-Modified-Since` on and the answer's `206`, `304` or `416` back, so the video editor can stream and seek.
 
 Uploads go through Server Actions, whose body limit (and the proxy's) is raised to 101 MB in `next.config.ts` for files of up to 100 MB. A video or audio file the brands service cannot read comes back as an error on the file field.
 
