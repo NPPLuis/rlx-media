@@ -7,6 +7,8 @@ export const formats: Format[] = [
   { id: "portrait", name: "Portrait post", width: 1080, height: 1350 },
   { id: "story", name: "Story", width: 1080, height: 1920 },
   { id: "landscape", name: "Wide video", width: 1920, height: 1080 },
+  { id: "banner", name: "Banner", width: 1500, height: 500 },
+  { id: "link", name: "Link preview", width: 1200, height: 630 },
   { id: "presentation", name: "Presentation", width: 1920, height: 1080 },
   { id: "a4", name: "A4 at 300 dpi", width: 2480, height: 3508 },
 ];

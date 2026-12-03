@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth/session";
 import { failure, text, type FormState } from "@/lib/forms";
 import { readMedia, videoRequest, type Media, type Project } from "@/lib/video/api";
-import { checkFrame, checkProject } from "@/lib/video/projects";
+import { checkFrame, checkProject, videoFormats } from "@/lib/video/projects";
+import { refitTimeline } from "@/lib/video/resize";
+import { readTimeline } from "@/lib/video/timeline";
 
 const labels = { name: "Name", width: "Width", height: "Height", fps: "Frame rate" };
 
@@ -21,6 +23,42 @@ export async function createProject(brandId: string, _previous: FormState, form:
     token,
   });
   if (!result.ok) return { ...failure(result, labels), values: input };
+  redirect(`/video/${brandId}/${result.data.id}`);
+}
+
+/** Copies a project at another format, with its texts refitted, and opens the copy. */
+export async function copyProjectAtSize(brandId: string, projectId: string, _previous: FormState, form: FormData): Promise<FormState> {
+  const values = { format: text(form, "format"), name: text(form, "name") };
+  const format = videoFormats.find((f) => f.id === values.format);
+  const name = values.name.trim();
+  const fields: Record<string, string> = {};
+  if (!format) fields.format = "Choose a format";
+  if (!name) fields.name = "Enter a name";
+  else if (name.length > 100) fields.name = "Name must be at most 100 characters";
+  if (!format || Object.keys(fields).length > 0) return { fields, values };
+
+  const { token } = await requireAccount();
+  const source = await videoRequest<Project>(`/projects/${encodeURIComponent(projectId)}`, { token });
+  if (!source.ok) return { ...failure(source), values };
+  const project = source.data;
+  if (project.brand_id !== brandId) return { message: "The video is not in this brand", values };
+  if (project.width === format.width && project.height === format.height) {
+    return { fields: { format: "The video already has this size" }, values };
+  }
+
+  const document = refitTimeline(readTimeline(project.document), project, format);
+  const result = await videoRequest<Project>(`/brands/${encodeURIComponent(brandId)}/projects`, {
+    method: "POST",
+    body: { name, width: format.width, height: format.height, fps: project.fps, document },
+    token,
+  });
+  if (!result.ok) {
+    // The copy's clips are checked against the brand's files again, so a file deleted since fails it.
+    if (result.status === 422 && Object.keys(result.error.fields ?? {}).some((k) => k.startsWith("document"))) {
+      return { message: "The video uses files that are no longer in the brand's library. Remove them in the editor first", values };
+    }
+    return { ...failure(result, labels), values };
+  }
   redirect(`/video/${brandId}/${result.data.id}`);
 }
 

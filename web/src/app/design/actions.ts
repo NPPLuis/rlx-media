@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth/session";
 import { brandsRequest, type Resource } from "@/lib/brands/api";
 import { MAX_ARTBOARD, designsRequest, type Design } from "@/lib/designs/api";
+import { formats } from "@/lib/design/formats";
+import { refitScene } from "@/lib/design/resize";
+import { readDocument, toDocument } from "@/lib/design/scene";
 import { failure, text, type FormState } from "@/lib/forms";
 import type { Page } from "@/lib/http";
 
@@ -32,6 +35,36 @@ export async function createDesign(brandId: string, _previous: FormState, form: 
   const result = await designsRequest<Design>(`/brands/${encodeURIComponent(brandId)}/designs`, {
     method: "POST",
     body: { name, width, height, document: { version: 1, background: "#ffffff", nodes: [] } },
+    token,
+  });
+  if (!result.ok) return { ...failure(result, labels), values };
+  redirect(`/design/${brandId}/${result.data.id}`);
+}
+
+/** Copies a design at another format, with its layers refitted, and opens the copy. */
+export async function copyDesignAtSize(brandId: string, designId: string, _previous: FormState, form: FormData): Promise<FormState> {
+  const values = { format: text(form, "format"), name: text(form, "name") };
+  const format = formats.find((f) => f.id === values.format);
+  const name = values.name.trim();
+  const fields: Record<string, string> = {};
+  if (!format) fields.format = "Choose a format";
+  if (!name) fields.name = "Enter a name";
+  else if (name.length > 100) fields.name = "Name must be at most 100 characters";
+  if (!format || Object.keys(fields).length > 0) return { fields, values };
+
+  const { token } = await requireAccount();
+  const source = await designsRequest<Design>(`/designs/${encodeURIComponent(designId)}`, { token });
+  if (!source.ok) return { ...failure(source), values };
+  const design = source.data;
+  if (design.brand_id !== brandId) return { message: "The design is not in this brand", values };
+  if (design.width === format.width && design.height === format.height) {
+    return { fields: { format: "The design already has this size" }, values };
+  }
+
+  const scene = refitScene(readDocument(design.document, design.width, design.height), format.width, format.height);
+  const result = await designsRequest<Design>(`/brands/${encodeURIComponent(brandId)}/designs`, {
+    method: "POST",
+    body: { name, width: scene.width, height: scene.height, document: toDocument(scene) },
     token,
   });
   if (!result.ok) return { ...failure(result, labels), values };

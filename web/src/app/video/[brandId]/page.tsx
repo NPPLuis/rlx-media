@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronRightIcon, Trash2Icon } from "lucide-react";
 
-import { deleteProject } from "@/app/video/actions";
+import { copyProjectAtSize, deleteProject } from "@/app/video/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Shell } from "@/components/dashboard/shell";
+import { CopyAtSize } from "@/components/forms/copy-at-size";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NewProject } from "@/components/video/new-project";
@@ -13,6 +14,7 @@ import { formatDate } from "@/lib/brands/api";
 import { getBrand } from "@/lib/brands/data";
 import type { Page } from "@/lib/http";
 import { videoRequest, type ProjectSummary } from "@/lib/video/api";
+import { videoFormats } from "@/lib/video/projects";
 import { formatTime } from "@/lib/video/timeline";
 
 export default function VideoProjectsPage({ params }: PageProps<"/video/[brandId]">) {
@@ -101,7 +103,14 @@ async function Projects({ params }: Pick<PageProps<"/video/[brandId]">, "params"
                 </span>
               </Link>
               {allowed.edit && (
-                <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <CopyAtSize
+                    item={{ name: project.name, width: project.width, height: project.height }}
+                    formats={videoFormats}
+                    noun="video"
+                    description="A new video with the same timeline and its texts resized for the new frame. This one stays as it is"
+                    action={copyProjectAtSize.bind(null, brand.id, project.id)}
+                  />
                   <ConfirmButton
                     variant="ghost"
                     size="icon-sm"
