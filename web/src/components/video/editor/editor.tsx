@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeftIcon,
   CombineIcon,
+  HistoryIcon,
   KeyboardIcon,
   PauseIcon,
   PlayIcon,
@@ -500,6 +501,20 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     router.push(exportsPath(brand.id, project.id));
   }, [brand.id, exporting, flush, project.id, readOnly, router]);
 
+  // The history page reads the saved project, so whatever is unsaved goes first; it stays here if that fails.
+  const [leaving, setLeaving] = useState(false);
+  const openHistory = async () => {
+    setLeaving(true);
+    setNotice("");
+    clearTimeout(timer.current);
+    for (let i = 0; i < 100 && inFlight.current; i++) await new Promise((r) => setTimeout(r, 100));
+    if (await flush()) router.push(`/video/${brand.id}/${project.id}/history`);
+    else {
+      setLeaving(false);
+      setNotice("The video could not be saved, so the history did not open");
+    }
+  };
+
   // Assistant -----------------------------------------------------------------------
 
   // Claude's tool calls run after awaits and one after another, so they read
@@ -615,6 +630,17 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               </Button>
             </>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Version history"
+            title="Version history"
+            disabled={leaving}
+            onClick={() => void openHistory()}
+          >
+            <HistoryIcon data-icon="inline-start" />
+            <span className="hidden sm:inline">History</span>
+          </Button>
           <Link href={exportsPath(brand.id, project.id)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Exports
           </Link>
