@@ -4,13 +4,14 @@
 
 import type { Job, JobKind, JobStatus } from "./api.ts";
 
-export const kinds: JobKind[] = ["image", "video", "voice", "subtitles"];
+export const kinds: JobKind[] = ["image", "video", "voice", "subtitles", "cutout"];
 
 export const kindNames: Record<JobKind, string> = {
   image: "Image",
   video: "Video",
   voice: "Voice",
   subtitles: "Subtitles",
+  cutout: "Cutout",
 };
 
 /** What a kind makes, for the "not configured" notes and the list filter. */
@@ -19,10 +20,17 @@ export const kindPlurals: Record<JobKind, string> = {
   video: "Videos",
   voice: "Voice",
   subtitles: "Subtitles",
+  cutout: "Cutouts",
 };
 
-/** The longest prompt per kind, in characters, as the AI service counts them. */
-export const promptLimits: Record<JobKind, number> = { image: 2000, video: 2000, voice: 4096, subtitles: 500 };
+/** The longest prompt per kind, in characters, as the AI service counts them. A cutout takes none. */
+export const promptLimits: Record<JobKind, number> = { image: 2000, video: 2000, voice: 4096, subtitles: 500, cutout: 0 };
+
+/** The image types a cutout can be made from. */
+export const CUTOUT_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+/** The largest image a cutout can be made from, as the AI service allows (20 MiB). */
+export const MAX_CUTOUT_BYTES = 20 * 1024 * 1024;
 
 export const imageSizes = [
   { value: "square", label: "Square, 1024 × 1024" },
@@ -56,11 +64,13 @@ export const length = (s: string) => [...s].length;
 export type JobRequest = {
   /** The JSON body for POST /brands/:id/jobs, without the subtitle source. */
   body: Record<string, string | number>;
-  /** The brand file a subtitle job transcribes. */
+  /** The brand file a subtitle job transcribes or a cutout job cuts out. */
   sourceId?: string;
 };
 
 export type Checked = { ok: true; request: JobRequest } | { ok: false; fields: Record<string, string> };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const oneOf = (value: string, allowed: readonly string[]) => allowed.includes(value);
 
@@ -74,7 +84,9 @@ export function checkJob(kind: JobKind, values: Record<string, string>, voices: 
   const prompt = (values.prompt ?? "").trim();
   const body: Record<string, string | number> = { kind };
 
-  if (kind === "subtitles") {
+  if (kind === "cutout") {
+    // The form has no prompt; nothing is sent.
+  } else if (kind === "subtitles") {
     if (prompt !== "") body.prompt = prompt;
     if (length(prompt) > promptLimits.subtitles) fields.prompt = `Words to spell can be at most ${promptLimits.subtitles} characters`;
   } else {
@@ -109,7 +121,7 @@ export function checkJob(kind: JobKind, values: Record<string, string>, voices: 
     }
     case "subtitles": {
       sourceId = (values.source ?? "").trim();
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId)) {
+      if (!UUID.test(sourceId)) {
         fields.source = "Pick the video or sound file to transcribe";
       }
       const format = values.format || "srt";
@@ -122,10 +134,21 @@ export function checkJob(kind: JobKind, values: Record<string, string>, voices: 
       }
       break;
     }
+    case "cutout": {
+      sourceId = (values.source ?? "").trim();
+      if (!UUID.test(sourceId)) fields.source = "Pick the image to cut out";
+      break;
+    }
   }
 
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   return { ok: true, request: { body, sourceId } };
+}
+
+/** Whether a brand file is an image a cutout can be made from: PNG, JPEG or WebP, at most 20 MiB. */
+export function canCutOut(file: { content_type: string; size_bytes: number }) {
+  const type = file.content_type.split(";")[0].trim().toLowerCase();
+  return CUTOUT_TYPES.includes(type) && file.size_bytes > 0 && file.size_bytes <= MAX_CUTOUT_BYTES;
 }
 
 export function isUnfinished(status: JobStatus) {
@@ -145,6 +168,7 @@ export function statusText(job: Pick<Job, "kind" | "status" | "progress">) {
       return "Waiting to start";
     case "running":
       if (job.kind === "subtitles") return "Transcribing";
+      if (job.kind === "cutout") return "Removing the background";
       return job.progress > 0 ? `Generating, ${percent(job.progress)} %` : "Generating";
     case "done":
       return "Done";
@@ -169,6 +193,8 @@ export function optionsText(job: Pick<Job, "kind" | "options">) {
       const format = subtitleFormats.find((f) => f.value === o.format)?.label;
       return [format, o.language ? `language ${o.language}` : undefined].filter(Boolean).join(", ");
     }
+    case "cutout":
+      return "Transparent background";
   }
 }
 
@@ -213,13 +239,13 @@ export function startedWhileOpen(job: Pick<Job, "created_at">, openedAt: number)
 /** How the page shows a finished result: drawn, played, or only downloaded. */
 export function previewKind(job: Pick<Job, "kind" | "status">): "image" | "video" | "audio" | null {
   if (job.status !== "done") return null;
-  if (job.kind === "image") return "image";
+  if (job.kind === "image" || job.kind === "cutout") return "image";
   if (job.kind === "video") return "video";
   if (job.kind === "voice") return "audio";
   return null;
 }
 
-const extensions: Record<JobKind, string> = { image: ".png", video: ".mp4", voice: ".mp3", subtitles: ".srt" };
+const extensions: Record<JobKind, string> = { image: ".png", video: ".mp4", voice: ".mp3", subtitles: ".srt", cutout: ".png" };
 
 /** The brand file name for a result: the service's name with the characters a file name cannot hold replaced. */
 export function resultFileName(job: Pick<Job, "kind" | "file_name" | "options">) {

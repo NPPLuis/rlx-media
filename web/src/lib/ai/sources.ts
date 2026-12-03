@@ -1,9 +1,11 @@
-// The brand files a subtitle job can transcribe. Used only on the web server.
+// The brand files a subtitle job can transcribe and a cutout job can remove the
+// background of. Used only on the web server.
 
+import { canCutOut } from "@/lib/ai/jobs";
 import { brandsRequest, type Resource } from "@/lib/brands/api";
 import type { Page } from "@/lib/http";
 
-/** How many of the newest videos and sound files the form offers, of each. */
+/** How many of the newest files of each type the forms offer. */
 export const SOURCES_PER_KIND = 100;
 
 /**
@@ -27,4 +29,17 @@ export async function readSources(brandId: string, token: string): Promise<Resou
     files.push(...list.data.data.filter((r) => r.has_audio !== false));
   }
   return files.sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/**
+ * The brand's newest images a cutout can be made from: PNG, JPEG or WebP of at
+ * most 20 MiB, newest first. Null when the brands service cannot be reached.
+ */
+export async function readImages(brandId: string, token: string): Promise<Resource[] | null> {
+  const list = await brandsRequest<Page<Resource>>(
+    `/brands/${encodeURIComponent(brandId)}/resources?type=image&sort=-created_at&per_page=${SOURCES_PER_KIND}`,
+    { token },
+  );
+  if (!list.ok) return null;
+  return list.data.data.filter(canCutOut);
 }

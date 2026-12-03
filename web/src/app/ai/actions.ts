@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 
 import { aiFile, aiRequest, AI_SERVICE_URL, type Capabilities, type Job, type JobKind } from "@/lib/ai/api";
 import { checkJob, kindNames, kinds, MAX_SAVE_BYTES, resultFileName } from "@/lib/ai/jobs";
-import { readSources } from "@/lib/ai/sources";
+import { readImages, readSources } from "@/lib/ai/sources";
 import { requireAccount } from "@/lib/auth/session";
 import { brandsFile, brandsRequest, formatBytes, type Resource } from "@/lib/brands/api";
 import { failure, sentence, text, UNREACHABLE, type FormState } from "@/lib/forms";
@@ -12,7 +12,8 @@ import type { Result } from "@/lib/http";
 
 // The AI service cannot read the brands service's files, so the web server
 // carries them: the file a subtitle job transcribes from brands to AI, and
-// every finished result back to the brand's files.
+// the image a cutout job removes the background of, and every finished result
+// back to the brand's files.
 
 const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 
@@ -41,9 +42,9 @@ function jobFailure(result: Extract<Result<unknown>, { ok: false }>): string {
 }
 
 /**
- * Starts a generation job from one of the Generate page's forms. A subtitle
- * job also gets its file, streamed from the brand; when that fails, the job is
- * deleted again.
+ * Starts a generation job from one of the Generate page's forms. A subtitle or
+ * cutout job also gets its file, streamed from the brand; when that fails, the
+ * job is deleted again.
  */
 export async function startJob(brandId: string, kind: JobKind, _prev: FormState, form: FormData): Promise<FormState> {
   if (!kinds.includes(kind)) return { message: "Pick what to generate" };
@@ -71,6 +72,13 @@ export async function startJob(brandId: string, kind: JobKind, _prev: FormState,
     if (!source) return { fields: { source: "This file is not in the brand any more, or it has no sound" }, values };
     body.source = { resource_id: source.id, name: source.name, size_bytes: source.size_bytes };
   }
+  if (kind === "cutout") {
+    const images = await readImages(brandId, token);
+    if (!images) return { message: UNREACHABLE, values };
+    source = images.find((r) => r.id === checked.request.sourceId);
+    if (!source) return { fields: { source: "This image is not in the brand any more, or it cannot be cut out" }, values };
+    body.source = { resource_id: source.id, name: source.name, size_bytes: source.size_bytes };
+  }
 
   const created = await aiRequest<Job>(`/brands/${encodeURIComponent(brandId)}/jobs`, { method: "POST", body, token });
   if (!created.ok) {
@@ -90,7 +98,7 @@ export async function startJob(brandId: string, kind: JobKind, _prev: FormState,
   return { done: Date.now() };
 }
 
-/** Streams the file a subtitle job transcribes from the brands service to the AI service. Returns the problem, if any. */
+/** Streams the file a subtitle or cutout job works on from the brands service to the AI service. Returns the problem, if any. */
 async function handOver(brandId: string, jobId: string, resourceId: string, token: string): Promise<string | undefined> {
   const file = await brandsFile(`/brands/${encodeURIComponent(brandId)}/resources/${encodeURIComponent(resourceId)}/file`, token);
   if (!file) return UNREACHABLE;

@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiRequest, type Capabilities, type Job } from "@/lib/ai/api";
 import { generatePath, JOBS_PER_PAGE, kindPlurals, kinds, readJobQuery } from "@/lib/ai/jobs";
-import { readSources } from "@/lib/ai/sources";
+import { readImages, readSources } from "@/lib/ai/sources";
 import { formatBytes } from "@/lib/brands/api";
 import { getBrand } from "@/lib/brands/data";
 import type { Page } from "@/lib/http";
@@ -35,10 +35,11 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
 
   const query = new URLSearchParams({ sort: "-created_at", page: String(page), per_page: String(JOBS_PER_PAGE) });
   if (kind) query.set("kind", kind);
-  const [caps, listed, sources] = await Promise.all([
+  const [caps, listed, sources, images] = await Promise.all([
     aiRequest<Capabilities>("/capabilities", { token }),
     aiRequest<Page<Job>>(`/brands/${encodeURIComponent(brand.id)}/jobs?${query}`, { token }),
     allowed.edit ? readSources(brand.id, token) : Promise.resolve([]),
+    allowed.edit ? readImages(brand.id, token) : Promise.resolve([]),
   ]);
   if (!caps.ok) throw new Error("The AI service could not be reached");
   // A brand created a moment ago may not have reached the AI service yet.
@@ -51,6 +52,11 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
   const sourceOptions: SourceOption[] = (sources ?? []).map((r) => {
     const parts = [r.kind === "video" ? "video" : "sound"];
     if (r.duration_ms !== null) parts.push(formatTime(r.duration_ms));
+    parts.push(formatBytes(r.size_bytes));
+    return { id: r.id, label: `${r.name}, ${parts.join(", ")}` };
+  });
+  const imageOptions: SourceOption[] = (images ?? []).map((r) => {
+    const parts = r.width !== null && r.height !== null ? [`${r.width} × ${r.height}`] : [];
     parts.push(formatBytes(r.size_bytes));
     return { id: r.id, label: `${r.name}, ${parts.join(", ")}` };
   });
@@ -74,8 +80,8 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Generate</h1>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            Images, video clips and voice made from a prompt in {brand.name}&apos;s look, and subtitles for the brand&apos;s videos and sound.
-            Results are saved to the brand&apos;s files
+            Images, video clips and voice made from a prompt in {brand.name}&apos;s look, subtitles for the brand&apos;s videos and sound, and
+            cutouts of the brand&apos;s images with the background removed. Results are saved to the brand&apos;s files
           </p>
         </div>
       </header>
@@ -86,12 +92,14 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
             <h2 id="new-heading" className="text-lg font-semibold">
               New
             </h2>
-            <GenerateForms brandId={brand.id} capabilities={caps.data.kinds} sources={sourceOptions} />
-            {sources === null && <p className="text-sm text-destructive">The brand&apos;s files could not be loaded, so subtitles cannot be started right now</p>}
+            <GenerateForms brandId={brand.id} capabilities={caps.data.kinds} sources={sourceOptions} images={imageOptions} />
+            {(sources === null || images === null) && (
+              <p className="text-sm text-destructive">The brand&apos;s files could not be loaded, so subtitles and cutouts cannot be started right now</p>
+            )}
           </section>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Generation is not configured on this server: no provider is set for images, videos, voice or subtitles, so nothing can be generated
+            Generation is not configured on this server: no provider is set for images, videos, voice, subtitles or cutouts, so nothing can be generated
           </p>
         )
       ) : (
