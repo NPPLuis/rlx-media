@@ -40,8 +40,9 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 
 - **Tools:** select (V), hand (H or hold space), rectangle (R), ellipse (O), line (L), pen (P: click for corners, drag for curves, click the first point to close, Enter to finish), text (T), and images from the brand's files (I).
 - **Editing:** move with snapping to the artboard and other layers (hold Alt to skip it), resize from eight handles (Shift keeps proportions), rotate from the top handle (Shift steps by 15°), align, nudge with the arrows, duplicate, copy, cut and paste, bring forward and back, undo and redo.
-- **Layers:** rename, hide, lock and drag to reorder.
+- **Layers:** rename, hide, lock and drag to reorder. With a mouse the hide and lock buttons appear on hover; on a touch screen they are always shown.
 - **Properties:** position, size, rotation, opacity, fill and stroke from the brand's colors or any hex code, corner radius, and font, weight, size, line height and alignment for text.
+- **Phones:** below the `lg` width the layers and properties panels leave the sides of the canvas. A sliders button at the bottom of the tools opens them together in a sheet over the lower half of the canvas, and opening the assistant closes it. On a phone the header keeps the design's name, undo and redo, zoom and an Export icon.
 - **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
 - **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
 - **Gallery:** editors publish the design as a template from the same menu; see [Gallery](#gallery).
