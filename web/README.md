@@ -22,7 +22,7 @@ The landing page (`/`) shows the gallery under the sample brand: the six categor
 
 `/dashboard/admin` lists every account for administrators, 25 per page: search by name or email (`?q=`), filter by role (`?role=member` or `admin`) and sort by join date, name or email (`?sort=`, the values the auth service accepts). Each row links to the profile and has a role menu and a delete button that asks first. An administrator's own row has neither; they change their own account from account settings. The service refuses to demote or delete the last administrator, and the page shows its message. The account menu shows the Users link only to administrators, and members get a 404 for the page; the auth service checks the role on every call anyway. The query rules are in `src/lib/auth/admin.ts`, with unit tests.
 
-Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
+Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings. The description saves a second after the last change and when you go to another page; closing or reloading the tab before it is saved asks first.
 
 Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen, and `/design/[brandId]/[designId]/publish` puts the design in the gallery (see [Gallery](#gallery)).
 
