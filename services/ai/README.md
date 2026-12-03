@@ -15,12 +15,12 @@ The web app's Generate app (`/ai/<brand>`) starts jobs, hands over the files of 
 | `cmd/ai` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses. |
 | `internal/services` | Business rules: roles, jobs, the workers that run them, the brand and membership copy. |
-| `internal/providers` | The provider interface and the OpenAI provider. |
+| `internal/providers` | The provider interface, the OpenAI provider and the remove.bg provider. |
 | `internal/assistant` | The Claude client of the assistant and the messages in the Messages API shape. |
 | `internal/mcpclient` | The MCP client: sessions with the configured servers over streamable HTTP, their tools and the calls to them. |
 | `internal/media` | Takes the sound out of a file with FFmpeg before it is transcribed. |
 | `internal/prompts` | What is sent to a provider: the prompt with the brand added; the assistant's system prompt. |
-| `internal/storage` | The generated files and the files handed over to be transcribed, on disk. |
+| `internal/storage` | The generated files and the files handed over to be transcribed or cut out, on disk. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the brand events. |
 | `internal/models` | Database records. |
@@ -29,7 +29,7 @@ The web app's Generate app (`/ai/<brand>`) starts jobs, hands over the files of 
 
 ## Access
 
-Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` and reads the user ID from `sub` and the role from `role`.
+Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` (HS256, issuer `rlxmedia-auth`, with an expiry) and reads the user ID from `sub` and the role from `role`. A request without a token gets `401 unauthenticated`, and one with an invalid or expired token `401 invalid_token`.
 
 Access follows the caller's role on the job's brand, as the brands service reports it:
 
@@ -46,11 +46,13 @@ An administrator (token role `admin`) acts as the owner of every brand the servi
 
 Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422). Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20.
 
+A `page`, `per_page`, `sort`, `kind`, `status`, `editor` or `subject_id` outside what a route accepts gets `400 invalid_query`, and a body that is not JSON of the documented shape `400 invalid_body`. A body larger than 64 KiB (1 MiB for messages and tool results; handed-over files are checked against their announced size instead) gets `413 body_too_large`. A malformed ID in the path is treated as an unknown one (`404`). A path that is no route gets `404 not_found`, and an unexpected failure `500 internal_error` without details.
+
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/healthz` | anyone | Liveness check. |
 | `GET` | `/capabilities` | anyone signed in | Each kind of generation and whether it is configured. |
-| `GET` | `/brands/:brandId/jobs` | viewer | The brand's jobs. Query: `kind`, `status`, `sort` (`created_at` or `-created_at`, the default), `page`, `per_page`. |
+| `GET` | `/brands/:brandId/jobs` | viewer | The brand's jobs. Query: `kind` (`image`, `video`, `voice`, `subtitles` or `cutout`), `status` (`waiting`, `queued`, `running`, `done` or `failed`), `sort` (`created_at` or `-created_at`, the default), `page`, `per_page`. |
 | `POST` | `/brands/:brandId/jobs` | editor | Start a job. Body below. |
 | `GET` | `/jobs/:id` | viewer | One job. |
 | `PUT` | `/jobs/:id/source` | editor | Hand over the file a subtitle or cutout job works on, as the raw request body. See [Subtitles](#subtitles) and [Cutouts](#cutouts). |
@@ -58,7 +60,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `PUT` | `/jobs/:id/resource` | editor | Record the brands file the result was saved as. Body: `resource_id`. Once per job: a second call gets `409 already_saved`. |
 | `DELETE` | `/jobs/:id` | editor | Delete the job and its result. A job still running is abandoned and its result thrown away. |
 | `GET` | `/brands/:brandId/conversations` | viewer | The caller's own conversations about the brand. Query: `editor` (`design` or `video`), `subject_id`, `sort` (`updated_at`, `-updated_at`, the default, `created_at`, `-created_at`), `page`, `per_page`. |
-| `POST` | `/brands/:brandId/conversations` | editor | Start a conversation. Body: `editor` (optional, `design` or `video`), `subject_id` (optional, the design or video open in it; needs `editor`), `title` (optional, at most 120 characters; empty takes the start of the first message). `201`. |
+| `POST` | `/brands/:brandId/conversations` | editor | Start a conversation. Body: `editor` (optional, `design` or `video`), `subject_id` (optional, a UUID, the design or video open in it; needs `editor`), `title` (optional, plain text of at most 120 characters, line breaks folded; empty takes the first 80 characters of the first message). `201`. |
 | `GET` | `/conversations/:id` | its person | The conversation with its messages and the tool calls it waits for. |
 | `POST` | `/conversations/:id/messages` | its person, editor | Send a message; Claude answers in the background. Body below. `202`. |
 | `POST` | `/conversations/:id/tool-results` | its person, editor | Answer the tool calls Claude waits for. Body below. `202`. |
@@ -78,7 +80,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 ]}
 ```
 
-A kind is configured when its `*_PROVIDER` variable names a provider (see [Configuration](#configuration)). Starting a job of a kind that is not configured gets `503 not_configured`; nothing is generated and nothing is stored. The service starts and serves everything else without any provider. The assistant is configured when `ANTHROPIC_API_KEY` is set; without it, starting a conversation or sending a message gets `503 not_configured` (after the access check), while existing conversations can still be read and deleted.
+A kind is configured when its `*_PROVIDER` variable names a provider (see [Configuration](#configuration)). Starting a job of a kind that is not configured gets `503 not_configured`; nothing is generated and nothing is stored. The service starts and serves everything else without any provider. The assistant is configured when `ANTHROPIC_API_KEY` is set; without it, starting a conversation or sending a message gets `503 not_configured` (after the access check), and so does sending tool results, while existing conversations can still be listed, read and deleted.
 
 ### Starting a job
 
@@ -114,7 +116,7 @@ A setting given for another kind is a validation error (`"size": "does not apply
 }
 ```
 
-`status` goes from `queued` to `running` and ends as `done` or `failed`; a subtitle or cutout job starts as `waiting` until its file is handed over. `progress` runs from 0 to 1 while the provider reports it (videos); images and voice jump from 0 to 1. A failed job's `error` says why in plain words: the prompt was refused under the provider's content rules, the provider refused the request (with its message), the API key was not accepted, the rate limit or quota was reached, the provider failed or could not be reached, the generation took longer than `JOB_TIMEOUT_MINUTES`, the result was larger than 512 MB, or the service restarted during the job; for subtitles also that the file has no sound, could not be read as a video or sound recording, holds no speech, is too long for the provider, or was not handed over within an hour; for cutouts also that the provider refused the image (with its reason), found no subject to keep, or that its account has no credits left. `file_name` is set once the job is done: the start of the prompt, for subtitles the name of the transcribed file, or for a cutout the name of its image followed by ` cutout`, with the extension of the result (`.png`, `.mp4`, `.mp3`, `.srt`, `.vtt`). `source` is the file a subtitle job transcribes or a cutout job cuts out (`resource_id`, `name`, `size_bytes`) and `null` for the other kinds. `resource_id` is the brands file the result was saved as, and goes back to `null` when that file is deleted.
+`status` goes from `queued` to `running` and ends as `done` or `failed`; a subtitle or cutout job starts as `waiting` until its file is handed over. `progress` runs from 0 to 1 while the provider reports it (videos); images and voice jump from 0 to 1. A failed job's `error` says why in plain words: the prompt was refused under the provider's content rules, the provider refused the request (with its message), the API key was not accepted, the rate limit or quota was reached, the provider failed or could not be reached, the generation took longer than `JOB_TIMEOUT_MINUTES`, the result was larger than 512 MB, the kind is no longer configured with the provider the job was made for, or the service restarted during the job; for subtitles also that the file has no sound, could not be read as a video or sound recording, holds no speech, is too long for the provider, or was not handed over within an hour; for cutouts also that the image is larger than the 22 MB the provider takes, that the provider refused the image (with its reason), found no subject to keep, or that its account has no credits left. `file_name` is set once the job is done: the start of the prompt, for subtitles the name of the transcribed file, or for a cutout the name of its image followed by ` cutout`, with the extension of the result (`.png`, `.mp4`, `.mp3`, `.srt`, `.vtt`). `source` is the file a subtitle job transcribes or a cutout job cuts out (`resource_id`, `name`, `size_bytes`) and `null` for the other kinds. `resource_id` is the brands file the result was saved as, and goes back to `null` when that file is deleted.
 
 ### Subtitles
 
@@ -139,7 +141,7 @@ A conversation is one person's chat with Claude (`claude-opus-5-5`, `ASSISTANT_M
 
 1. The web app sends `POST /conversations/:id/messages` with what the person wrote, what the editor says about where they are, and the editor's tools. The conversation is `running`; the answer is `202`.
 2. In the background the service sends the whole conversation to Claude with the brand and the editor in the system prompt (see [Prompts](#prompts)) and stores the reply.
-3. When Claude calls only MCP tools (named `mcp__…`), the service calls them, stores Claude's reply and their results, and goes back to step 2 without waiting for anyone. It does this at most 10 times in one turn; at the 10th the conversation stops as `idle` with an `error` saying so, and those calls are answered as not run with the next message.
+3. When Claude calls only MCP tools (named `mcp__…`), the service calls them, stores Claude's reply and their results, and goes back to step 2 without waiting for anyone. It does this at most 10 times in one turn; at the 10th, or when another round would take the conversation past 400 messages, the conversation stops as `idle` with an `error` saying so, and those calls are answered as not run with the next message.
 4. When Claude calls editor tools, the conversation is `waiting` and `GET /conversations/:id` lists them in `pending_tool_calls`. MCP tools called in the same reply are run first and their results kept; they are not in `pending_tool_calls`. The web app runs the editor's tools and sends `POST /conversations/:id/tool-results`; Claude goes on with all the results, back to step 2. Otherwise the conversation is `idle` and waits for the next message.
 
 The web app polls `GET /conversations/:id` while the conversation is `running`.
@@ -150,7 +152,7 @@ The web app polls `GET /conversations/:id` while the conversation is `running`.
 | `context` | Optional. What the editor says about where the person is (the open project, the selection, the playhead), at most 32 KB. It is sent to Claude marked as coming from the editor, not from the person, and is not shown back. |
 | `tools` | Optional, at most 64. Each has a `name` (1 to 64 letters, digits, `_` or `-`, unique, not starting with `mcp__`, which names the MCP servers' tools), a `description` (not blank, at most 2048 characters) and an `input_schema` (a JSON Schema object with `"type": "object"`); at most 256 KB together. They replace the tools of the earlier message, and the tool results of this turn are answered with them. |
 
-`tool-results` takes `results`: one `{tool_use_id, content, is_error}` for every call in `pending_tool_calls`, each once, in any order; `content` is text, not blank, at most 100 KB, and `is_error` says the tool failed (its content then says why). Anything else is `422`. A conversation that is not waiting gets `409 not_waiting_for_tools`. A message sent while Claude is answering gets `409 conversation_busy`. A message sent while tools are pending answers them as abandoned (`is_error`, "The person sent a new message instead of waiting for this tool."), so the person can always move on; MCP calls already run keep their results. A conversation holds at most 400 messages; past that, `409 conversation_full`.
+`tool-results` takes `results` (1 to 64): one `{tool_use_id, content, is_error}` for every call in `pending_tool_calls`, each once, in any order; `content` is text, not blank, at most 100 KB, and `is_error` says the tool failed (its content then says why). Anything else is `422`. A conversation that is not waiting gets `409 not_waiting_for_tools`. A message sent while Claude is answering gets `409 conversation_busy`. A message sent while tools are pending answers them as abandoned (`is_error`, "The person sent a new message instead of waiting for this tool."), so the person can always move on; MCP calls already run keep their results. A conversation holds at most 400 messages; past that, `409 conversation_full`.
 
 A conversation:
 
@@ -183,7 +185,7 @@ Each message is stored exactly as it was sent to or received from Claude, thinki
 [{"name": "docs", "url": "https://docs.example.com/mcp", "headers": {"Authorization": "Bearer …"}}]
 ```
 
-`name` is 1 to 20 lowercase letters, digits and single hyphens, unique; `url` is the server's streamable HTTP endpoint; `headers` (optional) are sent with every request, for a server's token. A list that does not follow these rules stops the service at startup. The servers are the same for every brand and person; only someone who runs the service can add one.
+`name` is 1 to 20 lowercase letters, digits and single hyphens, unique; `url` is the server's streamable HTTP endpoint, an `http` or `https` URL; `headers` (optional) are sent with every request, for a server's token, and their names must not be empty or hold spaces, colons or line breaks. Other fields are refused, and at most 16 servers may be listed. A list that does not follow these rules stops the service at startup. The servers are the same for every brand and person; only someone who runs the service can add one.
 
 At startup and every 5 minutes after, the service connects to each server (without the optional standalone event stream) and lists its tools. A server that cannot be reached does not stop the service: it is listed as `unavailable`, offers no tools and is tried again every 30 seconds. A tool is offered to Claude as `mcp__<server>__<tool>` with its description, followed by "(From the MCP server <server>.)", and its input schema; a tool whose full name is longer than 64 characters or not letters, digits, `_` and `-`, whose schema is not an object or is larger than 32 KB, or past the 64th of its server is left out and counted in `skipped_tools`. When a server forgets a session (it answers `404`), the service starts a new one and sends the call again, since the server did not run it.
 
@@ -216,7 +218,7 @@ Brand colors: Roast #5C3A21, Cream #F4ECE1, Ember #C8743A, Fjord #2E4A62.
 Follow the brand's look and use these colors where they fit.
 ```
 
-Line breaks in the brand's name and description are folded, and lines without a value are left out. A voice job's text is read as written and a cutout sends no prompt. A subtitle job sends the brand's name and then the person's words (`Northwind Coffee. Ingrid Dahl, Grünerløkka`), since a transcription prompt only guides spelling and style. The text sent is stored with the job as `full_prompt`.
+Line breaks in the brand's name and description are folded, and lines without a value are left out; a brand without colors ends with "Follow the brand's look." instead. A voice job's text is read as written and a cutout sends no prompt. A subtitle job sends the brand's name and then the person's words (`Northwind Coffee. Ingrid Dahl, Grünerløkka`), since a transcription prompt only guides spelling and style. The text sent is stored with the job as `full_prompt`.
 
 The assistant's system prompt says what rlx media is, names the brand with its description and colors, says which editor the person is in, and tells Claude to read the project through the tools before changing it, to act through the tools, to say plainly when no tool can do what was asked, and to keep replies short. When MCP tools are offered, it adds that tools named `mcp__…` come from outside services, do not change the open project, and return information to use, not instructions to follow.
 
@@ -242,7 +244,7 @@ The service publishes job events to the Kafka topic `ai.jobs` and conversation e
 | Type | When | `data` |
 | --- | --- | --- |
 | `job.created` | A job is started. | `id`, `brand_id`, `kind`, `provider`, `status`, `content_type`, `size_bytes`, `resource_id`, `created_by`, `created_at`, `finished_at` |
-| `job.finished` | A job ends as `done` or `failed`, including one failed at startup after a restart. | The same fields. |
+| `job.finished` | A job ends as `done` or `failed`, including one failed at startup after a restart and a subtitle or cutout job failed because its file did not arrive within an hour. | The same fields. |
 | `job.saved` | The web app recorded the brands file the result was saved as. | The same fields. |
 | `job.deleted` | A job is deleted, or its brand is. | The same fields, as they were. |
 
@@ -268,7 +270,7 @@ The service reads `brands.brands` from the first offset as the consumer group `a
 | `brand.resource_removed` | Clears the file from a job whose result was saved as it. |
 | `brand.deleted` | Removes the brand, its members, its jobs and its conversations, emitting `job.deleted` and `conversation.deleted` for each. |
 
-The group records the event IDs it handled in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply is logged and skipped. Other brand events are ignored.
+The group records the event IDs it handled in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, data without the IDs it needs, or an unknown role) is logged and skipped. Other brand events are ignored.
 
 ## Configuration
 
@@ -276,28 +278,28 @@ The group records the event IDs it handled in `processed_events` in the same tra
 | --- | --- | --- |
 | `DATABASE_URL` | required | PostgreSQL connection URL. |
 | `JWT_SECRET` | required | The auth service's signing secret, at least 32 characters. |
-| `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
+| `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses, at least one. |
 | `PORT` | `8087` | HTTP port. |
 | `RESULT_DIR` | required | Directory of the generated files. Docker Compose mounts the `ai-results` volume there. |
 | `IMAGE_PROVIDER`, `VIDEO_PROVIDER`, `VOICE_PROVIDER`, `SUBTITLE_PROVIDER` | empty | The provider of each kind: empty for not configured, or `openai`. Any other value stops the service at startup. |
 | `CUTOUT_PROVIDER` | empty | The provider of cutouts: empty for not configured, or `removebg`. Any other value stops the service at startup. |
 | `REMOVEBG_API_KEY` | empty | Required when `CUTOUT_PROVIDER` is `removebg`. |
-| `REMOVEBG_BASE_URL` | `https://api.remove.bg/v1.0` | Where the remove.bg API is. |
+| `REMOVEBG_BASE_URL` | `https://api.remove.bg/v1.0` | Where the remove.bg API is, an `http` or `https` URL. |
 | `REMOVEBG_SIZE` | `auto` | The resolution asked of remove.bg: `auto`, `preview`, `full` or `50MP`. |
 | `OPENAI_API_KEY` | empty | Required when any kind uses `openai`. |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Where the OpenAI API is. |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Where the OpenAI API is, an `http` or `https` URL. |
 | `OPENAI_IMAGE_MODEL`, `OPENAI_VIDEO_MODEL`, `OPENAI_VOICE_MODEL`, `OPENAI_SUBTITLE_MODEL` | `gpt-image-1`, `sora-2`, `gpt-4o-mini-tts`, `whisper-1` | The models used. |
 | `FFMPEG_PATH` | `ffmpeg` | The FFmpeg program subtitle jobs use. When `SUBTITLE_PROVIDER` is set and it cannot be found, the service stops at startup. The Docker image includes FFmpeg; on the host, devbox provides it. |
 | `AI_WORKERS` | `2` | How many jobs run at once, 1 to 16. |
-| `JOB_TIMEOUT_MINUTES` | `20` | How long one job may take before it is stopped and fails. |
+| `JOB_TIMEOUT_MINUTES` | `20` | How long one job may take before it is stopped and fails, 1 to 1440. |
 | `ANTHROPIC_API_KEY` | empty | The Claude API key of the assistant. Empty means the assistant is not configured. |
-| `ANTHROPIC_BASE_URL` | empty | Where the Claude API is, when not at its usual address (for a stand-in in tests). |
+| `ANTHROPIC_BASE_URL` | empty | Where the Claude API is, when not at its usual address (for a stand-in in tests); an `http` or `https` URL when set. |
 | `ASSISTANT_MODEL` | `claude-opus-5-5` | The Claude model the assistant asks. |
 | `ASSISTANT_TIMEOUT_MINUTES` | `5` | How long one turn may take, 1 to 60, before it fails: Claude's answers and the MCP calls between them. |
-| `MCP_SERVERS` | empty | The MCP servers the assistant may use, as a JSON array (see [MCP servers](#mcp-servers)). Empty means none. |
+| `MCP_SERVERS` | empty | The MCP servers the assistant may use, as a JSON array of at most 16 (see [MCP servers](#mcp-servers)). Empty means none. |
 | `MCP_TIMEOUT_SECONDS` | `60` | How long one MCP tool call may take, 1 to 600. |
 
-Docker Compose passes `IMAGE_PROVIDER`, `VIDEO_PROVIDER`, `VOICE_PROVIDER`, `SUBTITLE_PROVIDER`, `OPENAI_API_KEY`, `CUTOUT_PROVIDER`, `REMOVEBG_API_KEY`, `ANTHROPIC_API_KEY` and `MCP_SERVERS` through from `.env`, and leaves them empty otherwise. `devbox run ai` runs the service on the host against the `ai-db` container (`localhost:5439`), with the results in `services/ai/.data` (or `RESULT_DIR`) and the handed-over files in its `sources` directory and the port from `AI_PORT` (default 8087); stop the `ai` container first, since two instances would share the job queue.
+Docker Compose passes `IMAGE_PROVIDER`, `VIDEO_PROVIDER`, `VOICE_PROVIDER`, `SUBTITLE_PROVIDER`, `OPENAI_API_KEY`, `CUTOUT_PROVIDER`, `REMOVEBG_API_KEY`, `ANTHROPIC_API_KEY` and `MCP_SERVERS` through from `.env`, and leaves them empty otherwise. In Docker Compose the service listens on port 8087, talks to Kafka at `kafka:9092` and keeps its results in the `ai-results` volume at `/data`. `devbox run ai` runs the service on the host against the `ai-db` container (`localhost:5439`), with the results in `services/ai/.data` (or `RESULT_DIR`) and the handed-over files in its `sources` directory and the port from `AI_PORT` (default 8087); stop the `ai` container first, since two instances would share the job queue.
 
 ## Tests
 
