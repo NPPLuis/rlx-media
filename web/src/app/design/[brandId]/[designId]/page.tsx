@@ -37,8 +37,13 @@ async function Editor({ params }: Pick<PageProps<"/design/[brandId]/[designId]">
   return (
     <>
       <title>{`${design.name}, ${brand.name}, rlx media`}</title>
+      {/*
+        Next.js keeps a page mounted while it is hidden, so an editor left for
+        the history page would come back with its old state. Keyed on the
+        version, a restore (or any save made elsewhere) opens a fresh editor.
+      */}
       <ClientEditor
-        key={design.id}
+        key={`${design.id}:${design.version}`}
         brand={{ id: brand.id, name: brand.name, has_logo: brand.has_logo, updated_at: brand.updated_at, colors: brand.colors }}
         design={{
           id: design.id,

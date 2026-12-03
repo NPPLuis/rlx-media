@@ -124,3 +124,24 @@ export async function listBrandImages(brandId: string): Promise<BrandImage[] | n
   }
   return images;
 }
+
+/**
+ * Brings back a version of the design and opens the editor on it. `seen` is
+ * the design version the history page was drawn from, so a save made since
+ * is not overwritten unseen.
+ */
+export async function restoreDesignVersion(brandId: string, designId: string, versionId: string, seen: number): Promise<FormState> {
+  const { token } = await requireAccount();
+  const result = await designsRequest<Design>(
+    `/designs/${encodeURIComponent(designId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: "POST", body: { version: seen }, token },
+  );
+  if (!result.ok) {
+    if (result.status === 409) return { message: "The design was saved since this page opened. Reload the page to see the newest versions" };
+    if (result.error.code === "version_not_found") return { message: "This version is no longer in the history" };
+    if (result.status === 403) return { message: "Only the brand's owner and editors restore versions" };
+    if (result.status === 404) return { message: "The design no longer exists" };
+    return failure(result);
+  }
+  redirect(`/design/${brandId}/${designId}`);
+}
