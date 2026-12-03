@@ -247,6 +247,7 @@ services:
       DESIGNS_SERVICE_URL: http://designs:8083
       GALLERY_SERVICE_URL: http://gallery:8084
       VIDEO_SERVICE_URL: http://video:8086
+      AI_SERVICE_URL: http://ai:8087
       # The local stack is served over plain http.
       SESSION_COOKIE_SECURE: "false"
     ports:
@@ -257,6 +258,7 @@ services:
       - designs
       - gallery
       - video
+      - ai
 
 volumes:
   kafka-data:

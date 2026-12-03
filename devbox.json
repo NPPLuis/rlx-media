@@ -14,6 +14,7 @@
     "DESIGNS_SERVICE_URL": "http://localhost:8083",
     "GALLERY_SERVICE_URL": "http://localhost:8084",
     "VIDEO_SERVICE_URL": "http://localhost:8086",
+    "AI_SERVICE_URL": "http://localhost:8087",
     "JWT_SECRET": "dev-only-secret-change-me-0123456789abcdef",
     "ADMIN_EMAIL": "admin@rlxmedia.local",
     "ADMIN_PASSWORD": "admin-password"
