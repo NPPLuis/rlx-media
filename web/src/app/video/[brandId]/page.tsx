@@ -101,7 +101,7 @@ async function Projects({ params }: Pick<PageProps<"/video/[brandId]">, "params"
                 </span>
               </Link>
               {allowed.edit && (
-                <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
                   <ConfirmButton
                     variant="ghost"
                     size="icon-sm"
