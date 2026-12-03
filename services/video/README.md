@@ -10,7 +10,7 @@ The files themselves stay in the brands service's media library, which probes th
 | --- | --- |
 | `cmd/video` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses. |
-| `internal/services` | Business rules: roles, projects and saving, the membership copy, the media copy and listing, exports and the workers that render them. |
+| `internal/services` | Business rules: roles, projects, saving and the version history, the membership copy, the media copy and listing, exports and the workers that render them. |
 | `internal/timeline` | The timeline document, its rules, and the check of its clips against the brand's files. |
 | `internal/render` | Turns a timeline into FFmpeg arguments and runs FFmpeg. |
 | `internal/storage` | The exports' files on disk: the handed-over sources and the rendered videos. |
@@ -47,6 +47,9 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/projects/:id` | viewer | One project with its timeline. |
 | `PATCH` | `/projects/:id` | editor | Body: `version`, and any of `name`, `width`, `height`, `fps`, `document`. |
 | `DELETE` | `/projects/:id` | editor | Delete the project and its exports. |
+| `GET` | `/projects/:id/versions` | viewer | The project's earlier versions, newest first, without their timelines. Query: `page`, `per_page`. |
+| `GET` | `/projects/:id/versions/:versionId` | viewer | One version with its timeline. |
+| `POST` | `/projects/:id/versions/:versionId/restore` | editor | Bring a version back. Body: `version` (the project version the client last saw). Returns the project. |
 | `GET` | `/projects/:id/exports` | viewer | The project's exports, newest first. Query: `sort` (`created_at` or `-created_at`), `page`, `per_page`. |
 | `POST` | `/projects/:id/exports` | editor | Start an export of the project. Body: `version`. |
 | `GET` | `/exports/:id` | viewer | One export with the files it needs. |
@@ -107,6 +110,34 @@ A project in a list:
 Every project has a `version`, starting at 1. A `PATCH` must send the version the client last saw. If the stored version is different, someone else saved in between and the change is refused with `409 version_conflict`; the client should load the project again. A change that is applied bumps the version by one. A `PATCH` that changes nothing, such as an autosave of an unchanged timeline, keeps the version and emits no event. Timelines are compared by content, so formatting and key order do not count as a change.
 
 Concurrent saves of one project are serialized on its row, and the write itself is conditional on the version, so two saves made on the same version cannot both succeed.
+
+### Version history
+
+Every save is kept in the project's history, so a person can look at an earlier state and bring it back. The editor autosaves about once a second, so saves are grouped: a save extends the newest version when the same person made it, it comes straight after that version, and the version's first save was less than 10 minutes ago. Anything else starts a new version: another person, a restore, or a pause. A version holds the project's frame size, frame rate, timeline and its length as they were after its last save, and the project `version` that save produced. A project keeps its newest 50 versions; older ones are deleted as new ones are made. Creating a project records its first version, and deleting a project or its brand deletes its history.
+
+A version in a list:
+
+```json
+{
+  "id": "01a2a3d4-5e6f-7a80-9b1c-2d3e4f5a6b7c",
+  "project_id": "01a22b10-5f3e-7d21-8c4b-2e9a7f0c3d18",
+  "version": 4,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration": 15000,
+  "saved_by": "01a21c3a-bcfd-7570-a85d-f17e0326d932",
+  "restored_from": null,
+  "created_at": "2026-12-02T10:14:05.118203Z",
+  "saved_at": "2026-12-02T10:21:40.904117Z"
+}
+```
+
+`created_at` is the version's first save and `saved_at` its last. A single version adds `document`. `404 version_not_found` means the version does not exist or belongs to another project.
+
+A restore is a save like any other: it must send the project version the client last saw (`409 version_conflict` otherwise), it sets the project's width, height, frame rate and timeline to the version's, bumps the project version and emits `project.updated`. The name stays as it is. The timeline goes through the same checks as a `PATCH`: when it differs from the current one, its clips are checked against the brand's files again, so a version that uses a file deleted since is refused with `422 validation_failed` and the clip's path (`document.tracks[0].items[2].resource_id`), and nothing changes. The restore is recorded as a version of its own with `restored_from` set to the project version it brought back, and the next save starts a new version after it, so a restore can itself be undone by restoring the version before it. Restoring the state the project is already in changes nothing.
+
+Projects saved before the history existed have no versions until their next save, which first records the state they had.
 
 ### Exports
 
@@ -331,7 +362,7 @@ Each group records the event IDs it handled in `processed_events`, keyed by grou
 
 ## Tests
 
-`go test ./...` runs the unit tests, including every timeline rule, the check of clips against files and the FFmpeg arguments built for a timeline. With FFmpeg installed (devbox has it), it also renders sample timelines and checks the frames: clips, a gap, a wipe, a fade, a letterboxed image, texts with a fading box, and the length and streams of the file. The tests of projects, access per role, versioned saves, listings, the outbox, the brand events for members and media (a redelivered event ID is ignored), the media list, the timeline check against stored files, exports (starting, handing over files, rendering with a stand-in for FFmpeg, failures, a delete during a render, a restart, saving, the cleanup) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests, including every timeline rule, the check of clips against files and the FFmpeg arguments built for a timeline. With FFmpeg installed (devbox has it), it also renders sample timelines and checks the frames: clips, a gap, a wipe, a fade, a letterboxed image, texts with a fading box, and the length and streams of the file. The tests of projects, access per role, versioned saves, the version history (grouping, restore, the file check on restore, the baseline and the limit of 50), listings, the outbox, the brand events for members and media (a redelivered event ID is ignored), the media list, the timeline check against stored files, exports (starting, handing over files, rendering with a stand-in for FFmpeg, failures, a delete during a render, a restart, saving, the cleanup) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
