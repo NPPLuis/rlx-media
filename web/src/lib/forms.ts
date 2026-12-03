@@ -49,3 +49,8 @@ export function copyName(name: string, format: string) {
   const suffix = `, ${format}`;
   return name.slice(0, Math.max(1, 100 - suffix.length)).trimEnd() + suffix;
 }
+
+/** A loose shape check for an email address; the auth service checks it again. */
+export function isEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
