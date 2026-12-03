@@ -15,13 +15,15 @@ import {
   PlusIcon,
   Redo2Icon,
   SlashIcon,
+  SparklesIcon,
   SquareIcon,
   TypeIcon,
   Undo2Icon,
   type LucideIcon,
 } from "lucide-react";
 
-import { saveDesign, type BrandImage } from "@/app/design/actions";
+import { listBrandImages, saveDesign, type BrandImage } from "@/app/design/actions";
+import { AssistantPanel } from "@/components/ai/assistant-panel";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +35,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { ToolCall, ToolOutcome } from "@/lib/ai/assistant";
 import type { BrandColor } from "@/lib/brands/api";
+import { designContext, designTools, runDesignTool } from "@/lib/design/assistant-tools";
 import { zoomSteps } from "@/lib/design/formats";
 import { baseNode, newId, readDocument, selectionBounds, toDocument, type DesignNode, type Scene } from "@/lib/design/scene";
 import { cn } from "@/lib/utils";
@@ -41,8 +45,9 @@ import { cn } from "@/lib/utils";
 import { Canvas, MAX_ZOOM, MIN_ZOOM, type Defaults, type Viewport } from "./canvas";
 import { buildPng, buildSvg, download, fileName } from "./export";
 import { ImagePicker } from "./image-picker";
+import { imageUrl } from "./node-view";
 import { LayersPanel, PropertiesPanel } from "./panels";
-import { relayout, updateNodes, useSceneHistory, type Tool } from "./state";
+import { layoutText, relayout, updateNodes, useSceneHistory, type Tool } from "./state";
 import "./design.css";
 
 type Props = {
@@ -89,6 +94,9 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const [picker, setPicker] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [assistant, setAssistant] = useState(false);
+  // Once opened the panel stays mounted while hidden, so a turn under way keeps running the editor's tools.
+  const [assistantMounted, setAssistantMounted] = useState(false);
   const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
@@ -226,7 +234,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]")) return;
+      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox], [data-assistant]")) return;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
 
@@ -390,6 +398,48 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     }
   };
 
+  // Assistant -----------------------------------------------------------------------------
+
+  // Claude's tool calls run after awaits and one after another, so they read
+  // the scene and the selection from refs rather than from a stale render.
+  const selectionRef = useRef(selection);
+  const sceneRef = useRef(scene);
+  useEffect(() => {
+    selectionRef.current = selection;
+    sceneRef.current = scene;
+  }, [selection, scene]);
+
+  const assistantContext = () => designContext(name, sceneRef.current, selectionRef.current);
+
+  const runAssistantTool = async (call: ToolCall): Promise<ToolOutcome> => {
+    const result = await runDesignTool(call, {
+      scene: () => sceneRef.current,
+      selection: () => selectionRef.current,
+      brandId: brand.id,
+      defaults,
+      layoutText,
+      listImages: () => listBrandImages(brand.id),
+      imageSize: (resourceId) =>
+        new Promise((resolve) => {
+          const element = new Image();
+          element.onload = () => resolve({ width: element.naturalWidth || 400, height: element.naturalHeight || 400 });
+          element.onerror = () => resolve({ width: 400, height: 400 });
+          element.src = imageUrl(brand.id, resourceId);
+        }),
+    });
+    // Each call is one step in the undo history, like the person's own edits.
+    const next = result.scene;
+    if (next) {
+      history.commit(() => next);
+      sceneRef.current = next;
+    }
+    if (result.selection) {
+      selectionRef.current = result.selection;
+      setSelection(result.selection);
+    }
+    return { content: result.content, isError: result.isError };
+  };
+
   // Layout --------------------------------------------------------------------------------
 
   const saveText =
@@ -429,6 +479,23 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
         <div className="ml-auto flex items-center gap-1">
           {!readOnly && (
             <>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Assistant"
+                title="Assistant"
+                aria-pressed={assistant}
+                onClick={() => {
+                  setAssistantMounted(true);
+                  setAssistant((open) => !open);
+                  // The stage changes width with the panel; fit the artboard to it once laid out.
+                  requestAnimationFrame(() => fit());
+                }}
+                className={cn(assistant && "bg-muted text-foreground")}
+              >
+                <SparklesIcon data-icon="inline-start" />
+                <span className="hidden sm:inline">Assistant</span>
+              </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
                 <Undo2Icon />
               </Button>
@@ -521,7 +588,10 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
           />
         </div>
 
-        <aside aria-label="Properties" className="hidden w-64 shrink-0 overflow-y-auto border-l lg:block">
+        <aside
+          aria-label="Properties"
+          className={cn("hidden w-64 shrink-0 overflow-y-auto border-l lg:block", assistant && "lg:hidden 2xl:block")}
+        >
           <PropertiesPanel
             history={history}
             selection={selection}
@@ -531,6 +601,32 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             readOnly={readOnly}
           />
         </aside>
+
+        {assistantMounted && !readOnly && (
+          <aside
+            aria-label="Assistant"
+            data-assistant
+            hidden={!assistant}
+            className={cn(
+              "fixed inset-x-0 top-12 bottom-0 z-20 flex-col bg-background lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:border-l",
+              assistant ? "flex" : "hidden",
+            )}
+          >
+            <AssistantPanel
+              brandId={brand.id}
+              editor="design"
+              subjectId={design.id}
+              subjectName="this design"
+              tools={designTools}
+              context={assistantContext}
+              runTool={runAssistantTool}
+              onClose={() => {
+                setAssistant(false);
+                requestAnimationFrame(() => fit());
+              }}
+            />
+          </aside>
+        )}
       </div>
 
       <ImagePicker brandId={brand.id} open={picker} onOpenChange={setPicker} onPick={placeImage} />
