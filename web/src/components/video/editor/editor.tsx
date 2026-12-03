@@ -13,6 +13,7 @@ import {
   Redo2Icon,
   ScissorsIcon,
   SkipBackIcon,
+  SparklesIcon,
   Trash2Icon,
   TypeIcon,
   Undo2Icon,
@@ -20,16 +21,19 @@ import {
   ZoomOutIcon,
 } from "lucide-react";
 
-import { saveProject } from "@/app/video/actions";
+import { listMedia, saveProject } from "@/app/video/actions";
 import { startExport } from "@/app/video/export-actions";
+import { AssistantPanel } from "@/components/ai/assistant-panel";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import type { ToolCall, ToolOutcome } from "@/lib/ai/assistant";
 import type { BrandColor } from "@/lib/brands/api";
 import type { Media } from "@/lib/video/api";
+import { runVideoTool, videoContext, videoTools } from "@/lib/video/assistant-tools";
 import {
   addClip,
   addText,
@@ -101,6 +105,9 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   const [save, setSave] = useState<SaveState>({ status: "saved" });
   const [scale, setScale] = useState(DEFAULT_ZOOM);
   const [frameSize, setFrame] = useState<Frame>({ width: project.width, height: project.height, fps: project.fps });
+  const [assistant, setAssistant] = useState(false);
+  // Mounted on first open and then only hidden, so a turn goes on while the panel is closed.
+  const [assistantMounted, setAssistantMounted] = useState(false);
 
   const total = duration(timeline);
   // Undo can take the selected item away.
@@ -366,7 +373,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]")) return;
+      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox], [data-assistant]")) return;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       if (key === " " && !target.closest("button")) {
@@ -493,6 +500,61 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     router.push(exportsPath(brand.id, project.id));
   }, [brand.id, exporting, flush, project.id, readOnly, router]);
 
+  // Assistant -----------------------------------------------------------------------
+
+  // Claude's tool calls run after awaits and one after another, so they read
+  // the editor's state from refs rather than from a stale render.
+  const timelineRef = useRef(timeline);
+  const selectedRef = useRef(selected);
+  const frameRef = useRef(frameSize);
+  const mediaRef = useRef(media);
+  useEffect(() => {
+    timelineRef.current = timeline;
+    selectedRef.current = selected;
+    frameRef.current = frameSize;
+    mediaRef.current = media;
+  }, [timeline, selected, frameSize, media]);
+
+  const assistantFiles = async (fresh: boolean) => {
+    if (mediaRef.current && !fresh) return mediaRef.current;
+    const next = await listMedia(brand.id);
+    if (next) {
+      mediaRef.current = next;
+      setMedia(next);
+    }
+    return next ?? mediaRef.current;
+  };
+
+  const assistantContext = () => {
+    const fileNames = new Map((mediaRef.current ?? []).map((m) => [m.id, m.name]));
+    return videoContext(name.trim() || project.name, frameRef.current, timelineRef.current, timeRef.current, selectedRef.current, fileNames);
+  };
+
+  const runAssistantTool = async (call: ToolCall): Promise<ToolOutcome> => {
+    // Listing the files loads them again, so files added since the editor opened show up.
+    const fresh = call.name === "list_brand_files";
+    const result = await runVideoTool(call, {
+      timeline: () => timelineRef.current,
+      selected: () => selectedRef.current,
+      time: () => timeRef.current,
+      frame: () => frameRef.current,
+      files: () => assistantFiles(fresh),
+    });
+    // Each call is one step in the undo history, like the person's own edits.
+    const next = result.timeline;
+    if (next) {
+      history.commit(() => next);
+      timelineRef.current = next;
+      setNotice("");
+    }
+    if (result.selected !== undefined) {
+      selectedRef.current = result.selected;
+      setSelected(result.selected);
+    }
+    if (result.time !== undefined) seek(result.time);
+    return { content: result.content, isError: result.isError };
+  };
+
   const saveText =
     save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
 
@@ -530,6 +592,21 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!readOnly && (
             <>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Assistant"
+                title="Assistant"
+                aria-pressed={assistant}
+                onClick={() => {
+                  setAssistantMounted(true);
+                  setAssistant((open) => !open);
+                }}
+                className={cn(assistant && "bg-muted text-foreground")}
+              >
+                <SparklesIcon data-icon="inline-start" />
+                <span className="hidden sm:inline">Assistant</span>
+              </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
                 <Undo2Icon />
               </Button>
@@ -578,7 +655,14 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             />
           </div>
         </div>
-        <aside aria-label="Project and files" className="order-3 flex flex-col border-t pb-4 lg:min-h-0 lg:w-80 lg:flex-none lg:border-t-0 lg:border-l lg:pb-0">
+        <aside
+          aria-label="Project and files"
+          className={cn(
+            "order-3 flex flex-col border-t pb-4 lg:min-h-0 lg:w-80 lg:flex-none lg:border-t-0 lg:border-l lg:pb-0",
+            // Next to the assistant the preview would get too narrow; the panels come back on wide screens.
+            assistant && "lg:hidden 2xl:flex",
+          )}
+        >
           <div className="flex flex-col gap-2 px-4 pt-4">
             <Label htmlFor="project-name" className="text-xs font-medium text-muted-foreground">
               Name
@@ -625,6 +709,29 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             </>
           )}
         </aside>
+        {assistantMounted && !readOnly && (
+          <aside
+            aria-label="Assistant"
+            data-assistant
+            hidden={!assistant}
+            className={cn(
+              // Over the editor on small screens, above the sticky preview; beside it from lg up.
+              "fixed inset-x-0 top-12 bottom-0 z-40 flex-col bg-background lg:static lg:z-auto lg:order-4 lg:w-80 lg:shrink-0 lg:border-l",
+              assistant ? "flex" : "hidden",
+            )}
+          >
+            <AssistantPanel
+              brandId={brand.id}
+              editor="video"
+              subjectId={project.id}
+              subjectName="this video"
+              tools={videoTools}
+              context={assistantContext}
+              runTool={runAssistantTool}
+              onClose={() => setAssistant(false)}
+            />
+          </aside>
+        )}
       </div>
 
       <section aria-label="Timeline" className="order-2 flex shrink-0 flex-col border-t lg:max-h-[45dvh]">
