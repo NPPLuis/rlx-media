@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { authRequest, type Session } from "@/lib/auth/api";
 import { clearSession, getRefreshToken, setSession } from "@/lib/auth/session";
-import { UNREACHABLE, fieldErrors, text, type FormState } from "@/lib/forms";
+import { UNREACHABLE, fieldErrors, isEmail, text, type FormState } from "@/lib/forms";
 
 export type { FormState };
 
@@ -41,6 +41,7 @@ export async function register(_previous: FormState, form: FormData): Promise<Fo
   if (!name) fields.name = "Enter your name";
   else if (name.length > 100) fields.name = "Name must be at most 100 characters";
   if (!email) fields.email = "Enter your email";
+  else if (!isEmail(email)) fields.email = "Email must be a valid email address";
   if (password.length < 8) fields.password = "Password must be at least 8 characters";
   else if (new TextEncoder().encode(password).length > 72) fields.password = "Password must be at most 72 characters";
   if (Object.keys(fields).length > 0) return { fields, values };
