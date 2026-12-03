@@ -8,7 +8,7 @@ Designs for rlx media: the documents of the design editor, each made for one bra
 | --- | --- |
 | `cmd/designs` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses. |
-| `internal/services` | Business rules: roles, designs and saving, the membership copy. |
+| `internal/services` | Business rules: roles, designs, saving and the version history, the membership copy. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/events` | Event definitions, the relay that publishes them and the consumer of the brand events. |
 | `internal/models` | Database records. |
@@ -40,6 +40,9 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/designs/:id` | viewer | One design with its document. |
 | `PATCH` | `/designs/:id` | editor | Body: `version`, and any of `name`, `width`, `height`, `document`. |
 | `DELETE` | `/designs/:id` | editor | Delete the design. |
+| `GET` | `/designs/:id/versions` | viewer | The design's earlier versions, newest first, without their documents. Query: `page`, `per_page`. |
+| `GET` | `/designs/:id/versions/:versionId` | viewer | One version with its document. |
+| `POST` | `/designs/:id/versions/:versionId/restore` | editor | Bring a version back. Body: `version` (the design version the client last saw). Returns the design. |
 
 `sort` accepts `name`, `created_at` or `updated_at`, with a leading `-` for descending; the default is `-updated_at`. `q` matches the name.
 
@@ -72,6 +75,32 @@ To copy a gallery template into a brand, the client reads the template from the 
 Every design has a `version`, starting at 1. A `PATCH` must send the version the client last saw. If the stored version is different, someone else saved in between and the change is refused with `409 version_conflict`; the client should load the design again. A change that is applied bumps the version by one. A `PATCH` that changes nothing, such as an autosave of an unchanged document, keeps the version and emits no event. Documents are compared by content, so formatting and key order do not count as a change.
 
 Concurrent saves of one design are serialized on its row, and the write itself is conditional on the version, so two saves made on the same version cannot both succeed.
+
+### Version history
+
+Every save is kept in the design's history, so a person can look at an earlier state and bring it back. The editor autosaves about once a second, so saves are grouped: a save extends the newest version when the same person made it, it comes straight after that version, and the version's first save was less than 10 minutes ago. Anything else starts a new version: another person, a restore, or a pause. A version holds the design's size and document as they were after its last save, and the design `version` that save produced. A design keeps its newest 50 versions; older ones are deleted as new ones are made. Creating a design records its first version, and deleting a design deletes its history.
+
+A version in a list:
+
+```json
+{
+  "id": "01a2a1c0-77d2-7f10-8c4e-2b9d0f6a1e35",
+  "design_id": "01a22700-3c1e-7b45-9d0a-6f2e8c1b4a77",
+  "version": 7,
+  "width": 1080,
+  "height": 1920,
+  "saved_by": "01a21c3a-bcfd-7570-a85d-f17e0326d932",
+  "restored_from": null,
+  "created_at": "2026-11-29T14:02:11.418203Z",
+  "saved_at": "2026-11-29T14:09:52.004117Z"
+}
+```
+
+`created_at` is the version's first save and `saved_at` its last. A single version adds `document`. `404 version_not_found` means the version does not exist or belongs to another design.
+
+A restore is a save like any other: it must send the design version the client last saw (`409 version_conflict` otherwise), it sets the design's width, height and document to the version's, bumps the design version and emits `design.updated`. The name stays as it is. The restore is recorded as a version of its own with `restored_from` set to the design version it brought back, and the next save starts a new version after it, so a restore can itself be undone by restoring the version before it. Restoring the state the design is already in changes nothing.
+
+Designs saved before the history existed have no versions until their next save, which first records the state they had.
 
 ### Rules
 
@@ -121,7 +150,7 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of designs, access per role, versioned saves, listings, the outbox, the brand events (a redelivered event ID is ignored) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of designs, access per role, versioned saves, the version history, listings, the outbox, the brand events (a redelivered event ID is ignored) and the cascade when a brand is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
