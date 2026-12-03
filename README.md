@@ -60,7 +60,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 | **gallery** | `services/gallery/` | Templates published from designs, their likes and copy counts. Keeps copies of accounts, brands, memberships and designs from the other services' events. See [its README](services/gallery/README.md). |
 | **ai** | `services/ai/` | Generation jobs for images, videos, voice, subtitles of a brand's file and cutouts of a brand's image, sent to the configured provider by background workers, with the brand added to the prompt, and their results until they are saved to the brand. The assistant's conversations with Claude, with tools the editors offer and run and the tools of the configured MCP servers, which it calls itself. Keeps a copy of the brands and their memberships from the brands events. See [its README](services/ai/README.md). |
 | **video** | `services/video/` | Video projects: the output size, the frame rate and the multi-track timeline, checked against the timeline rules and the brand's files on every save, the list of a brand's usable media, and exports rendered to MP4 with FFmpeg by background workers. Keeps a copy of brand memberships and of the brands' video, audio and image files from the brands events. Used by the web app's Video app. See [its README](services/video/README.md). |
-| **Kafka** | `docker-compose.yml` | The event bus between services. |
+| **Kafka** | `docker-compose.yml` | The event bus between services. Its log is kept on the `kafka-data` volume, so the topics survive a recreated container. |
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
 
