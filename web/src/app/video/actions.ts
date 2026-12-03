@@ -107,3 +107,28 @@ export async function listMedia(brandId: string): Promise<Media[] | null> {
   const { token } = await requireAccount();
   return readMedia(brandId, token);
 }
+
+/**
+ * Brings back a version of the project and opens the editor on it. `seen` is
+ * the project version the history page was drawn from, so a save made since
+ * is not overwritten unseen.
+ */
+export async function restoreProjectVersion(brandId: string, projectId: string, versionId: string, seen: number): Promise<FormState> {
+  const { token } = await requireAccount();
+  const result = await videoRequest<Project>(
+    `/projects/${encodeURIComponent(projectId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: "POST", body: { version: seen }, token },
+  );
+  if (!result.ok) {
+    if (result.status === 409) return { message: "The video was saved since this page opened. Reload the page to see the newest versions" };
+    if (result.error.code === "version_not_found") return { message: "This version is no longer in the history" };
+    if (result.status === 403) return { message: "Only the brand's owner and editors restore versions" };
+    if (result.status === 404) return { message: "The video no longer exists" };
+    // The version's clips are checked against the brand's files again, so a file deleted since refuses it.
+    if (result.status === 422 && Object.keys(result.error.fields ?? {}).some((k) => k.startsWith("document"))) {
+      return { message: "This version uses files that are no longer in the brand's library, so it cannot be restored" };
+    }
+    return failure(result);
+  }
+  redirect(`/video/${brandId}/${projectId}`);
+}
