@@ -1,5 +1,4 @@
-// The apps a brand can be opened in. Only apps that exist are listed here;
-// planned ones are named as plain text on the overview.
+// The apps a brand can be opened in. Only apps that exist are listed here.
 
 export type BrandApp = {
   id: string;
@@ -21,6 +20,10 @@ export const apps: BrandApp[] = [
     description: "A timeline editor for reels, stories and clips, cut from the brand's videos, sound and images",
     href: (brandId) => `/video/${brandId}`,
   },
+  {
+    id: "ai",
+    name: "Generate",
+    description: "Images, video clips and voice from a prompt in the brand's look, and subtitles for its videos and sound",
+    href: (brandId) => `/ai/${brandId}`,
+  },
 ];
-
-export const plannedApps = "generative AI that works from the brand";

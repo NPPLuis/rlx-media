@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { FileTextIcon, FilmIcon, FolderIcon, PenToolIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import { FileTextIcon, FilmIcon, FolderIcon, PenToolIcon, SettingsIcon, SparklesIcon, UsersIcon } from "lucide-react";
 
-import { apps, plannedApps } from "@/lib/apps";
+import { apps } from "@/lib/apps";
 import { formatBytes, type Brand } from "@/lib/brands/api";
 
 type Item = { href: string; title: string; meta: string; icon: LucideIcon };
@@ -67,21 +67,18 @@ export function SectionLinks({ brand, settings }: { brand: Brand; settings: bool
   return <LinkGrid items={items} label="Brand sections" />;
 }
 
-const appIcons: Record<string, LucideIcon> = { design: PenToolIcon, video: FilmIcon };
+const appIcons: Record<string, LucideIcon> = { design: PenToolIcon, video: FilmIcon, ai: SparklesIcon };
 
 export function AppLinks({ brandId }: { brandId: string }) {
   return (
-    <div className="flex flex-col gap-4">
-      <LinkGrid
-        label="Apps"
-        items={apps.map((app) => ({
-          href: app.href(brandId),
-          title: app.name,
-          meta: app.description,
-          icon: appIcons[app.id] ?? PenToolIcon,
-        }))}
-      />
-      <p className="text-sm text-muted-foreground">Planned next: {plannedApps}. Not available yet</p>
-    </div>
+    <LinkGrid
+      label="Apps"
+      items={apps.map((app) => ({
+        href: app.href(brandId),
+        title: app.name,
+        meta: app.description,
+        icon: appIcons[app.id] ?? PenToolIcon,
+      }))}
+    />
   );
 }
