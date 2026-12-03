@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 
 import type { Job, JobKind } from "./api.ts";
 import {
+  MAX_CUTOUT_BYTES,
   MAX_SAVE_BYTES,
+  canCutOut,
   checkJob,
   generatePath,
   jobFilePath,
@@ -76,6 +78,9 @@ describe("checkJob", () => {
     { name: "subtitles without a file", kind: "subtitles", values: {}, fields: ["source"] },
     { name: "subtitles bad language and format", kind: "subtitles", values: { source: SOURCE, language: "eng", format: "ass" }, fields: ["format", "language"] },
     { name: "subtitles long words", kind: "subtitles", values: { source: SOURCE, prompt: "a".repeat(501) }, fields: ["prompt"] },
+    { name: "cutout", kind: "cutout", values: { source: ` ${SOURCE} ` }, body: { kind: "cutout" }, sourceId: SOURCE },
+    { name: "cutout ignores a stray prompt", kind: "cutout", values: { source: SOURCE, prompt: "the mug" }, body: { kind: "cutout" }, sourceId: SOURCE },
+    { name: "cutout without an image", kind: "cutout", values: { source: "nope" }, fields: ["source"] },
   ];
   for (const c of cases) {
     it(c.name, () => {
@@ -106,6 +111,8 @@ describe("statusText", () => {
     [{ kind: "image", status: "running", progress: 0 }, "Generating"],
     [{ kind: "video", status: "running", progress: 0.426 }, "Generating, 42 %"],
     [{ kind: "subtitles", status: "running", progress: 0 }, "Transcribing"],
+    [{ kind: "cutout", status: "waiting", progress: 0 }, "Waiting for the file"],
+    [{ kind: "cutout", status: "running", progress: 0 }, "Removing the background"],
     [{ kind: "voice", status: "done", progress: 1 }, "Done"],
     [{ kind: "video", status: "failed", progress: 0.3 }, "Failed"],
   ];
@@ -121,6 +128,7 @@ describe("optionsText", () => {
     [{ kind: "voice", options: { voice: "ash" } }, "Voice ash"],
     [{ kind: "subtitles", options: { format: "vtt", language: "ro" } }, "WebVTT (.vtt), language ro"],
     [{ kind: "subtitles", options: { format: "srt" } }, "SubRip (.srt)"],
+    [{ kind: "cutout", options: {} }, "Transparent background"],
   ];
   for (const [input, want] of cases) {
     it(input.kind + " " + want, () => assert.equal(optionsText(input), want));
@@ -149,6 +157,7 @@ describe("previewKind", () => {
     assert.equal(previewKind({ kind: "image", status: "done" }), "image");
     assert.equal(previewKind({ kind: "video", status: "done" }), "video");
     assert.equal(previewKind({ kind: "voice", status: "done" }), "audio");
+    assert.equal(previewKind({ kind: "cutout", status: "done" }), "image");
     assert.equal(previewKind({ kind: "subtitles", status: "done" }), null);
     assert.equal(previewKind({ kind: "image", status: "running" }), null);
   });
@@ -161,9 +170,28 @@ describe("resultFileName", () => {
     [{ kind: "video", file_name: null, options: {} }, "video.mp4"],
     [{ kind: "subtitles", file_name: "..", options: { format: "vtt" } }, "subtitles.vtt"],
     [{ kind: "voice", file_name: "  ", options: {} }, "voice.mp3"],
+    [{ kind: "cutout", file_name: "Mug on the counter cutout.png", options: {} }, "Mug on the counter cutout.png"],
+    [{ kind: "cutout", file_name: null, options: {} }, "cutout.png"],
   ];
   for (const [input, want] of cases) {
     it(want, () => assert.equal(resultFileName(input), want));
+  }
+});
+
+describe("canCutOut", () => {
+  const cases: [string, number, boolean][] = [
+    ["image/png", 1000, true],
+    ["image/jpeg", MAX_CUTOUT_BYTES, true],
+    ["image/webp; charset=binary", 10, true],
+    ["IMAGE/PNG", 10, true],
+    ["image/svg+xml", 10, false],
+    ["image/gif", 10, false],
+    ["image/png", MAX_CUTOUT_BYTES + 1, false],
+    ["image/png", 0, false],
+    ["video/mp4", 10, false],
+  ];
+  for (const [type, size, want] of cases) {
+    it(`${type} ${size}`, () => assert.equal(canCutOut({ content_type: type, size_bytes: size }), want));
   }
 });
 

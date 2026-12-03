@@ -14,19 +14,23 @@ import type { JobKind, KindCapability } from "@/lib/ai/api";
 import { imageSizes, kindNames, kinds, promptLimits, subtitleFormats, videoOrientations, videoSeconds } from "@/lib/ai/jobs";
 import type { FormState } from "@/lib/forms";
 
-/** A brand file the subtitle form offers, with a line about it. */
+/** A brand file the subtitle or cutout form offers, with a line about it. */
 export type SourceOption = { id: string; label: string };
 
 type Props = {
   brandId: string;
   capabilities: KindCapability[];
+  /** The videos and sound files subtitles can be made for. */
   sources: SourceOption[];
+  /** The images a cutout can be made from. */
+  images: SourceOption[];
 };
 
 /** One form per kind of generation, in tabs. A kind without a provider says so instead of showing a form. */
-export function GenerateForms({ brandId, capabilities, sources }: Props) {
+export function GenerateForms({ brandId, capabilities, sources, images }: Props) {
   return (
-    <Tabs defaultValue="image">
+    // Opens on the first kind that can be used.
+    <Tabs defaultValue={capabilities.find((c) => c.configured)?.kind ?? kinds[0]}>
       <TabsList aria-label="What to generate" className="w-full sm:w-fit">
         {kinds.map((kind) => (
           <TabsTrigger key={kind} value={kind}>
@@ -40,7 +44,7 @@ export function GenerateForms({ brandId, capabilities, sources }: Props) {
           // Kept mounted so a prompt typed on one tab survives a look at another.
           <TabsContent key={kind} value={kind} keepMounted className="pt-4">
             {capability?.configured ? (
-              <KindForm brandId={brandId} kind={kind} capability={capability} sources={sources} />
+              <KindForm brandId={brandId} kind={kind} capability={capability} sources={kind === "cutout" ? images : sources} />
             ) : (
               <p className="text-sm text-muted-foreground">{notConfigured[kind]}</p>
             )}
@@ -56,6 +60,7 @@ const notConfigured: Record<JobKind, string> = {
   video: "Video generation is not configured on this server, so nothing can be generated here",
   voice: "Voice generation is not configured on this server, so nothing can be generated here",
   subtitles: "Subtitles are not configured on this server, so nothing can be transcribed here",
+  cutout: "Background removal is not configured on this server, so no cutouts can be made here",
 };
 
 const promptLabels: Record<JobKind, string> = {
@@ -63,6 +68,7 @@ const promptLabels: Record<JobKind, string> = {
   video: "Describe the clip",
   voice: "Text to read",
   subtitles: "Words to spell right",
+  cutout: "",
 };
 
 const placeholders: Record<JobKind, string> = {
@@ -70,6 +76,7 @@ const placeholders: Record<JobKind, string> = {
   video: "A slow pan across the product on a shop shelf",
   voice: "The words exactly as they should be spoken",
   subtitles: "Names of people, places and products",
+  cutout: "",
 };
 
 const hints: Record<JobKind, string> = {
@@ -77,6 +84,7 @@ const hints: Record<JobKind, string> = {
   video: `At most ${promptLimits.video} characters. The brand's name, short description and colors are added to the prompt. A clip can take several minutes`,
   voice: `At most ${promptLimits.voice} characters, read as written`,
   subtitles: `Optional. Names and words the transcription should spell right, at most ${promptLimits.subtitles} characters`,
+  cutout: "",
 };
 
 const submitLabels: Record<JobKind, string> = {
@@ -84,6 +92,7 @@ const submitLabels: Record<JobKind, string> = {
   video: "Generate video",
   voice: "Generate voice",
   subtitles: "Make subtitles",
+  cutout: "Remove background",
 };
 
 const empty: FormState = {};
@@ -101,6 +110,42 @@ function KindForm({ brandId, kind, capability, sources }: { brandId: string; kin
         </Link>{" "}
         to transcribe it
       </p>
+    );
+  }
+
+  if (kind === "cutout" && sources.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        The brand has no PNG, JPEG or WebP images of up to 20 MB yet. Upload one on the{" "}
+        <Link href={`/dashboard/brands/${brandId}/files`} className="text-foreground underline-offset-4 hover:underline">
+          Files page
+        </Link>{" "}
+        to cut it out
+      </p>
+    );
+  }
+
+  if (kind === "cutout") {
+    return (
+      <form action={action} noValidate className="max-w-xl">
+        <FieldGroup>
+          <FormMessage>{state.message}</FormMessage>
+          <SelectField
+            id={id("source")}
+            name="source"
+            label="Image"
+            hint="The subject is kept and the background becomes transparent. The result is a PNG"
+            items={sources.map((s) => ({ value: s.id, label: s.label }))}
+            defaultValue={state.values?.source || sources[0].id}
+            error={state.fields?.source}
+          />
+          <div>
+            <Button type="submit" disabled={pending} aria-busy={pending}>
+              {submitLabels[kind]}
+            </Button>
+          </div>
+        </FieldGroup>
+      </form>
     );
   }
 
@@ -207,11 +252,12 @@ type SelectFieldProps = {
   label: string;
   items: { value: string; label: string }[];
   defaultValue: string;
+  hint?: string;
   error?: string;
 };
 
 /** A labelled select that sends its value with the form. */
-function SelectField({ id, name, label, items, defaultValue, error }: SelectFieldProps) {
+function SelectField({ id, name, label, items, defaultValue, hint, error }: SelectFieldProps) {
   const [value, setValue] = useState(defaultValue);
   return (
     <Field data-invalid={error ? true : undefined}>
@@ -229,7 +275,7 @@ function SelectField({ id, name, label, items, defaultValue, error }: SelectFiel
           ))}
         </SelectContent>
       </Select>
-      {error && <FieldError>{error}</FieldError>}
+      {error ? <FieldError>{error}</FieldError> : hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   );
 }

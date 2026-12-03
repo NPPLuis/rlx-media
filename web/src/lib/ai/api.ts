@@ -4,7 +4,7 @@ import { serviceFile, serviceRequest, type RequestOptions, type Result } from "@
 
 export const AI_SERVICE_URL = process.env.AI_SERVICE_URL ?? "http://localhost:8087";
 
-export type JobKind = "image" | "video" | "voice" | "subtitles";
+export type JobKind = "image" | "video" | "voice" | "subtitles" | "cutout";
 
 export type JobStatus = "waiting" | "queued" | "running" | "done" | "failed";
 
@@ -36,7 +36,7 @@ export type Job = {
   file_name: string | null;
   /** The brand file the result was saved as. */
   resource_id: string | null;
-  /** The brand file a subtitle job transcribes. */
+  /** The brand file a subtitle job transcribes or a cutout job removes the background of. */
   source: { resource_id: string; name: string; size_bytes: number } | null;
   created_by: string;
   created_at: string;

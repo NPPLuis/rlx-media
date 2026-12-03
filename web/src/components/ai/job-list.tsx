@@ -102,7 +102,8 @@ function JobRow({ brandId, job, canEdit, saving, problem, onSave }: RowProps) {
   const running = isUnfinished(job.status);
   const details = [kindNames[job.kind], optionsText(job), formatDateTime(job.created_at)];
   if (job.size_bytes !== null) details.push(formatBytes(job.size_bytes));
-  const title = job.kind === "subtitles" ? (job.source?.name ?? "A file that was handed over") : job.prompt;
+  const title =
+    job.kind === "subtitles" || job.kind === "cutout" ? (job.source?.name ?? "A file that was handed over") : job.prompt;
 
   return (
     <div className="flex flex-col gap-4 py-6">
@@ -178,7 +179,12 @@ function Preview({ job }: { job: Job }) {
   if (kind === "image") {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a generated file through the web server
-      <img src={src} alt={`Generated from: ${job.prompt}`} loading="lazy" className="max-h-80 w-fit max-w-full rounded-lg object-contain" />
+      <img
+        src={src}
+        alt={job.kind === "cutout" ? `${job.source?.name ?? "The image"} with its background removed` : `Generated from: ${job.prompt}`}
+        loading="lazy"
+        className="max-h-80 w-fit max-w-full rounded-lg object-contain"
+      />
     );
   }
   if (kind === "video") {

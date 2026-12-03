@@ -23,7 +23,7 @@ export const apps: BrandApp[] = [
   {
     id: "ai",
     name: "Generate",
-    description: "Images, video clips and voice from a prompt in the brand's look, and subtitles for its videos and sound",
+    description: "Images, video clips and voice from a prompt in the brand's look, subtitles for its videos and sound, and cutouts of its images",
     href: (brandId) => `/ai/${brandId}`,
   },
 ];
