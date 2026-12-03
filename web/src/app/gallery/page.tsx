@@ -78,11 +78,13 @@ async function Gallery({ searchParams }: Pick<PageProps<"/gallery">, "searchPara
       {templates.length === 0 ? (
         <Empty className="py-20">
           <EmptyHeader>
-            <EmptyTitle>{isFiltered(query) ? "No templates match" : query.page > 1 ? "No templates on this page" : "No templates yet"}</EmptyTitle>
+            <EmptyTitle>{query.page > 1 ? "No templates on this page" : isFiltered(query) ? "No templates match" : "No templates yet"}</EmptyTitle>
             <EmptyDescription>
-              {isFiltered(query)
-                ? "Try another search or fewer filters"
-                : "Templates appear here once members publish their designs"}
+              {query.page > 1
+                ? "The list ends before this page"
+                : isFiltered(query)
+                  ? "Try another search or fewer filters"
+                  : "Templates appear here once members publish their designs"}
             </EmptyDescription>
           </EmptyHeader>
           {(isFiltered(query) || query.page > 1) && (

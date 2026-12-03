@@ -15,7 +15,7 @@ const geist = localFont({
 export const metadata: Metadata = {
   title: "rlx media: a home for your brand",
   description:
-    "Keep a brand's logo, colors, description and files in one place, and work on them with the people you invite.",
+    "Keep a brand's logo, colors and files in one place, make its designs and videos in the browser, and work on them with the people you invite.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
