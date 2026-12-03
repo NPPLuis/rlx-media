@@ -24,7 +24,7 @@ The landing page (`/`) shows the gallery under the sample brand: the six categor
 
 Each brand has its own pages under `/dashboard/brands/[id]`, sharing one navigation: Overview (logo, name, short description, figures, colors, then a grid of links to the other sections and to the apps), Description (the long description), Files, People and Settings.
 
-Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen, and `/design/[brandId]/[designId]/publish` puts the design in the gallery (see [Gallery](#gallery)).
+Apps are listed in `src/lib/apps.ts`. The first one is Design: `/design/[brandId]` lists the brand's designs, and `/design/[brandId]/[designId]` opens the editor full screen, `/design/[brandId]/[designId]/publish` puts the design in the gallery (see [Gallery](#gallery)), and `/design/[brandId]/[designId]/history` shows its version history (see [Version history](#version-history)).
 
 ### Files
 
@@ -43,6 +43,7 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Saving:** autosaves to the designs service a moment after each change. A save that lost a race with someone else's is refused and the editor asks for a reload, so nobody's work is silently overwritten. Viewers open designs read-only.
 - **Export:** PNG at 1x or 2x and SVG, with images and the Geist font embedded. Export copies what the canvas draws, so the file matches the screen.
 - **Gallery:** editors publish the design as a template from the same menu; see [Gallery](#gallery).
+- **History:** everyone who can open the design reaches its version history from the same menu; see [Version history](#version-history).
 - **Assistant:** editors open a chat with Claude from the header; see [Assistant](#assistant).
 
 ### The Video editor
@@ -63,6 +64,10 @@ A vector editor drawn as SVG with no canvas library. The code is in `src/compone
 - **Assistant:** editors open a chat with Claude from the header; see [Assistant](#assistant).
 - **Export:** "Export" (editors) saves any pending change, then starts an export of the saved version and hands the files the timeline uses from the brands service to the video service, which renders an MP4 with FFmpeg; the editor then opens `/video/[brandId]/[projectId]/exports`. A video with one export still unfinished, an empty timeline or a deleted file in use gets the service's reason next to the timeline tools, and an export whose files could not be handed over is deleted again. "Exports" in the header opens the same page for everyone who can see the video.
 - **Exports page:** the project's exports, newest first, 20 per page, with their size, frame rate, length and file size. An unfinished one shows its state ("Waiting for the files", "Waiting to render", "Rendering, 42 %") with a progress bar, and the page asks again every 1.5 seconds until none is left. An export the page watched finish is saved to the brand's files once, as `<name>.mp4` at the top of the library, and shows "Saved to the brand's files"; one that finished while the page was closed, or whose saved file was deleted later, gets a "Save to the brand" button. Videos over the brands service's 100 MB limit can only be downloaded. "Download" streams the file through `/dashboard/video/exports/[exportId]/file`. Editors cancel an unfinished export or delete a finished one (a copy in the brand's files stays). Viewers see the list and download. The rules for the page are in `src/lib/video/exports.ts`, with unit tests; the moving of files is in `src/app/video/export-actions.ts`.
+
+### Version history
+
+The Design editor's Export menu has "Version history". It saves any pending change first (and stays in the editor if that fails), then opens `/design/[brandId]/[designId]/history`. The page lists the design's versions as the designs service keeps them, newest first: who saved each one (from their public profile, "You" for the viewer), when (UTC, a stretch of grouped saves as a range), "Current" on the one that matches the design as it is now and a note on versions made by a restore. Choosing a version (`?version=<id>`) draws its document in a preview with the brand's images, its size and, for a restore, which version it brought back. Owners and editors restore it after a confirmation: the web server sends the design version the page was drawn from, so a save made since is refused with a note to reload, and on success the editor opens on the restored design. Viewers see the history without the restore button. A design last saved before the history existed says that its history starts with the next save. The editor page is keyed on the design's version, so the editor that Next.js keeps hidden while the history page is open is replaced by a fresh one after a restore. The wording rules are in `src/lib/versions.ts` (shared with the Video app's history to come), with unit tests, and the restore is `restoreDesignVersion` in `src/app/design/actions.ts`.
 
 ### Copies at another size
 
