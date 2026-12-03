@@ -129,7 +129,9 @@ Every video and audio upload, and every image except SVG, is probed with FFprobe
 - **Audio:** `duration_ms`, `has_video: false`, `has_audio: true`.
 - **Images:** `width` and `height` only. An image FFprobe cannot read is kept without a size.
 
-FFprobe and FFmpeg run with a timeout of one minute, read only local files (`-protocol_whitelist file`) and open only the demuxers of common media and image formats (`-format_whitelist`), so an uploaded playlist or concat script cannot make them read other files or reach the network. Files uploaded before probing existed have no details.
+FFprobe and FFmpeg run with a timeout of one minute, read only local files (`-protocol_whitelist file`) and open only the demuxers of common media and image formats (`-format_whitelist`), so an uploaded playlist or concat script cannot make them read other files or reach the network.
+
+At startup the service probes the stored files that still have no details (images without a size, video and audio without a length), which are the files uploaded before probing existed and images FFprobe could not read, saves what it finds and sends `brand.resource_updated` for each file that gained details, so the video service can use them. The brand's `updated_at` does not change. A file that still cannot be read stays as it is and is tried again at the next start.
 
 ### Files
 
@@ -152,7 +154,7 @@ The service publishes to the Kafka topic `brands.brands`. The message key is the
 | `brand.collaborator_updated` | A collaborator's role changes. | `brand_id`, `user_id`, the new `role` |
 | `brand.collaborator_removed` | A collaborator is removed or leaves, or their account is deleted. | `brand_id`, `user_id`, `role` |
 | `brand.resource_added` | A file is uploaded. | `brand_id`, `resource_id`, `name`, `content_type`, `size_bytes`, `uploaded_by`, `folder_id`, `tags`, `duration_ms`, `width`, `height`, `has_video`, `has_audio`, `has_thumbnail` |
-| `brand.resource_updated` | A file is renamed, moved, tagged or untagged. | The same fields, after the change. |
+| `brand.resource_updated` | A file is renamed, moved, tagged or untagged, or gains its probed details at startup. | The same fields, after the change. |
 | `brand.resource_removed` | A file is deleted. | `brand_id`, `resource_id` |
 | `brand.folder_created` | A folder is created. | `brand_id`, `folder_id`, `name`, `parent_id` |
 | `brand.folder_updated` | A folder is renamed or moved. | The same fields, after the change. |
@@ -191,7 +193,7 @@ In Docker the files live in the `brands-files` volume, mounted at `/data`; the i
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted, and media uploads (probed details, thumbnails, refused media, thumbnails deleted with their file and brand, with a fake in place of FFmpeg) need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted, and media uploads (probed details, thumbnails, refused media, thumbnails deleted with their file and brand, probing the stored files at startup, with a fake in place of FFmpeg) need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
