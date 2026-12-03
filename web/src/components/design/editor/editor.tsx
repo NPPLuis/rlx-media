@@ -15,10 +15,12 @@ import {
   PlusIcon,
   Redo2Icon,
   SlashIcon,
+  SlidersHorizontalIcon,
   SparklesIcon,
   SquareIcon,
   TypeIcon,
   Undo2Icon,
+  XIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -97,6 +99,8 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const [assistant, setAssistant] = useState(false);
   // Once opened the panel stays mounted while hidden, so a turn under way keeps running the editor's tools.
   const [assistantMounted, setAssistantMounted] = useState(false);
+  // Below the lg breakpoint the layers and properties sit in a sheet over the canvas instead of beside it.
+  const [panels, setPanels] = useState(false);
   const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
@@ -442,6 +446,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
 
   // Layout --------------------------------------------------------------------------------
 
+  const exportLabel = exporting ? "Exporting" : leaving ? "Saving" : "Export";
   const saveText =
     save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
 
@@ -457,7 +462,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
           <ArrowLeftIcon className="size-4" />
         </Link>
         <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo brand={brand} size="xs" />
+          <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
           <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
           <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
             /
@@ -488,6 +493,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
                 onClick={() => {
                   setAssistantMounted(true);
                   setAssistant((open) => !open);
+                  setPanels(false);
                   // The stage changes width with the panel; fit the artboard to it once laid out.
                   requestAnimationFrame(() => fit());
                 }}
@@ -515,9 +521,12 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             <PlusIcon />
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="sm" className="ml-1" disabled={exporting || leaving} />}>
+            <DropdownMenuTrigger
+              render={<Button size="sm" className="ml-1" disabled={exporting || leaving} aria-label={exportLabel} title={exportLabel} />}
+            >
               <DownloadIcon data-icon="inline-start" />
-              {exporting ? "Exporting" : leaving ? "Saving" : "Export"}
+              {/* On a phone the icon alone leaves room for the design's name. */}
+              <span className="hidden sm:inline">{exportLabel}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuGroup>
@@ -570,6 +579,22 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             <Button variant="ghost" size="icon" aria-label="Place an image (I)" title="Place an image (I)" onClick={() => setPicker(true)}>
               <ImageIcon />
             </Button>
+            <span className="my-1 h-px w-6 bg-border lg:hidden" aria-hidden="true" />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Layers and properties"
+              title="Layers and properties"
+              aria-pressed={panels}
+              aria-controls="design-panels"
+              onClick={() => {
+                setPanels((open) => !open);
+                setAssistant(false);
+              }}
+              className={cn("lg:hidden", panels && "bg-muted text-foreground")}
+            >
+              <SlidersHorizontalIcon />
+            </Button>
           </nav>
         )}
 
@@ -608,6 +633,33 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             readOnly={readOnly}
           />
         </aside>
+
+        {panels && !readOnly && (
+          <aside
+            id="design-panels"
+            aria-label="Layers and properties"
+            className="fixed inset-x-0 bottom-0 z-20 max-h-[50dvh] overflow-y-auto border-t bg-background lg:hidden"
+          >
+            <div className="flex items-center justify-between px-4 pt-3">
+              <h2 className="text-xs font-medium text-muted-foreground">Layers and properties</h2>
+              <Button variant="ghost" size="icon-sm" aria-label="Close layers and properties" title="Close" onClick={() => setPanels(false)}>
+                <XIcon />
+              </Button>
+            </div>
+            <PropertiesPanel
+              history={history}
+              selection={selection}
+              colors={brand.colors}
+              name={name}
+              onRename={setName}
+              readOnly={readOnly}
+            />
+            <h2 className="px-4 pt-4 pb-3 text-xs font-medium text-muted-foreground">Layers</h2>
+            <div className="pb-4">
+              <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />
+            </div>
+          </aside>
+        )}
 
         {assistantMounted && !readOnly && (
           <aside

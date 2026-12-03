@@ -589,7 +589,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
           <ArrowLeftIcon className="size-4" />
         </Link>
         <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo brand={brand} size="xs" />
+          <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
           <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
           <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
             /

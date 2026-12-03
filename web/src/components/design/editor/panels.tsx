@@ -262,7 +262,7 @@ export function LayersPanel({
               </button>
             )}
             {!readOnly && (
-              <span className={cn("flex shrink-0", !node.locked && node.visible && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+              <span className={cn("flex shrink-0", !node.locked && node.visible && "pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100")}>
                 <IconToggle
                   label={node.visible ? `Hide ${node.name}` : `Show ${node.name}`}
                   icon={node.visible ? EyeIcon : EyeOffIcon}
