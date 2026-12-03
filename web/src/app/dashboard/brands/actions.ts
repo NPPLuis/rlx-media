@@ -14,7 +14,7 @@ import {
   type Brand,
   type BrandColor,
 } from "@/lib/brands/api";
-import { done, failure, text, type FormState } from "@/lib/forms";
+import { done, failure, isEmail, text, type FormState } from "@/lib/forms";
 
 const brandPath = (id: string) => `/brands/${encodeURIComponent(id)}`;
 
@@ -143,7 +143,7 @@ export async function addCollaborator(id: string, _previous: FormState, form: Fo
   const values = { email, role };
   const fields: Record<string, string> = {};
   if (!email) fields.email = "Enter their email";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.email = "Enter a valid email address";
+  else if (!isEmail(email)) fields.email = "Enter a valid email address";
   if (!COLLABORATOR_ROLES.includes(role)) fields.role = "Choose editor or viewer";
   if (Object.keys(fields).length > 0) return { fields, values };
 
