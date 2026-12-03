@@ -6,7 +6,7 @@ Images and videos follow the brand: the service adds the brand's name, short des
 
 The assistant's conversations live here too; the editor offers its actions as tools with every message, and when Claude calls them the conversation waits for the web app to run them in the editor and send back what happened (see [Assistant](#assistant)). The service is also an MCP client: it connects to the MCP servers listed in `MCP_SERVERS`, offers their tools to Claude and calls them itself within the turn (see [MCP servers](#mcp-servers)).
 
-The web pages for generation and the assistant are not built yet.
+The web app's Generate app (`/ai/<brand>`) starts jobs, hands over subtitle sources and saves results to the brand's files. The assistant panel in the editors is not built yet.
 
 ## Layout
 
