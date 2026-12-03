@@ -23,7 +23,7 @@ The files themselves stay in the brands service's media library, which probes th
 
 ## Access
 
-Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` and reads the user ID from `sub` and the role from `role`.
+Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` (HS256, issuer `rlxmedia-auth`, with an expiry) and reads the user ID from `sub` and the role from `role`. A request without a token gets `401 unauthenticated`, and one with an invalid or expired token `401 invalid_token`.
 
 Access follows the caller's role on the project's brand, as the brands service reports it:
 
@@ -37,6 +37,8 @@ An administrator (token role `admin`) acts as the owner of every brand the servi
 ## API
 
 Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422). Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20.
+
+A `page`, `per_page`, `sort` or `kind` outside what a route accepts gets `400 invalid_query`, and a body that is not JSON of the documented shape `400 invalid_body`. A malformed ID in the path is treated as an unknown one (`404`). A path that is no route gets `404 not_found`, and an unexpected failure `500 internal_error` without details.
 
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
@@ -58,7 +60,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `PUT` | `/exports/:id/resource` | editor | Record the brands file the video was saved as. Body: `resource_id`. |
 | `DELETE` | `/exports/:id` | editor | Delete the export and its video, stopping its render. |
 
-`sort` accepts `name`, `created_at`, `updated_at` or `duration`, with a leading `-` for descending; the default is `-updated_at`. `q` matches the name.
+`sort` accepts `name`, `created_at`, `updated_at` or `duration`, with a leading `-` for descending; the default is `-updated_at`. `q` matches part of the name, ignoring case.
 
 A project in a list:
 
@@ -83,7 +85,7 @@ A project in a list:
 
 ### Media
 
-`GET /brands/:brandId/media` lists the brand's files that can go on a timeline: videos and sound with a known length, and images with a known size. Documents, SVG images (the export draws raster images only) and files uploaded before the brands service probed media are left out. `kind` is `video`, `audio` or `image`; `sort` accepts `name`, `added_at`, `duration` or `size_bytes`, with a leading `-` for descending, and defaults to `-added_at`; `q` matches the name.
+`GET /brands/:brandId/media` lists the brand's files that can go on a timeline: videos and sound with a known length, and images with a known size. Documents, SVG images (the export draws raster images only) and files uploaded before the brands service probed media are left out. `kind` is `video`, `audio` or `image`; `sort` accepts `name`, `added_at`, `duration` or `size_bytes`, with a leading `-` for descending, and defaults to `-added_at`; `q` matches part of the name, ignoring case.
 
 ```json
 {
@@ -197,7 +199,7 @@ FFmpeg opens only local files, and only with the demuxers of common media format
 - **Width, height:** the output frame in pixels, even numbers from 16 to 4096 (H.264 needs even sides).
 - **Frame rate (`fps`):** 24, 25, 30, 50 or 60. It defaults to 30.
 - **Document:** the timeline, a JSON object of at most 2 MiB that follows the rules below. It defaults to `{"tracks": []}`.
-- A request body larger than the document limit plus 64 KiB gets `413 body_too_large`.
+- A request body larger than the document limit plus 64 KiB gets `413 body_too_large`. The files handed over to an export are not under this limit; their size is checked against the announced one instead.
 
 ## The timeline
 
@@ -342,7 +344,7 @@ The group `video-media` keeps a copy of the brands' video, audio and image files
 | `brand.resource_removed` | Removes the file, and clears it from an export that was saved as it. |
 | `brand.deleted` | Removes the brand's files. |
 
-Each group records the event IDs it handled in `processed_events`, keyed by group and ID, in the same transaction as its change, and an ID the group already recorded is skipped. Because each group keeps its own record, a group added later replays every brand event from the start. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, or missing an ID) is logged and skipped. Other brand events are ignored.
+Each group records the event IDs it handled in `processed_events`, keyed by group and ID, in the same transaction as its change, and an ID the group already recorded is skipped. Because each group keeps its own record, a group added later replays every brand event from the start. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, data without the IDs it needs, an unknown role or a size out of range) is logged and skipped. Other brand events are ignored.
 
 ## Configuration
 
@@ -350,15 +352,15 @@ Each group records the event IDs it handled in `processed_events`, keyed by grou
 | --- | --- | --- |
 | `DATABASE_URL` | required | PostgreSQL connection URL. |
 | `JWT_SECRET` | required | The auth service's signing secret, at least 32 characters. |
-| `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
+| `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses, at least one. |
 | `PORT` | `8086` | HTTP port. |
 | `EXPORT_DIR` | required | Directory of the exports' files: the handed-over sources while a render waits or runs, and the rendered videos. Docker Compose mounts the `video-exports` volume there. |
 | `FFMPEG_PATH` | `ffmpeg` | FFmpeg, by path or by a name on the `PATH`. The service refuses to start without it. |
-| `FONT_DIR` | `fonts` | Directory holding `Geist-Regular.ttf` and `Geist-SemiBold.ttf`. The Docker image sets `/fonts`. |
+| `FONT_DIR` | `fonts` | Directory holding `Geist-Regular.ttf` and `Geist-SemiBold.ttf`; the service refuses to start when either is missing or the path holds a single quote. The Docker image sets `/fonts`. |
 | `EXPORT_WORKERS` | `1` | How many exports render at once, 1 to 16. |
-| `EXPORT_TIMEOUT_MINUTES` | `60` | How long one render may take before it is stopped and fails. |
+| `EXPORT_TIMEOUT_MINUTES` | `60` | How long one render may take before it is stopped and fails, 1 to 1440. |
 
-`devbox run video` runs the service on the host against the `video-db` container (`localhost:5438`), with FFmpeg from devbox and the exports in `services/video/.data` (or `EXPORT_DIR`).
+`devbox run video` runs the service on the host against the `video-db` container (`localhost:5438`), with FFmpeg from devbox and the exports in `services/video/.data` (or `EXPORT_DIR`). In Docker Compose the service listens on port 8086, talks to Kafka at `kafka:9092` and keeps its exports in the `video-exports` volume at `/data`.
 
 ## Tests
 

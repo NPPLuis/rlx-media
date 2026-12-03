@@ -19,7 +19,7 @@ Brands for rlx media: each brand has a name, a logo, a color scheme, a short des
 
 ## Access
 
-Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` and reads the user ID from `sub` and the role from `role`.
+Every route except `/healthz` needs an access token from the auth service, sent as `Authorization: Bearer <token>`. The service verifies it with the shared `JWT_SECRET` (HS256, issuer `rlxmedia-auth`, with an expiry) and reads the user ID from `sub` and the role from `role`. A request without a bearer token gets `401 unauthenticated`; a token that does not verify or has expired gets `401 invalid_token`.
 
 Each member of a brand has a role on it:
 
@@ -33,7 +33,7 @@ An administrator (token role `admin`) acts as the owner of every brand. Someone 
 
 ## API
 
-Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422) and is keyed by the JSON path, such as `colors[2].hex`. Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20.
+Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422) and is keyed by the JSON path, such as `colors[2].hex`. Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20; a `page` or `per_page` that is not a whole number in range is `400 invalid_query`. A body that is not valid JSON of the documented shape is `400 invalid_body`, and an upload that is not `multipart/form-data` with a `file` field is `400 invalid_body` (or `422` with a message for `file` when the field is missing). Creating answers `201` with the new record, deleting answers `204` with no body. A path that matches no route is `404 not_found`; a malformed ID in a path is the not-found error of what it names (`brand_not_found`, `resource_not_found`, `folder_not_found`, `collaborator_not_found`).
 
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
@@ -44,11 +44,11 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/brands/:id` | viewer | One brand. |
 | `PATCH` | `/brands/:id` | editor | Change any of `name`, `short_description`, `description`, `colors`. |
 | `DELETE` | `/brands/:id` | owner | Delete the brand with its files and collaborators. |
-| `GET` | `/brands/:id/logo` | viewer | The logo image. |
+| `GET` | `/brands/:id/logo` | viewer | The logo image. `404 logo_not_found` when the brand has none. |
 | `PUT` | `/brands/:id/logo` | editor | Upload the logo, multipart field `file`. Returns the brand. |
 | `DELETE` | `/brands/:id/logo` | editor | Remove the logo. Returns the brand. |
 | `GET` | `/brands/:id/resources` | viewer | The brand's files. Query: `q`, `folder`, `type`, `tag`, `author`, `sort`, `page`, `per_page`. |
-| `POST` | `/brands/:id/resources` | editor | Upload a file, multipart field `file`. Query: `folder_id` to upload into a folder. |
+| `POST` | `/brands/:id/resources` | editor | Upload a file, multipart field `file`. Query: `folder_id` to upload into a folder (an unknown or malformed one is `404 folder_not_found`). |
 | `GET` | `/brands/:id/resources/:resourceId/file` | viewer | Download a file. |
 | `GET` | `/brands/:id/resources/:resourceId/thumbnail` | viewer | A JPEG frame of a video, at most 320 pixels wide. `404 thumbnail_not_found` when the file has none. |
 | `PATCH` | `/brands/:id/resources/:resourceId` | editor | Rename or move a file. Body: any of `name`, `folder_id` (`null` for the top of the library). |
@@ -62,9 +62,11 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `PATCH` | `/brands/:id/folders/:folderId` | editor | Rename or move a folder. Body: any of `name`, `parent_id` (`null` for the top of the library). |
 | `DELETE` | `/brands/:id/folders/:folderId` | editor | Delete an empty folder. |
 | `GET` | `/brands/:id/collaborators` | viewer | The members, owner first, then in the order they were added. Query: `page`, `per_page`. |
-| `POST` | `/brands/:id/collaborators` | owner | Body: `email`, `role` (`editor` or `viewer`). |
-| `PATCH` | `/brands/:id/collaborators/:userId` | owner | Body: `role` (`editor` or `viewer`). |
+| `POST` | `/brands/:id/collaborators` | owner | Body: `email`, `role` (`editor` or `viewer`). Returns the collaborator. |
+| `PATCH` | `/brands/:id/collaborators/:userId` | owner | Body: `role` (`editor` or `viewer`). Returns the collaborator. |
 | `DELETE` | `/brands/:id/collaborators/:userId` | owner, or the member themselves | Remove a collaborator, or leave the brand. |
+
+`q` matches anywhere in the name of a brand, file or folder, regardless of case; on the tag list it matches the start of the tag.
 
 Brand `sort` accepts `name`, `created_at` or `updated_at`; resource `sort` accepts `name`, `created_at` or `size`; folder `sort` accepts `name`, `created_at` or `updated_at`; tag `sort` accepts `name` or `count`. A leading `-` sorts descending. Brands default to `-updated_at`, resources to `-created_at`, folders and tags to `name`. Any change to the files or folders counts as updating the brand.
 
@@ -119,6 +121,7 @@ A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (
 - A file over its limit gets `413 file_too_large`.
 - **File names:** a rename takes 1 to 255 bytes without slashes, backslashes or control characters; surrounding spaces are trimmed. A name that breaks the rules is refused (`422`), not repaired as on upload.
 - **Folders:** a name of 1 to 100 characters with the same rules, unique among the folders next to it regardless of case (`409 folder_exists`). A folder cannot move into itself or one of its subfolders (`409 folder_cycle`), and only an empty folder can be deleted (`409 folder_not_empty`), so deleting a folder never deletes files. A file or folder can only go into a folder of the same brand (`404 folder_not_found`).
+- **Collaborators:** `email` is a valid email address of at most 254 characters, matched regardless of case; an email no known account has is `404 user_not_found`, and someone already on the brand is `409 already_collaborator`. Changing or removing the owner, including the owner leaving, is `409 owner_immutable`. A user ID that is not a member is `404 collaborator_not_found`.
 - **Tags:** 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit. Tags are stored lowercase with runs of spaces collapsed, so `Print  Ready` and `print ready` are the same tag. Adding a tag the file already has changes nothing; a file has at most 20 tags (`409 too_many_tags`). Removing a tag the file does not have is `404 tag_not_found`.
 
 ### Media files
@@ -147,8 +150,8 @@ The service publishes to the Kafka topic `brands.brands`. The message key is the
 
 | Type | When | `data` |
 | --- | --- | --- |
-| `brand.created` | A brand is created. | `brand_id`, `name`, `owner_id`, `colors`, `has_logo`, `updated_at` |
-| `brand.updated` | The name, a description, the colors or the logo change. | The same fields, after the change. |
+| `brand.created` | A brand is created. | `brand_id`, `name`, `short_description`, `owner_id`, `colors`, `has_logo`, `updated_at` |
+| `brand.updated` | The name, the short or long description, the colors or the logo change. | The same fields, after the change. |
 | `brand.deleted` | A brand is deleted, or its owner's account is. | `brand_id` |
 | `brand.collaborator_added` | A collaborator is added. | `brand_id`, `user_id`, `role` |
 | `brand.collaborator_updated` | A collaborator's role changes. | `brand_id`, `user_id`, the new `role` |
@@ -162,7 +165,7 @@ The service publishes to the Kafka topic `brands.brands`. The message key is the
 
 A rename, move or tag that changes nothing publishes nothing. Deleting a brand publishes only `brand.deleted`, not an event per file or folder.
 
-Events are written to an `outbox_events` table in the same transaction as the change and relayed to Kafka, so they are delivered at least once; a consumer should ignore an event ID it has already handled.
+Events are written to an `outbox_events` table in the same transaction as the change and relayed to Kafka (the relay creates the topic if it does not exist), so they are delivered at least once; a consumer should ignore an event ID it has already handled.
 
 ### Consumed
 
@@ -173,7 +176,7 @@ The service reads `auth.users` as the consumer group `brands`, from the first of
 | `user.registered`, `user.updated` | Stores the account, unless the stored copy is newer. |
 | `user.deleted` | Deletes the brands the account owned with their files, removes it from every other brand and drops the copy. |
 
-Each event ID is recorded in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, or missing the account ID) is logged and skipped.
+Each event ID is recorded in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, missing the account ID, or a `user.registered` or `user.updated` without an email) is logged and skipped. Other account events are ignored.
 
 ## Configuration
 
@@ -189,7 +192,7 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `FFPROBE_PATH` | `ffprobe` | FFprobe, by path or by name on the `PATH`. The service does not start without it. |
 | `FFMPEG_PATH` | `ffmpeg` | FFmpeg, the same way. |
 
-In Docker the files live in the `brands-files` volume, mounted at `/data`; the image is Alpine with its `ffmpeg` package. On the host, devbox provides FFmpeg (`ffmpeg-headless`). `devbox run brands` runs the service on the host against the `brands-db` container (`localhost:5435`) and stores files in `services/brands/.data`, which git ignores.
+`devbox run up` runs the service in Docker as `brands` on port 8082, against the `brands-db` database (PostgreSQL 17, published on `localhost:5435`). There the files live in the `brands-files` volume, mounted at `/data`; the image is Alpine with its `ffmpeg` package. On the host, devbox provides FFmpeg (`ffmpeg-headless`). `devbox run brands` runs the service on the host against the `brands-db` container (`localhost:5435`) and stores files in `services/brands/.data` (or `STORAGE_DIR` when it is set), which git ignores.
 
 ## Tests
 
@@ -199,9 +202,9 @@ In Docker the files live in the `brands-files` volume, mounted at `/data`; the i
 devbox run test-db
 ```
 
-The tests in `internal/media` run the real FFprobe and FFmpeg on files they generate, including a playlist that must be refused; they are skipped when FFmpeg is not on the `PATH`, so run them through devbox (`devbox run test`).
-
 This starts the databases from `docker-compose.yml` and runs every service's tests against its own one. Each test creates its own database next to the `brands` one (`brands_test_<random>`), applies the migrations and drops it at the end, and stores files in a temporary directory, so the development data is never touched. Set `BRANDS_TEST_DATABASE_URL` to point the script at another server; any PostgreSQL role with the `CREATEDB` privilege works.
+
+The tests in `internal/media` run the real FFprobe and FFmpeg on files they generate, including a playlist that must be refused; they are skipped when FFmpeg is not on the `PATH`, so run them through devbox (`devbox run test`).
 
 ## Migrations
 

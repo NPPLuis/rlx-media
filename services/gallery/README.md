@@ -22,11 +22,11 @@ A template is a snapshot of a design at the moment it was published: its size, i
 | Field | Rule |
 | --- | --- |
 | `title` | 1 to 100 characters, not blank. Surrounding spaces are trimmed. |
-| `description` | At most 1000 characters. Optional. |
+| `description` | At most 1000 characters, trimmed. Optional. |
 | `category` | One of `post`, `story`, `banner`, `presentation`, `print`, `other`. |
-| `tags` | At most 10. Each is 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit. Stored lowercase with single spaces; duplicates are dropped. |
+| `tags` | At most 10. Each is 1 to 40 letters, digits, spaces, hyphens or underscores, starting with a letter or digit. Stored lowercase with single spaces, sorted; duplicates are dropped. |
 | `width`, `height` | Whole pixels from 1 to 10000. |
-| `document` | A JSON object of at most 2 MiB, the design editor's scene, stored as sent. |
+| `document` | A JSON object of at most 2 MiB, the design editor's scene. The service does not look inside it. |
 | `type` | Set by the service: `design` for templates made in the design editor. |
 
 ### Publishing and copying
@@ -61,20 +61,20 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/healthz` | anyone | Liveness check. |
 | `GET` | `/templates` | anyone | Templates, without their documents. Query below. |
 | `GET` | `/templates/:id` | anyone | One template with its document. |
-| `GET` | `/categories` | anyone | Every category with its number of templates, in a fixed order. |
-| `GET` | `/tags` | anyone | Tags in use with their counts. Query: `q` (prefix), `sort` (`name`, `count`, with `-` for descending; default `-count`), `page`, `per_page`. |
-| `POST` | `/templates` | editor of the design's brand | Publish. Body: `design_id`, `title`, `category`, `width`, `height`, `document`, optional `description` and `tags`. |
-| `PATCH` | `/templates/:id` | author, brand editor | Any of `title`, `description`, `category`, `tags` (replaces the list), and `width`, `height` and `document` together. |
-| `DELETE` | `/templates/:id` | author, brand editor | Delete the template with its likes. |
-| `PUT` | `/templates/:id/like` | member | Like. Liking twice is the same as once. Returns `{"liked", "likes_count"}`. |
-| `DELETE` | `/templates/:id/like` | member | Take the like back. |
-| `GET` | `/designs/:designId/template` | member of the design's brand | The template published from the design, or `404 template_not_found`. |
+| `GET` | `/categories` | anyone | Every category as `{name, count}`, in the order of the table above, in one list page. |
+| `GET` | `/tags` | anyone | Tags in use as `{name, count}`. Query: `q` (a prefix, normalized like a tag), `sort` (`name`, `count`, with `-` for descending; default `-count`), `page`, `per_page`. |
+| `POST` | `/templates` | editor or owner of the design's brand, administrator | Publish. Body: `design_id`, `title`, `category`, `width`, `height`, `document`, optional `description` and `tags`. 201 with the template and its document. |
+| `PATCH` | `/templates/:id` | author, brand editor or owner, administrator | Any of `title`, `description`, `category`, `tags` (replaces the list), and `width`, `height` and `document` together. Returns the template with its document. |
+| `DELETE` | `/templates/:id` | author, brand editor or owner, administrator | Delete the template with its tags, likes and recorded copies. 204. |
+| `PUT` | `/templates/:id/like` | signed in | Like. Liking twice is the same as once. Returns `{"liked", "likes_count"}`. |
+| `DELETE` | `/templates/:id/like` | signed in | Take the like back. Returns `{"liked", "likes_count"}`, also when there was no like. |
+| `GET` | `/designs/:designId/template` | member of the design's brand, administrator | The template published from the design, without its document, or `404 template_not_found`. A caller outside the brand gets `404 design_not_found`. |
 
 The query of `GET /templates`:
 
 | Parameter | What it does |
 | --- | --- |
-| `q` | Matches the title or the description, or a tag exactly. At most 100 characters. |
+| `q` | Matches part of the title or the description, ignoring case, or a tag exactly. At most 100 characters. |
 | `type` | `design`. |
 | `category` | One of the categories. |
 | `brand` | A brand ID. |
@@ -110,7 +110,21 @@ A template in a list:
 
 `liked` and `can_edit` describe the caller and are `false` for visitors. `design_id`, the design the template came from, is present only when `can_edit` is true and the design still exists. A single template adds `document`. The brand's name and the author's name come from the service's copies; right after a brand or account is created they can be empty until its event arrives.
 
-Error codes besides validation: `template_not_found`, `design_not_found` (unknown design, or the caller is not a member of its brand), `forbidden` (role too low, or not allowed to change the template), `already_published` (409), `invalid_query`, `unauthenticated`, `invalid_token`, `body_too_large` (413).
+A failed field rule is `422 validation_failed` with a message per field; a tag is reported under its index, such as `tags[2]`. Other error codes:
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `invalid_body` | The body is not JSON of the documented shape. |
+| 400 | `invalid_query` | A query parameter is not accepted. |
+| 401 | `unauthenticated` | No bearer token on a route that needs one. |
+| 401 | `invalid_token` | A bad or expired token, on any route. |
+| 403 | `forbidden` | The caller's role on the brand is too low to publish, or the caller may not change the template. |
+| 404 | `template_not_found` | An unknown template, including an ID that is not a UUID. |
+| 404 | `design_not_found` | An unknown design, or the caller is not a member of its brand. |
+| 404 | `not_found` | No such route. |
+| 409 | `already_published` | The design already has a template. |
+| 413 | `body_too_large` | The body is larger than 2 MiB plus 64 KiB. |
+| 500 | `internal_error` | Anything else; the cause is logged, not returned. |
 
 ## Events
 
@@ -144,7 +158,7 @@ The service reads `auth.users`, `brands.brands` and `designs.designs` as the con
 | `designs.designs` | `design.created`, `design.updated` | Stores which brand the design belongs to. A `design.created` with a `template_id` of a known template counts one copy, once per design. |
 | `designs.designs` | `design.deleted` | Forgets the design; a template published from it stays. |
 
-Each event ID is recorded in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff; one that can never apply (not a valid envelope, or missing an ID) is logged and skipped. Other event types are ignored.
+Each event ID is recorded in `processed_events` in the same transaction as its change, and an ID already recorded is skipped. The offset is committed only after that transaction, so a crash repeats an event instead of losing it. An event that fails is retried with backoff, from 1 second up to 30; one that can never apply (not a valid envelope, data without the IDs it needs, or a collaborator role other than `owner`, `editor` or `viewer`) is logged and skipped. Other event types are ignored.
 
 A design, brand or membership created a moment ago may not be in the copies yet; publishing it gets `404 design_not_found` until the event arrives.
 
@@ -157,11 +171,11 @@ A design, brand or membership created a moment ago may not be in the copies yet;
 | `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
 | `PORT` | `8084` | HTTP port. |
 
-`devbox run gallery` runs the service on the host against the `gallery-db` container (`localhost:5437`).
+`devbox run gallery` runs the service on the host against the `gallery-db` container (`localhost:5437`). In `docker-compose.yml` the service listens on port 8084.
 
 ## Tests
 
-`go test ./...` runs the unit tests: tag rules, change detection, request validation and access rules. The tests of publishing, access per caller, listings with every filter and sort, likes, the outbox, the consumed events (a redelivered event ID is ignored, a stale snapshot does not win) and the cascades when a design, brand or account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests: tag rules, change detection, event payloads, request validation and access rules. The tests of publishing, access per caller, listings with every filter and sort, likes, the outbox, the consumed events (a redelivered event ID is ignored, a stale snapshot does not win) and the cascades when a design, brand or account is deleted need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
