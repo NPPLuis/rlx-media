@@ -20,6 +20,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # The image keeps its log in /tmp by default, which a recreated
+      # container loses; keep it on the volume instead.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     ports:
       - "29092:29092"
     volumes:
