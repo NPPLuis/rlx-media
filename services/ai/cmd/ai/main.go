@@ -1,8 +1,8 @@
 // Command ai runs the AI service: generation jobs for a brand's images,
-// videos, voice and subtitles, sent to the configured providers by background
-// workers, and the assistant's conversations with Claude, which can use the
-// tools of the configured MCP servers, with job and conversation events
-// published to Kafka and the brand events consumed from it.
+// videos, voice, subtitles and cutouts, sent to the configured providers by
+// background workers, and the assistant's conversations with Claude, which
+// can use the tools of the configured MCP servers, with job and conversation
+// events published to Kafka and the brand events consumed from it.
 package main
 
 import (
@@ -171,6 +171,10 @@ func providerSet(cfg *config.Config) *providers.Set {
 	}
 	if cfg.SubtitleProvider == "openai" {
 		byKind[models.KindSubtitles] = providers.Provider{Name: "openai", Generator: openai.Subtitles()}
+	}
+	if cfg.CutoutProvider == "removebg" {
+		removeBG := &providers.RemoveBG{APIKey: cfg.RemoveBG.APIKey, BaseURL: cfg.RemoveBG.BaseURL, Size: cfg.RemoveBG.Size}
+		byKind[models.KindCutout] = providers.Provider{Name: "removebg", Generator: removeBG.Cutouts()}
 	}
 	return providers.NewSet(byKind)
 }

@@ -29,8 +29,8 @@ const (
 	progressInterval = time.Second
 	// MaxResultBytes caps a generated file.
 	MaxResultBytes = 512 << 20
-	// SourceWait is how long a subtitle job waits for its file before it
-	// fails.
+	// SourceWait is how long a subtitle or cutout job waits for its file
+	// before it fails.
 	SourceWait = time.Hour
 )
 
@@ -43,7 +43,7 @@ const (
 	reasonUnprovided = "This kind of generation is no longer configured."
 	reasonNoSound    = "The file has no sound to transcribe."
 	reasonUnreadable = "The file could not be read as a video or a sound recording."
-	reasonNoSource   = "The file to transcribe was not handed over within an hour. Start it again."
+	reasonNoSource   = "The file was not handed over within an hour. Start it again."
 )
 
 // SoundExtractor takes the sound out of a video or sound file, for a
@@ -183,7 +183,7 @@ func (w *Worker) run(ctx context.Context, job *models.Job) {
 
 // generate sends the job to its provider. For subtitles it first takes the
 // sound out of the handed-over file, into a temporary file that lives as
-// long as the call.
+// long as the call. A cutout gets the handed-over image as it is.
 func (w *Worker) generate(ctx context.Context, provider providers.Provider, job *models.Job, progress func(float64)) (*providers.Result, error) {
 	req := providers.Request{Kind: job.Kind, Prompt: job.FullPrompt, Options: job.Options}
 	if job.Kind == models.KindSubtitles {
@@ -204,12 +204,15 @@ func (w *Worker) generate(ctx context.Context, provider providers.Provider, job 
 		}
 		req.Source = tmp.Name()
 	}
+	if job.Kind == models.KindCutout {
+		req.Source = w.sources.Path(job.ID)
+	}
 	return provider.Generate(ctx, req, progress)
 }
 
 // finish records the end of a job: done when genErr is nil, failed
-// otherwise. The handed-over file of a subtitle job is no longer needed
-// either way.
+// otherwise. The handed-over file of a subtitle or cutout job is no longer
+// needed either way.
 func (w *Worker) finish(ctx context.Context, id uuid.UUID, genErr error, contentType string, size int64) {
 	defer func() { _ = w.sources.Remove(id) }()
 	status := models.JobDone
@@ -240,7 +243,7 @@ func (w *Worker) finish(ctx context.Context, id uuid.UUID, genErr error, content
 	}
 }
 
-// Cleanup fails the subtitle jobs that waited longer than SourceWait for
+// Cleanup fails the subtitle and cutout jobs that waited longer than SourceWait for
 // their file, removes the results of jobs that no longer exist, such as
 // those deleted with their brand, and the handed-over files no unfinished
 // job needs.

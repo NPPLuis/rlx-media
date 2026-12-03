@@ -42,6 +42,21 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("subtitles = %q with %q", cfg.SubtitleProvider, cfg.FFmpegPath)
 			}
 		}},
+		{"cutouts off by default", nil, "", func(t *testing.T, cfg *Config) {
+			if cfg.CutoutProvider != "" || cfg.RemoveBG.BaseURL != "https://api.remove.bg/v1.0" || cfg.RemoveBG.Size != "auto" {
+				t.Fatalf("cutout = %q, removebg = %+v", cfg.CutoutProvider, cfg.RemoveBG)
+			}
+		}},
+		{"cutouts with remove.bg", map[string]string{"CUTOUT_PROVIDER": "removebg", "REMOVEBG_API_KEY": " rbg-test ", "REMOVEBG_BASE_URL": "http://localhost:9997/v1.0/", "REMOVEBG_SIZE": "preview"}, "", func(t *testing.T, cfg *Config) {
+			if cfg.CutoutProvider != "removebg" || cfg.RemoveBG != (RemoveBG{APIKey: "rbg-test", BaseURL: "http://localhost:9997/v1.0", Size: "preview"}) {
+				t.Fatalf("cutout = %q, removebg = %+v", cfg.CutoutProvider, cfg.RemoveBG)
+			}
+		}},
+		{"cutouts without a key", map[string]string{"CUTOUT_PROVIDER": "removebg"}, "REMOVEBG_API_KEY", nil},
+		{"cutouts with openai", map[string]string{"CUTOUT_PROVIDER": "openai", "OPENAI_API_KEY": "sk-test"}, "CUTOUT_PROVIDER", nil},
+		{"remove.bg for images", map[string]string{"IMAGE_PROVIDER": "removebg", "REMOVEBG_API_KEY": "k"}, "IMAGE_PROVIDER", nil},
+		{"unknown remove.bg size", map[string]string{"REMOVEBG_SIZE": "huge"}, "REMOVEBG_SIZE", nil},
+		{"remove.bg base URL not http", map[string]string{"REMOVEBG_BASE_URL": "api.remove.bg"}, "REMOVEBG_BASE_URL", nil},
 		{"assistant off by default", nil, "", func(t *testing.T, cfg *Config) {
 			if cfg.Assistant.APIKey != "" || cfg.Assistant.Model != "claude-opus-5-5" || cfg.Assistant.Timeout != 5*time.Minute || cfg.Assistant.BaseURL != "" {
 				t.Fatalf("assistant = %+v", cfg.Assistant)
@@ -88,7 +103,7 @@ func TestLoad(t *testing.T) {
 			for k, v := range base {
 				t.Setenv(k, v)
 			}
-			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ASSISTANT_MODEL", "ASSISTANT_TIMEOUT_MINUTES", "MCP_SERVERS", "MCP_TIMEOUT_SECONDS"} {
+			for _, k := range []string{"PORT", "AI_WORKERS", "JOB_TIMEOUT_MINUTES", "IMAGE_PROVIDER", "VIDEO_PROVIDER", "VOICE_PROVIDER", "SUBTITLE_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IMAGE_MODEL", "OPENAI_SUBTITLE_MODEL", "FFMPEG_PATH", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ASSISTANT_MODEL", "ASSISTANT_TIMEOUT_MINUTES", "MCP_SERVERS", "MCP_TIMEOUT_SECONDS", "CUTOUT_PROVIDER", "REMOVEBG_API_KEY", "REMOVEBG_BASE_URL", "REMOVEBG_SIZE"} {
 				t.Setenv(k, "")
 			}
 			for k, v := range tt.env {

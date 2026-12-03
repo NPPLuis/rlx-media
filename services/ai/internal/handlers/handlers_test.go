@@ -44,8 +44,9 @@ func TestCreateJobValidation(t *testing.T) {
 		{"video", `{"kind":"video","prompt":"Waves","orientation":"portrait","seconds":8}`, nil},
 		{"voice", `{"kind":"voice","prompt":"Hello.","voice":"coral"}`, nil},
 		{"subtitles", `{"kind":"subtitles","format":"vtt","language":"nb","source":{"resource_id":"0190a8e2-7c1d-7d3e-9a4b-1c2d3e4f5a6b","name":"Interview.mp4","size_bytes":1048576}}`, nil},
+		{"cutout", `{"kind":"cutout","source":{"resource_id":"0190a8e2-7c1d-7d3e-9a4b-1c2d3e4f5a6b","name":"Mug.jpg","size_bytes":2097152}}`, nil},
 		{"missing kind", `{}`, map[string]string{"kind": "is required"}},
-		{"unknown kind", `{"kind":"song","prompt":"x"}`, map[string]string{"kind": "must be one of image, video, voice, subtitles"}},
+		{"unknown kind", `{"kind":"song","prompt":"x"}`, map[string]string{"kind": "must be one of image, video, voice, subtitles, cutout"}},
 		{"unknown format", `{"kind":"subtitles","format":"ass"}`, map[string]string{"format": "must be one of srt, vtt"}},
 		{"language not a code", `{"kind":"subtitles","language":"English"}`, map[string]string{"language": "must be a two-letter ISO 639-1 code, such as en"}},
 		{"source incomplete", `{"kind":"subtitles","source":{"resource_id":"x","size_bytes":0}}`, map[string]string{"source.resource_id": "must be a UUID", "source.name": "is required", "source.size_bytes": "is required"}},
@@ -114,7 +115,7 @@ func TestAssistantValidation(t *testing.T) {
 
 func TestFileName(t *testing.T) {
 	png, mp3, srt, vtt := "image/png", "audio/mpeg", "application/x-subrip", "text/vtt"
-	interview, bare := "Northwind interview, take 2.mp4", "voiceover"
+	interview, bare, mug := "Northwind interview, take 2.mp4", "voiceover", "Mug on the counter.jpg"
 	tests := []struct {
 		name string
 		job  models.Job
@@ -126,6 +127,7 @@ func TestFileName(t *testing.T) {
 		{"one long word", models.Job{Kind: "image", Prompt: strings.Repeat("x", 80), ContentType: &png}, strings.Repeat("x", 60) + ".png"},
 		{"nothing usable", models.Job{Kind: "video", Prompt: " .. "}, "video"},
 		{"subtitles after their file", models.Job{Kind: "subtitles", Prompt: "Ingrid Dahl", SourceName: &interview, ContentType: &srt}, "Northwind interview, take 2.srt"},
+		{"cutout after its image", models.Job{Kind: "cutout", SourceName: &mug, ContentType: &png}, "Mug on the counter cutout.png"},
 		{"subtitles of a file without extension", models.Job{Kind: "subtitles", SourceName: &bare, ContentType: &vtt}, "voiceover.vtt"},
 	}
 	for _, tt := range tests {

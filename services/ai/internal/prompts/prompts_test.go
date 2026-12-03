@@ -56,6 +56,13 @@ func TestCompose(t *testing.T) {
 			want:  "Northwind Coffee.",
 		},
 		{
+			name:   "a cutout has no prompt",
+			kind:   models.KindCutout,
+			prompt: "the mug",
+			brand:  northwind,
+			want:   "",
+		},
+		{
 			name:   "voice is read as written",
 			kind:   models.KindVoice,
 			prompt: " Fresh beans every Monday. ",

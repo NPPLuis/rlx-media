@@ -34,6 +34,9 @@ const (
 	MaxSubtitleRunes = 500
 	// MaxSourceBytes caps the file a subtitle job transcribes.
 	MaxSourceBytes = 512 << 20
+	// MaxCutoutSourceBytes caps the image a cutout job removes the
+	// background of, below the 22 MB remove.bg takes.
+	MaxCutoutSourceBytes = 20 << 20
 	// MaxSourceNameBytes caps the name of that file, as the brands service
 	// does.
 	MaxSourceNameBytes = 255
@@ -55,8 +58,9 @@ var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
 //
 // The results are kept here. The web app, which holds the caller's session,
 // saves a result to the brand's files in the brands service and records
-// that with SetResource. A subtitle job transcribes a brand's file, which
-// the web app hands over the same way with PutSource.
+// that with SetResource. A subtitle job transcribes a brand's file and a
+// cutout job removes the background of a brand's image; the web app hands
+// those files over the same way with PutSource.
 type JobService struct {
 	store     *repositories.Store
 	files     *storage.Results
@@ -127,20 +131,21 @@ type NewJob struct {
 	Kind    string
 	Prompt  string
 	Options models.JobOptions
-	// Source is the brands file a subtitle job transcribes.
+	// Source is the brands file a subtitle job transcribes or a cutout job
+	// cuts out.
 	Source *Source
 }
 
-// Source describes a brands file to transcribe, as the web app read it from
-// the brands service.
+// Source describes a brands file a job works on, as the web app read it
+// from the brands service.
 type Source struct {
 	ResourceID uuid.UUID
 	Name       string
 	SizeBytes  int64
 }
 
-// Create queues a job for the brand. A subtitle job waits for its file
-// instead, until PutSource. Editors and owners may. A kind without a
+// Create queues a job for the brand. A subtitle or cutout job waits for its
+// file instead, until PutSource. Editors and owners may. A kind without a
 // provider gets ErrNotConfigured.
 func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUID, req NewJob) (*models.Job, error) {
 	if _, err := access(ctx, s.store, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
@@ -180,7 +185,7 @@ func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUI
 			CreatedBy:  caller.ID,
 			CreatedAt:  now,
 		}
-		if req.Kind == models.KindSubtitles {
+		if models.HasSource(req.Kind) {
 			job.Status = models.JobWaiting
 			job.SourceResourceID = &req.Source.ResourceID
 			job.SourceName = &req.Source.Name
@@ -200,8 +205,8 @@ func (s *JobService) Create(ctx context.Context, caller Caller, brandID uuid.UUI
 	return job, nil
 }
 
-// PutSource stores the file a waiting subtitle job transcribes, read from
-// body, and queues the job. The file must be exactly the size given when
+// PutSource stores the file a waiting subtitle or cutout job works on, read
+// from body, and queues the job. The file must be exactly the size given when
 // the job was made. Editors and owners may.
 func (s *JobService) PutSource(ctx context.Context, caller Caller, id uuid.UUID, body io.Reader) (*models.Job, error) {
 	job, err := s.find(ctx, caller, id, models.RoleEditor)
@@ -259,16 +264,23 @@ func (s *JobService) checkJob(req *NewJob) (models.JobOptions, error) {
 	case models.KindSubtitles:
 		limit = MaxSubtitleRunes
 	}
+	notFor := "does not apply to " + map[string]string{models.KindImage: "an image", models.KindVideo: "a video", models.KindVoice: "a voice", models.KindSubtitles: "subtitles", models.KindCutout: "a cutout"}[req.Kind]
 	switch n := utf8.RuneCountInString(req.Prompt); {
+	case req.Kind == models.KindCutout:
+		if n > 0 {
+			fields["prompt"] = notFor
+		}
 	case n == 0 && req.Kind != models.KindSubtitles:
 		fields["prompt"] = "must not be blank"
 	case n > limit:
 		fields["prompt"] = "must be at most " + strconv.Itoa(limit) + " characters"
 	}
 	in, out := req.Options, models.JobOptions{}
-	notFor := "does not apply to " + map[string]string{models.KindImage: "an image", models.KindVideo: "a video", models.KindVoice: "a voice", models.KindSubtitles: "subtitles"}[req.Kind]
 	if req.Kind != models.KindSubtitles {
-		rejectSet(fields, notFor, "format", in.Format != "", "language", in.Language != "", "source", req.Source != nil)
+		rejectSet(fields, notFor, "format", in.Format != "", "language", in.Language != "")
+	}
+	if !models.HasSource(req.Kind) {
+		rejectSet(fields, notFor, "source", req.Source != nil)
 	}
 	switch req.Kind {
 	case models.KindImage:
@@ -310,7 +322,10 @@ func (s *JobService) checkJob(req *NewJob) (models.JobOptions, error) {
 		if out.Language != "" && !languageCode.MatchString(out.Language) {
 			fields["language"] = "must be a two-letter ISO 639-1 code, such as en"
 		}
-		checkSource(fields, req.Source)
+		checkSource(fields, req.Source, MaxSourceBytes)
+		rejectSet(fields, notFor, "size", in.Size != "", "orientation", in.Orientation != "", "seconds", in.Seconds != 0, "voice", in.Voice != "")
+	case models.KindCutout:
+		checkSource(fields, req.Source, MaxCutoutSourceBytes)
 		rejectSet(fields, notFor, "size", in.Size != "", "orientation", in.Orientation != "", "seconds", in.Seconds != 0, "voice", in.Voice != "")
 	}
 	if len(fields) > 0 {
@@ -319,9 +334,9 @@ func (s *JobService) checkJob(req *NewJob) (models.JobOptions, error) {
 	return out, nil
 }
 
-// checkSource checks the description of the file a subtitle job
-// transcribes, trimming its name.
-func checkSource(fields map[string]string, src *Source) {
+// checkSource checks the description of the file a job works on, trimming
+// its name. maxBytes is the largest file the kind takes.
+func checkSource(fields map[string]string, src *Source, maxBytes int64) {
 	if src == nil {
 		fields["source"] = "is required"
 		return
@@ -338,8 +353,8 @@ func checkSource(fields map[string]string, src *Source) {
 	if src.ResourceID == uuid.Nil {
 		fields["source.resource_id"] = "is required"
 	}
-	if src.SizeBytes < 1 || src.SizeBytes > MaxSourceBytes {
-		fields["source.size_bytes"] = "must be from 1 to " + strconv.Itoa(MaxSourceBytes) + " bytes"
+	if src.SizeBytes < 1 || src.SizeBytes > maxBytes {
+		fields["source.size_bytes"] = "must be from 1 to " + strconv.FormatInt(maxBytes, 10) + " bytes"
 	}
 }
 
