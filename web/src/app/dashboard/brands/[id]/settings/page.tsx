@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { PageSection } from "@/components/brands/page-section";
 import { BrandSettings } from "@/components/brands/settings";
@@ -17,8 +17,9 @@ export default function BrandSettingsPage({ params }: PageProps<"/dashboard/bran
 async function Content({ params }: Pick<PageProps<"/dashboard/brands/[id]/settings">, "params">) {
   const { id } = await params;
   const { brand, allowed } = await getBrand(id);
-  // Viewers have nothing to change here; the service would refuse it anyway.
-  if (!allowed.edit) notFound();
+  // Viewers have nothing to change here, and the service would refuse it anyway,
+  // so an old link takes them to the brand rather than to "not available".
+  if (!allowed.edit) redirect(`/dashboard/brands/${id}`);
   return (
     <PageSection level={1} title="Settings">
       <BrandSettings brand={brand} manage={allowed.manage} />
