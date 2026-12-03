@@ -20,6 +20,14 @@ export function text(form: FormData, key: string) {
   return typeof value === "string" ? value : "";
 }
 
+/**
+ * Whether the text looks like an email address. The service has the final say;
+ * this lets a form show a mistyped email together with its other errors.
+ */
+export function isEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 /** Turns the service's field errors ("must be at least 8 characters") into full sentences. */
 export function fieldErrors(error: ApiError, labels: Record<string, string>) {
   const fields: Record<string, string> = {};
