@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BlockNoteSchema, defaultBlockSpecs, type PartialBlock } from "@blocknote/core";
+import { SideMenuExtension } from "@blocknote/core/extensions";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
@@ -45,6 +46,17 @@ export default function DescriptionEditor({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // BlockNote keeps the block as it was when its menu opened, so the check in
+  // the Colors menu would stay on the old color until the menu is reopened.
+  function refreshOpenMenu() {
+    const menu = editor.getExtension(SideMenuExtension);
+    if (!menu?.menuFrozen) return;
+    menu.store.setState((state) => {
+      const block = state && editor.getBlock(state.block.id);
+      return block ? { ...state, block } : state;
+    });
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <div className="-mx-6 lg:-mx-[54px]">
@@ -63,6 +75,7 @@ export default function DescriptionEditor({
           }
           onChange={() => {
             if (!editable) return;
+            refreshOpenMenu();
             clearTimeout(timer.current);
             setStatus("saving");
             timer.current = setTimeout(async () => {
