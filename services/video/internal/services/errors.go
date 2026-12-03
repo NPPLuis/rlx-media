@@ -7,6 +7,7 @@ var (
 	ErrInvalidToken    = errors.New("invalid or expired token")
 	ErrBrandNotFound   = errors.New("brand not found")
 	ErrProjectNotFound = errors.New("project not found")
+	ErrVersionNotFound = errors.New("version not found")
 	ErrForbidden       = errors.New("your role on this brand does not allow this")
 	ErrVersionConflict = errors.New("the project was changed elsewhere")
 	ErrExportNotFound  = errors.New("export not found")

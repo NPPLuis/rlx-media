@@ -101,6 +101,9 @@ func (s *ProjectService) Create(ctx context.Context, caller Caller, brandID uuid
 		if err := tx.Projects.Create(ctx, project); err != nil {
 			return err
 		}
+		if err := createVersion(ctx, tx, project, caller.ID, nil); err != nil {
+			return err
+		}
 		return emit(ctx, tx, events.TypeProjectCreated, project, now)
 	})
 	if err != nil {
@@ -144,7 +147,7 @@ func (s *ProjectService) Update(ctx context.Context, caller Caller, id uuid.UUID
 		if project.Version != in.Version {
 			return ErrVersionConflict
 		}
-		before := project.Document
+		before := *project
 		changed, err := applyUpdate(project, in, duration)
 		if err != nil || !changed {
 			return err
@@ -153,7 +156,7 @@ func (s *ProjectService) Update(ctx context.Context, caller Caller, id uuid.UUID
 		// deleted since the last save does not block a rename or an
 		// unchanged autosave.
 		if doc != nil {
-			same, err := sameJSON(before, *in.Document)
+			same, err := sameJSON(before.Document, *in.Document)
 			if err != nil {
 				return err
 			}
@@ -163,16 +166,7 @@ func (s *ProjectService) Update(ctx context.Context, caller Caller, id uuid.UUID
 				}
 			}
 		}
-		project.Version++
-		project.UpdatedBy = caller.ID
-		project.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
-		if err := tx.Projects.SaveIfVersion(ctx, project, in.Version); err != nil {
-			if errors.Is(err, repositories.ErrStale) {
-				return ErrVersionConflict
-			}
-			return err
-		}
-		return emit(ctx, tx, events.TypeProjectUpdated, project, project.UpdatedAt)
+		return save(ctx, tx, caller, &before, project, nil)
 	})
 	if err != nil {
 		return nil, err
