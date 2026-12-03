@@ -291,11 +291,19 @@ export type AddResult = { timeline: Timeline; item: Clip } | { error: string };
 /**
  * Adds a file to the timeline at `at`, on the given track when the file fits
  * there (see `place`). Video files go on video tracks with their sound.
+ * `part` picks a piece of the file (where in it to start and how long) in
+ * place of the whole; the caller keeps it inside the file.
  */
-export function addClip(timeline: Timeline, source: Source, at: number, trackId?: string): AddResult {
+export function addClip(
+  timeline: Timeline,
+  source: Source,
+  at: number,
+  trackId?: string,
+  part?: { offset: number; length: number },
+): AddResult {
   // A video file without a picture is only sound.
   const kind = source.kind === "video" && source.has_video === false ? "audio" : trackKindFor(source.kind);
-  const length = clipLength(source);
+  const length = part ? Math.max(1, Math.round(part.length)) : clipLength(source);
   const placed = place(timeline, kind, length, at, trackId, "There is no room for this clip. Remove a clip or a track first");
   if ("error" in placed) return placed;
   const item: Clip = defined<Clip>({
@@ -305,7 +313,7 @@ export function addClip(timeline: Timeline, source: Source, at: number, trackId?
     media: source.kind,
     start: placed.start,
     end: placed.start + length,
-    offset: source.kind === "image" ? undefined : 0,
+    offset: source.kind === "image" ? undefined : Math.max(0, Math.round(part?.offset ?? 0)),
   });
   return { timeline: appendItem(placed.timeline, placed.trackId, item), item };
 }
@@ -321,16 +329,16 @@ export type AddTextResult = { timeline: Timeline; item: TextItem } | { error: st
 
 /**
  * Adds a text at `at` on a text track, in the middle of the frame, a twelfth
- * of the frame's height tall.
+ * of the frame's height tall, on screen for `length` milliseconds.
  */
-export function addText(timeline: Timeline, at: number, frameHeight: number, trackId?: string): AddTextResult {
-  const placed = place(timeline, "text", TEXT_LENGTH, at, trackId, "There is no room for a text. Remove a text or a track first");
+export function addText(timeline: Timeline, at: number, frameHeight: number, trackId?: string, length = TEXT_LENGTH): AddTextResult {
+  const placed = place(timeline, "text", length, at, trackId, "There is no room for a text. Remove a text or a track first");
   if ("error" in placed) return placed;
   const item: TextItem = {
     id: newId("x"),
     type: "text",
     start: placed.start,
-    end: placed.start + TEXT_LENGTH,
+    end: placed.start + length,
     text: "Title",
     x: 0.5,
     y: 0.5,
