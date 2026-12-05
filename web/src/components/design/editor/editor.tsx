@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { saveDesign, type BrandImage } from "@/app/design/actions";
+import { saveDesign, type BrandImage, type SaveResult } from "@/app/design/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -302,46 +302,62 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const version = useRef(design.version);
   const saved = useRef({ scene: initial, name: design.name });
   const inFlight = useRef(false);
+  // A save asked for while another was on its way; it follows right after.
+  const queued = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [retry, setRetry] = useState(0);
 
   const latestScene = history.current;
+  const latestName = useRef(name);
+  useEffect(() => {
+    latestName.current = name;
+  }, [name]);
+
   /** Saves what changed. True when everything is saved afterwards. */
   const flush = useCallback(async (): Promise<boolean> => {
     if (readOnly) return true;
-    if (inFlight.current) return false;
-    const currentScene = latestScene.current;
-    const currentName = name;
-    const last = saved.current;
-    const change: Parameters<typeof saveDesign>[2] = {};
-    if (currentScene.width !== last.scene.width) change.width = currentScene.width;
-    if (currentScene.height !== last.scene.height) change.height = currentScene.height;
-    if (currentScene.nodes !== last.scene.nodes || currentScene.background !== last.scene.background) {
-      change.document = toDocument(currentScene) as unknown as Record<string, unknown>;
-    }
-    if (currentName !== last.name) change.name = currentName;
-    if (Object.keys(change).length === 0) {
-      setSave({ status: "saved" });
-      return true;
-    }
-    inFlight.current = true;
-    setSave({ status: "saving" });
-    const result = await saveDesign(design.id, version.current, change);
-    inFlight.current = false;
-    if (result.ok) {
-      version.current = result.version;
-      saved.current = { scene: currentScene, name: currentName };
-      const stillChanged = latestScene.current !== currentScene;
-      setSave({ status: stillChanged ? "unsaved" : "saved" });
-      return !stillChanged;
-    } else {
-      const blocked = result.reason === "conflict" || result.reason === "forbidden";
-      setSave({ status: "error", message: result.message, blocked });
-      // Try again shortly; the autosave effect below picks up the retry.
-      if (!blocked) timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+    if (inFlight.current) {
+      queued.current = true;
       return false;
     }
-  }, [design.id, latestScene, name, readOnly]);
+    for (;;) {
+      queued.current = false;
+      const currentScene = latestScene.current;
+      const currentName = latestName.current;
+      const last = saved.current;
+      const change: Parameters<typeof saveDesign>[2] = {};
+      if (currentScene.width !== last.scene.width) change.width = currentScene.width;
+      if (currentScene.height !== last.scene.height) change.height = currentScene.height;
+      if (currentScene.nodes !== last.scene.nodes || currentScene.background !== last.scene.background) {
+        change.document = toDocument(currentScene) as unknown as Record<string, unknown>;
+      }
+      if (currentName !== last.name) change.name = currentName;
+      if (Object.keys(change).length === 0) {
+        setSave({ status: "saved" });
+        return true;
+      }
+      inFlight.current = true;
+      setSave({ status: "saving" });
+      const result = await saveDesign(design.id, version.current, change).catch(
+        (): SaveResult => ({ ok: false, reason: "unreachable", message: "Not saved. We could not reach the server, retrying" }),
+      );
+      inFlight.current = false;
+      if (result.ok) {
+        version.current = result.version;
+        saved.current = { scene: currentScene, name: currentName };
+        if (queued.current) continue;
+        const stillChanged = latestScene.current !== currentScene;
+        setSave({ status: stillChanged ? "unsaved" : "saved" });
+        return !stillChanged;
+      } else {
+        const blocked = result.reason === "conflict" || result.reason === "forbidden";
+        setSave({ status: "error", message: result.message, blocked });
+        // Try again shortly; the autosave effect below picks up the retry.
+        if (!blocked) timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+        return false;
+      }
+    }
+  }, [design.id, latestScene, readOnly]);
 
   // Save a moment after the last change.
   useEffect(() => {
@@ -352,6 +368,9 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     timer.current = setTimeout(() => void flush(), SAVE_DELAY);
     return () => clearTimeout(timer.current);
   }, [scene, name, flush, readOnly, save.blocked, retry]);
+
+  // Going to another page must not drop the last changes.
+  useEffect(() => () => void flush(), [flush]);
 
   // Warn before leaving with changes that are not saved yet.
   useEffect(() => {

@@ -20,7 +20,7 @@ import {
   ZoomOutIcon,
 } from "lucide-react";
 
-import { saveProject } from "@/app/video/actions";
+import { saveProject, type SaveResult } from "@/app/video/actions";
 import { startExport } from "@/app/video/export-actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -404,43 +404,60 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   const version = useRef(project.version);
   const saved = useRef({ timeline: initial, name: project.name, frame: { width: project.width, height: project.height, fps: project.fps } });
   const inFlight = useRef(false);
+  // A save asked for while another was on its way; it follows right after.
+  const queued = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [retry, setRetry] = useState(0);
   const latest = history.current;
+  const latestName = useRef(name);
+  const latestFrame = useRef(frameSize);
+  useEffect(() => {
+    latestName.current = name;
+    latestFrame.current = frameSize;
+  }, [name, frameSize]);
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (readOnly) return true;
-    if (inFlight.current) return false;
-    const currentTimeline = latest.current;
-    const currentName = name.trim();
-    const last = saved.current;
-    const change: Parameters<typeof saveProject>[2] = {};
-    if (currentTimeline !== last.timeline) change.document = currentTimeline as unknown as Record<string, unknown>;
-    if (currentName && currentName !== last.name) change.name = currentName;
-    const currentFrame = frameSize;
-    if (!sameFrame(currentFrame, last.frame)) Object.assign(change, currentFrame);
-    if (Object.keys(change).length === 0) {
-      setSave({ status: "saved" });
-      return true;
+    if (inFlight.current) {
+      queued.current = true;
+      return false;
     }
-    inFlight.current = true;
-    setSave({ status: "saving" });
-    const result = await saveProject(project.id, version.current, change);
-    inFlight.current = false;
-    if (result.ok) {
-      version.current = result.version;
-      saved.current = { timeline: currentTimeline, name: change.name ?? last.name, frame: currentFrame };
-      const stillChanged = latest.current !== currentTimeline;
-      setSave({ status: stillChanged ? "unsaved" : "saved" });
-      return !stillChanged;
+    for (;;) {
+      queued.current = false;
+      const currentTimeline = latest.current;
+      const currentName = latestName.current.trim();
+      const last = saved.current;
+      const change: Parameters<typeof saveProject>[2] = {};
+      if (currentTimeline !== last.timeline) change.document = currentTimeline as unknown as Record<string, unknown>;
+      if (currentName && currentName !== last.name) change.name = currentName;
+      const currentFrame = latestFrame.current;
+      if (!sameFrame(currentFrame, last.frame)) Object.assign(change, currentFrame);
+      if (Object.keys(change).length === 0) {
+        setSave({ status: "saved" });
+        return true;
+      }
+      inFlight.current = true;
+      setSave({ status: "saving" });
+      const result = await saveProject(project.id, version.current, change).catch(
+        (): SaveResult => ({ ok: false, reason: "unreachable", message: "Not saved. We could not reach the server, retrying" }),
+      );
+      inFlight.current = false;
+      if (result.ok) {
+        version.current = result.version;
+        saved.current = { timeline: currentTimeline, name: change.name ?? last.name, frame: currentFrame };
+        if (queued.current) continue;
+        const stillChanged = latest.current !== currentTimeline;
+        setSave({ status: stillChanged ? "unsaved" : "saved" });
+        return !stillChanged;
+      }
+      const blocked = result.reason === "conflict" || result.reason === "forbidden";
+      const detail = result.fields ? Object.values(result.fields)[0] : undefined;
+      setSave({ status: "error", message: detail ? `${result.message}: ${detail}` : result.message, blocked });
+      // A refused timeline is sent again only once it changes.
+      if (result.reason === "unreachable") timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
+      return false;
     }
-    const blocked = result.reason === "conflict" || result.reason === "forbidden";
-    const detail = result.fields ? Object.values(result.fields)[0] : undefined;
-    setSave({ status: "error", message: detail ? `${result.message}: ${detail}` : result.message, blocked });
-    // A refused timeline is sent again only once it changes.
-    if (result.reason === "unreachable") timer.current = setTimeout(() => setRetry((n) => n + 1), 5000);
-    return false;
-  }, [frameSize, latest, name, project.id, readOnly]);
+  }, [latest, project.id, readOnly]);
 
   // A boolean, so a failed save (blocked: false) does not count as a change and send it again.
   const blocked = save.blocked === true;
@@ -454,6 +471,9 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
     timer.current = setTimeout(() => void flush(), changed ? SAVE_DELAY : 0);
     return () => clearTimeout(timer.current);
   }, [timeline, name, frameSize, flush, readOnly, blocked, retry]);
+
+  // Going to another page must not drop the last changes.
+  useEffect(() => () => void flush(), [flush]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
