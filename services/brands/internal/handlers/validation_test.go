@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 )
 
 // validate decodes body into dst and runs the binding rules, returning the
@@ -73,6 +74,65 @@ func TestUpdateBrandValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := validate(t, tt.body, &updateBrandRequest{})
+			assertFields(t, got, tt.want)
+		})
+	}
+}
+
+const fontFile = "01a23aa5-8aa7-7774-ae30-89e07e4506fc"
+
+func TestUpdateBrandFontsValidation(t *testing.T) {
+	font := func(name, weight string) string {
+		return `{"name": "` + name + `", "weight": ` + weight + `, "resource_id": "` + fontFile + `"}`
+	}
+	tests := []struct {
+		name string
+		body string
+		want map[string]string
+	}{
+		{"no fonts", `{"fonts": []}`, nil},
+		{"a static font", `{"fonts": [` + font("Inter", "400") + `]}`, nil},
+		{"a variable font", `{"fonts": [` + font("Inter", "0") + `]}`, nil},
+		{"blank name", `{"fonts": [` + font(" ", "400") + `]}`, map[string]string{"fonts[0].name": "must not be blank"}},
+		{"long name", `{"fonts": [` + font(strings.Repeat("a", 61), "400") + `]}`, map[string]string{"fonts[0].name": "must be at most 60 characters"}},
+		{"odd weight", `{"fonts": [` + font("Inter", "450") + `]}`, map[string]string{"fonts[0].weight": "must be one of: 0, 100, 200, 300, 400, 500, 600, 700, 800, 900"}},
+		{"missing weight", `{"fonts": [{"name": "Inter", "resource_id": "` + fontFile + `"}]}`, map[string]string{"fonts[0].weight": "is required"}},
+		{"missing file", `{"fonts": [{"name": "Inter", "weight": 400}]}`, map[string]string{"fonts[0].resource_id": "is required"}},
+		{"too many fonts", `{"fonts": [` + strings.TrimSuffix(strings.Repeat(font("Inter", "400")+",", 25), ",") + `]}`, map[string]string{"fonts": "must have at most 24 items"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := validate(t, tt.body, &updateBrandRequest{})
+			assertFields(t, got, tt.want)
+		})
+	}
+}
+
+func TestFontConflicts(t *testing.T) {
+	file := func(n byte) uuid.UUID { return uuid.UUID{15: n} }
+	weight := func(w int) *int { return &w }
+	tests := []struct {
+		name  string
+		fonts []fontInput
+		want  map[string]string
+	}{
+		{"one family, two weights", []fontInput{{"Inter", weight(400), file(1)}, {"Inter", weight(700), file(2)}}, nil},
+		{"two families, same weight", []fontInput{{"Inter", weight(400), file(1)}, {"Lora", weight(400), file(2)}}, nil},
+		{"same weight twice, names differ in case", []fontInput{{"Inter", weight(400), file(1)}, {" inter", weight(400), file(2)}},
+			map[string]string{"fonts[1].weight": "another file of this font has this weight"}},
+		{"one file twice", []fontInput{{"Inter", weight(400), file(1)}, {"Lora", weight(700), file(1)}},
+			map[string]string{"fonts[1].resource_id": "is already used by another font"}},
+		{"variable after static", []fontInput{{"Inter", weight(400), file(1)}, {"Inter", weight(0), file(2)}},
+			map[string]string{"fonts[1].weight": "a variable font is the only file of its family"}},
+		{"static after variable", []fontInput{{"Inter", weight(0), file(1)}, {"Inter", weight(700), file(2)}},
+			map[string]string{"fonts[1].weight": "a variable font is the only file of its family"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := fontConflicts(tt.fonts)
+			if len(got) == 0 {
+				got = nil
+			}
 			assertFields(t, got, tt.want)
 		})
 	}

@@ -23,8 +23,10 @@ export type DesignToolEnv = {
   scene: () => Scene;
   selection: () => string[];
   brandId: string;
-  /** The colors the editor would use for a new shape or text. */
-  defaults: { fill: string; text: string };
+  /** The colors the editor would use for a new shape or text, and the brand font a new text starts in. */
+  defaults: { fill: string; text: string; font?: string };
+  /** The names of the brand's font families. */
+  fonts?: string[];
   /** Sets a text layer's height from its wrapped lines. */
   layoutText: (node: TextNode) => TextNode;
   /** The brand's image files; null when they cannot be loaded. */
@@ -60,8 +62,13 @@ const geometry = {
 const textProperties = {
   text: { type: "string", minLength: 1, maxLength: 5000, description: "The text. Use \\n for a new paragraph." },
   font_size: { type: "number", minimum: 1, maximum: 1000, description: "Font size in pixels." },
-  font_weight: { type: "integer", enum: [400, 500, 600, 700] },
-  font_family: { type: "string", enum: ["sans", "serif", "mono"], description: "sans is Geist." },
+  font_weight: { type: "integer", enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
+  font_family: { type: "string", enum: ["sans", "serif", "mono"], description: "sans is Geist. The fallback when brand_font is set." },
+  brand_font: {
+    type: ["string", "null"],
+    maxLength: 60,
+    description: "One of the brand's fonts, by the name the context lists. It is drawn instead of font_family. null goes back to font_family.",
+  },
   align: { type: "string", enum: ["left", "center", "right"] },
   line_height: { type: "number", minimum: 0.5, maximum: 5, description: "A multiple of the font size." },
   color: color("The text color."),
@@ -336,6 +343,7 @@ export function describeNode(node: DesignNode): Record<string, unknown> {
       out.font_size = node.fontSize;
       out.font_weight = node.fontWeight;
       out.font_family = node.fontFamily;
+      if (node.brandFont) out.brand_font = node.brandFont;
       out.align = node.align;
       out.line_height = node.lineHeight;
       out.color = node.fill;
@@ -359,7 +367,7 @@ export function describeDesign(scene: Scene, selection: string[]): string {
 }
 
 /** The short note on where the person is, sent with each message. */
-export function designContext(name: string, scene: Scene, selection: string[]): string {
+export function designContext(name: string, scene: Scene, selection: string[], fonts: string[] = []): string {
   const selected = scene.nodes.filter((n) => selection.includes(n.id));
   const lines = [
     `The design editor is open on the design "${name}": a ${scene.width} by ${scene.height} pixel artboard with the background ${scene.background} and ${scene.nodes.length} ${scene.nodes.length === 1 ? "layer" : "layers"}.`,
@@ -369,6 +377,9 @@ export function designContext(name: string, scene: Scene, selection: string[]): 
           .slice(0, 50)
           .map((n) => `${typeNames[n.type]} "${n.name}" (${n.id})`)
           .join(", ")}${selected.length > 50 ? ` and ${selected.length - 50} more` : ""}.`,
+    fonts.length === 0
+      ? "The brand has no fonts of its own, so texts use font_family."
+      : `The brand's fonts, for brand_font: ${fonts.map((f) => JSON.stringify(f)).join(", ")}. New texts start in ${JSON.stringify(fonts[0])}.`,
   ];
   return lines.join("\n");
 }
@@ -448,9 +459,33 @@ function addShape(input: Input, env: DesignToolEnv): DesignToolResult {
   return added(scene, node);
 }
 
-type TextStyle = Partial<Pick<TextNode, "text" | "fontSize" | "fontWeight" | "fontFamily" | "align" | "lineHeight" | "fill">>;
+type TextStyle = Partial<Pick<TextNode, "text" | "fontSize" | "fontWeight" | "fontFamily" | "align" | "lineHeight" | "fill">> & {
+  /** null takes the brand font away. */
+  brandFont?: string | null;
+};
 
-function readTextStyle(input: Input, problems: Problems): TextStyle {
+/** The brand family a brand_font names, spelled as the brand spells it; null for none. */
+function brandFont(input: Input, fonts: string[], problems: Problems): string | null | undefined {
+  const value = input.brand_font;
+  if (value === undefined || value === null) return value;
+  const found = typeof value === "string" ? fonts.find((f) => f.trim().toLowerCase() === value.trim().toLowerCase()) : undefined;
+  if (!found) {
+    problems.add(fonts.length === 0 ? "The brand has no fonts; use font_family." : `brand_font must be one of ${fonts.map((f) => JSON.stringify(f)).join(", ")}, or null.`);
+    return undefined;
+  }
+  return found;
+}
+
+/** The text with its brand font taken away when the style says so. */
+function applyTextStyle(node: TextNode, style: TextStyle): TextNode {
+  const { brandFont: chosen, ...rest } = style;
+  const next: TextNode = { ...node, ...rest };
+  if (chosen === null) delete next.brandFont;
+  else if (chosen !== undefined) next.brandFont = chosen;
+  return next;
+}
+
+function readTextStyle(input: Input, problems: Problems, fonts: string[] = []): TextStyle {
   const style: TextStyle = {};
   const text = input.text;
   if (text !== undefined) {
@@ -458,8 +493,9 @@ function readTextStyle(input: Input, problems: Problems): TextStyle {
     else style.text = text;
   }
   style.fontSize = number(input, "font_size", problems, 1, 1000);
-  style.fontWeight = oneOf(input, "font_weight", [400, 500, 600, 700] as const, problems);
+  style.fontWeight = oneOf(input, "font_weight", [100, 200, 300, 400, 500, 600, 700, 800, 900] as const, problems);
   style.fontFamily = oneOf<FontFamily>(input, "font_family", ["sans", "serif", "mono"], problems);
+  style.brandFont = brandFont(input, fonts, problems);
   style.align = oneOf<TextAlign>(input, "align", ["left", "center", "right"], problems);
   style.lineHeight = number(input, "line_height", problems, 0.5, 5);
   const fill = paint(input, "color", problems);
@@ -471,7 +507,7 @@ function readTextStyle(input: Input, problems: Problems): TextStyle {
 function addText(input: Input, env: DesignToolEnv): DesignToolResult {
   const problems = new Problems();
   if (input.text === undefined) problems.add("text is required.");
-  const style = readTextStyle(input, problems);
+  const style = readTextStyle(input, problems, env.fonts);
   const x = number(input, "x", problems, -MAX_COORD, MAX_COORD, true);
   const y = number(input, "y", problems, -MAX_COORD, MAX_COORD, true);
   const width = number(input, "width", problems, 1, MAX_COORD);
@@ -480,11 +516,14 @@ function addText(input: Input, env: DesignToolEnv): DesignToolResult {
 
   const scene = env.scene();
   const box = { x: x!, y: y!, width: width ?? Math.round(scene.width * 0.8), height: 1 };
+  // A text with only a family named is in that family; otherwise it starts in the brand's font, like the person's own.
+  const font = style.brandFont !== undefined ? style.brandFont : style.fontFamily === undefined ? env.defaults.font : null;
   const node: TextNode = env.layoutText({
     ...baseNode(scene.nodes, "text", box, name),
     type: "text",
     text: style.text!,
     fontFamily: style.fontFamily ?? "sans",
+    ...(font && { brandFont: font }),
     fontSize: style.fontSize ?? 48,
     fontWeight: style.fontWeight ?? 400,
     lineHeight: style.lineHeight ?? 1.2,
@@ -535,7 +574,7 @@ async function addImage(input: Input, env: DesignToolEnv): Promise<DesignToolRes
 }
 
 const SHAPE_ONLY = ["fill", "stroke", "stroke_width"];
-const TEXT_ONLY = ["text", "font_size", "font_weight", "font_family", "align", "line_height", "color"];
+const TEXT_ONLY = ["text", "font_size", "font_weight", "font_family", "brand_font", "align", "line_height", "color"];
 const KNOWN = new Set(Object.keys(changeProperties));
 
 function updateLayers(input: Input, env: DesignToolEnv): DesignToolResult {
@@ -562,7 +601,7 @@ function updateLayers(input: Input, env: DesignToolEnv): DesignToolResult {
   const stroke = paint(changes, "stroke", problems);
   const strokeWidth = number(changes, "stroke_width", problems, 0, 1000);
   const radius = number(changes, "corner_radius", problems, 0, MAX_COORD);
-  const text = readTextStyle(changes, problems);
+  const text = readTextStyle(changes, problems, env.fonts);
   if (problems.any) return fail(problems.toString());
 
   const keys = Object.keys(changes);
@@ -613,7 +652,7 @@ function updateLayers(input: Input, env: DesignToolEnv): DesignToolResult {
       if (stroke && strokeWidth === undefined && next.strokeWidth === 0) next = { ...next, strokeWidth: 2 };
       if (next.type === "rect" && radius !== undefined) next = { ...next, radius };
     }
-    if (next.type === "text") next = env.layoutText({ ...next, ...text });
+    if (next.type === "text") next = env.layoutText(applyTextStyle(next, text));
     return next;
   });
   const names = ids.map((id) => `"${byId.get(id)!.name}"`).join(", ");

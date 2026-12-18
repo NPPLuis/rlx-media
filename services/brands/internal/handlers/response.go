@@ -206,9 +206,19 @@ type ownerView struct {
 	Email string    `json:"email"`
 }
 
+// fontView is one file of a brand font, with what the editors need to load it.
+type fontView struct {
+	Name        string    `json:"name"`
+	Weight      int       `json:"weight"`
+	ResourceID  uuid.UUID `json:"resource_id"`
+	FileName    string    `json:"file_name"`
+	ContentType string    `json:"content_type"`
+}
+
 // brandView is one brand with everything its members see.
 type brandView struct {
 	brandSummary
+	Fonts        []fontView      `json:"fonts"`
 	Description  json.RawMessage `json:"description"`
 	StorageBytes int64           `json:"storage_bytes"`
 	Owner        ownerView       `json:"owner"`
@@ -224,6 +234,11 @@ func newBrandView(d *services.BrandDetail) brandView {
 		Description:  description,
 		StorageBytes: d.StorageBytes,
 		Owner:        ownerView{ID: d.OwnerID},
+		Fonts:        make([]fontView, 0, len(d.Fonts)),
+	}
+	for _, f := range d.Fonts {
+		file := d.FontFiles[f.ResourceID]
+		view.Fonts = append(view.Fonts, fontView{Name: f.Name, Weight: f.Weight, ResourceID: f.ResourceID, FileName: file.Name, ContentType: file.ContentType})
 	}
 	if d.Owner != nil {
 		view.Owner.Name = d.Owner.Name

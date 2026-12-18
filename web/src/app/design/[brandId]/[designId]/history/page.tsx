@@ -7,6 +7,7 @@ import { restoreDesignVersion } from "@/app/design/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Shell } from "@/components/dashboard/shell";
+import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,6 +73,7 @@ async function Content({ params, searchParams }: PageProps<"/design/[brandId]/[d
   return (
     <div className="flex flex-col gap-10">
       <title>{`History of ${design.name}, ${brand.name}, rlx media`}</title>
+      <BrandFontFaces brandId={brand.id} fonts={brand.fonts} />
       <header className="flex flex-col gap-6">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">

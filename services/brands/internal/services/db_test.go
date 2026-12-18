@@ -313,6 +313,50 @@ func TestUpdateBrand(t *testing.T) {
 	f.wantEvents(t, events.TypeBrandUpdated)
 }
 
+func TestBrandFonts(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ana := f.account(t, "ana@example.com", "Ana Pop")
+	b := f.brand(t, ana, "Northwind")
+	other := f.brand(t, ana, "Lumen")
+	regular := f.upload(t, ana, b.ID, "Inter-Regular.woff2", "wOF2 regular")
+	bold := f.upload(t, ana, b.ID, "Inter-Bold.ttf", "\x00\x01\x00\x00 bold")
+	notes := f.upload(t, ana, b.ID, "notes.txt", "hello")
+	elsewhere := f.upload(t, ana, other.ID, "Lora.otf", "OTTO lora")
+	f.drain(t)
+
+	fonts := models.Fonts{{Name: " Inter ", Weight: 400, ResourceID: regular.ID}, {Name: "Inter", Weight: 700, ResourceID: bold.ID}}
+	got, err := f.brands.Update(ctx, ana, b.ID, BrandUpdate{Fonts: &fonts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Fonts) != 2 || got.Fonts[0].Name != "Inter" || got.FontFiles[bold.ID].ContentType != "font/ttf" {
+		t.Fatalf("fonts = %+v, files = %+v", got.Fonts, got.FontFiles)
+	}
+	f.wantEvents(t, events.TypeBrandUpdated)
+
+	for _, file := range []uuid.UUID{notes.ID, elsewhere.ID, uuid.New()} {
+		wrong := models.Fonts{{Name: "Inter", Weight: 400, ResourceID: regular.ID}, {Name: "Other", Weight: 400, ResourceID: file}}
+		_, err := f.brands.Update(ctx, ana, b.ID, BrandUpdate{Fonts: &wrong})
+		var fontErr *FontFileError
+		if !errors.As(err, &fontErr) || fontErr.Index != 1 {
+			t.Fatalf("font file %s: err = %v", file, err)
+		}
+	}
+
+	// Deleting a font's file takes the font off the brand.
+	if err := f.resources.Delete(ctx, ana, b.ID, bold.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = f.brands.Get(ctx, ana, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Fonts) != 1 || got.Fonts[0].ResourceID != regular.ID {
+		t.Fatalf("fonts after deleting a file = %+v", got.Fonts)
+	}
+}
+
 func TestCollaborators(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

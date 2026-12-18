@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 
-import { fontStacks, pathData, wrapText, type DesignNode, type Paint, type TextNode } from "@/lib/design/scene";
+import { fontStack, pathData, wrapText, type DesignNode, type Paint, type TextNode } from "@/lib/design/scene";
 
 import { measure } from "./state";
 
@@ -21,7 +21,7 @@ function TextLines({ node }: { node: TextNode }) {
   return (
     <text
       fill={paint(node.fill)}
-      fontFamily={fontStacks[node.fontFamily]}
+      fontFamily={fontStack(node)}
       fontSize={node.fontSize}
       fontWeight={node.fontWeight}
       textAnchor={anchor}

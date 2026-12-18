@@ -52,14 +52,53 @@ func (c *Colors) Scan(src any) error {
 	return json.Unmarshal(raw, c)
 }
 
-// Brand is a brand kit: a name, a logo, a color scheme, a short plain-text
-// description and a long description document.
+// Font is one file of a brand font family. Files with the same name form a
+// family. Weight is 100 to 900, or 0 for a variable font that covers every
+// weight.
+type Font struct {
+	Name       string    `json:"name"`
+	Weight     int       `json:"weight"`
+	ResourceID uuid.UUID `json:"resource_id"`
+}
+
+// Fonts is stored as a jsonb array.
+type Fonts []Font
+
+// Value implements driver.Valuer.
+func (f Fonts) Value() (driver.Value, error) {
+	if f == nil {
+		f = Fonts{}
+	}
+	b, err := json.Marshal(f)
+	return string(b), err
+}
+
+// Scan implements sql.Scanner.
+func (f *Fonts) Scan(src any) error {
+	var raw []byte
+	switch v := src.(type) {
+	case []byte:
+		raw = v
+	case string:
+		raw = []byte(v)
+	case nil:
+		*f = Fonts{}
+		return nil
+	default:
+		return errors.New("fonts: unsupported column type")
+	}
+	return json.Unmarshal(raw, f)
+}
+
+// Brand is a brand kit: a name, a logo, a color scheme, fonts, a short
+// plain-text description and a long description document.
 type Brand struct {
 	ID               uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Name             string
 	ShortDescription string
 	Description      json.RawMessage `gorm:"type:jsonb"`
 	Colors           Colors          `gorm:"type:jsonb"`
+	Fonts            Fonts           `gorm:"type:jsonb"`
 	// LogoKey names the logo file in storage; nil when the brand has no logo.
 	LogoKey         *string
 	LogoContentType *string

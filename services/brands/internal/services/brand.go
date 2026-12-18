@@ -25,6 +25,9 @@ type BrandDetail struct {
 	repositories.BrandRow
 	// Owner is the owner's account, nil until it is copied from auth.
 	Owner *models.User
+	// FontFiles are the library files the brand's fonts use, by ID. A font
+	// whose file was deleted is dropped from Fonts.
+	FontFiles map[uuid.UUID]models.Resource
 }
 
 // BrandUpdate changes only the fields that are set.
@@ -33,6 +36,7 @@ type BrandUpdate struct {
 	ShortDescription *string
 	Description      *json.RawMessage
 	Colors           *models.Colors
+	Fonts            *models.Fonts
 }
 
 // BrandService manages brands, their logos and their stats.
@@ -100,6 +104,9 @@ func (s *BrandService) Get(ctx context.Context, caller Caller, id uuid.UUID) (*B
 		return nil, err
 	}
 	detail := &BrandDetail{BrandRow: *row}
+	if err := s.attachFontFiles(ctx, detail); err != nil {
+		return nil, err
+	}
 	owner, err := s.store.Users.FindByID(ctx, row.OwnerID)
 	switch {
 	case err == nil:
@@ -110,7 +117,55 @@ func (s *BrandService) Get(ctx context.Context, caller Caller, id uuid.UUID) (*B
 	return detail, nil
 }
 
-// Update changes the name, the descriptions or the colors. Editors and owners may.
+// attachFontFiles loads the files of the brand's fonts. A file deleted from
+// the library takes its font entries with it, so the list never points at
+// nothing; the stored list catches up on the next change of the fonts.
+func (s *BrandService) attachFontFiles(ctx context.Context, detail *BrandDetail) error {
+	ids := make([]uuid.UUID, 0, len(detail.Fonts))
+	for _, f := range detail.Fonts {
+		ids = append(ids, f.ResourceID)
+	}
+	files, err := s.store.Resources.FindMany(ctx, detail.ID, ids)
+	if err != nil {
+		return err
+	}
+	detail.FontFiles = make(map[uuid.UUID]models.Resource, len(files))
+	for _, file := range files {
+		detail.FontFiles[file.ID] = file
+	}
+	kept := make(models.Fonts, 0, len(detail.Fonts))
+	for _, f := range detail.Fonts {
+		if file, ok := detail.FontFiles[f.ResourceID]; ok && IsFontType(file.ContentType) {
+			kept = append(kept, f)
+		}
+	}
+	detail.Fonts = kept
+	return nil
+}
+
+// checkFonts makes sure every font names a font file of the brand.
+func checkFonts(ctx context.Context, tx *repositories.Store, brandID uuid.UUID, fonts models.Fonts) error {
+	ids := make([]uuid.UUID, 0, len(fonts))
+	for _, f := range fonts {
+		ids = append(ids, f.ResourceID)
+	}
+	files, err := tx.Resources.FindMany(ctx, brandID, ids)
+	if err != nil {
+		return err
+	}
+	usable := make(map[uuid.UUID]bool, len(files))
+	for _, file := range files {
+		usable[file.ID] = IsFontType(file.ContentType)
+	}
+	for i, f := range fonts {
+		if !usable[f.ResourceID] {
+			return &FontFileError{Index: i}
+		}
+	}
+	return nil
+}
+
+// Update changes the name, the descriptions, the colors or the fonts. Editors and owners may.
 func (s *BrandService) Update(ctx context.Context, caller Caller, id uuid.UUID, in BrandUpdate) (*BrandDetail, error) {
 	err := s.change(ctx, caller, id, models.RoleEditor, func(brand *models.Brand) error {
 		if in.Name != nil {
@@ -128,6 +183,13 @@ func (s *BrandService) Update(ctx context.Context, caller Caller, id uuid.UUID, 
 		}
 		if in.Colors != nil {
 			brand.Colors = normalizeColors(*in.Colors)
+		}
+		if in.Fonts != nil {
+			fonts := normalizeFonts(*in.Fonts)
+			if err := checkFonts(ctx, s.store, id, fonts); err != nil {
+				return err
+			}
+			brand.Fonts = fonts
 		}
 		return nil
 	})
@@ -272,6 +334,7 @@ func sameBrand(a, b *models.Brand) bool {
 		a.ShortDescription == b.ShortDescription &&
 		bytes.Equal(a.Description, b.Description) &&
 		slices.Equal(a.Colors, b.Colors) &&
+		slices.Equal(a.Fonts, b.Fonts) &&
 		equalPtr(a.LogoKey, b.LogoKey)
 }
 
@@ -287,6 +350,15 @@ func normalizeColors(colors models.Colors) models.Colors {
 	out := make(models.Colors, len(colors))
 	for i, c := range colors {
 		out[i] = models.Color{Name: strings.TrimSpace(c.Name), Hex: strings.ToLower(c.Hex)}
+	}
+	return out
+}
+
+// normalizeFonts trims names.
+func normalizeFonts(fonts models.Fonts) models.Fonts {
+	out := make(models.Fonts, len(fonts))
+	for i, f := range fonts {
+		out[i] = models.Font{Name: strings.TrimSpace(f.Name), Weight: f.Weight, ResourceID: f.ResourceID}
 	}
 	return out
 }

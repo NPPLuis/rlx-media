@@ -7,6 +7,7 @@ import { replaceTemplateContent, unpublishTemplate } from "@/app/gallery/actions
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Shell } from "@/components/dashboard/shell";
+import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { DetailsForm, PublishForm } from "@/components/gallery/template-forms";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { buttonVariants } from "@/components/ui/button";
@@ -57,6 +58,7 @@ async function Content({ params }: Pick<PageProps<"/design/[brandId]/[designId]/
   return (
     <div className="flex flex-col gap-10">
       <title>{`Publish ${design.name}, ${brand.name}, rlx media`}</title>
+      <BrandFontFaces brandId={brand.id} fonts={brand.fonts} />
       <header className="flex flex-col gap-6">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">

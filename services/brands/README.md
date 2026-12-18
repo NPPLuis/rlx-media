@@ -26,7 +26,7 @@ Each member of a brand has a role on it:
 | Role | What they can do |
 | --- | --- |
 | `viewer` | See the brand, its files, folders, tags and collaborators, and download files. Leave the brand. |
-| `editor` | Everything a viewer can, and change the name, descriptions, colors and logo, upload, rename, move, tag and delete files, and create, rename, move and delete folders. |
+| `editor` | Everything a viewer can, and change the name, descriptions, colors, fonts and logo, upload, rename, move, tag and delete files, and create, rename, move and delete folders. |
 | `owner` | Everything an editor can, and add, change and remove collaborators and delete the brand. The person who creates a brand is its owner, and the owner cannot be changed or removed. |
 
 An administrator (token role `admin`) acts as the owner of every brand. Someone who is not a member gets `404 brand_not_found`, so they cannot tell whether a brand exists. A member whose role is too low gets `403 forbidden`.
@@ -42,7 +42,7 @@ Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {..
 | `GET` | `/brands` | member | The caller's brands. Query: `q`, `sort`, `page`, `per_page`. |
 | `POST` | `/brands` | member | Create a brand. Body: `name`, optional `short_description` and `colors`. |
 | `GET` | `/brands/:id` | viewer | One brand. |
-| `PATCH` | `/brands/:id` | editor | Change any of `name`, `short_description`, `description`, `colors`. |
+| `PATCH` | `/brands/:id` | editor | Change any of `name`, `short_description`, `description`, `colors`, `fonts`. |
 | `DELETE` | `/brands/:id` | owner | Delete the brand with its files and collaborators. |
 | `GET` | `/brands/:id/logo` | viewer | The logo image. `404 logo_not_found` when the brand has none. |
 | `PUT` | `/brands/:id/logo` | editor | Upload the logo, multipart field `file`. Returns the brand. |
@@ -105,7 +105,7 @@ A brand in a list:
 }
 ```
 
-A single brand adds `description`, `storage_bytes` and `owner` (`id`, `name`, `email`). `role` is the role the caller acts with, so `owner` for an administrator. `collaborator_count` includes the owner.
+A single brand adds `fonts`, `description`, `storage_bytes` and `owner` (`id`, `name`, `email`). Each font has `name`, `weight`, `resource_id` and, from its file, `file_name` and `content_type`; a font whose file was deleted from the library is left out. `role` is the role the caller acts with, so `owner` for an administrator. `collaborator_count` includes the owner.
 
 A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (`null` at the top of the library), `tags` (alphabetical), `uploaded_by` (`id`, `name`), `created_at`, and what FFprobe found (see [Media files](#media-files)): `duration_ms`, `width`, `height`, `has_video`, `has_audio` (each `null` when the file was not probed or the value does not apply) and `has_thumbnail`. A folder has `id`, `name`, `parent_id`, `folder_count` and `resource_count` (what sits directly in it), `created_at` and `updated_at`; a single folder adds `path`, the folders from the top of the library down to and including itself, each with `id` and `name`, for breadcrumbs. A tag in the tag list has `name` and `count`. A collaborator has `user` (`id`, `name`, `email`, `avatar_url`), `role` and `added_at`.
 
@@ -113,6 +113,7 @@ A resource has `id`, `name`, `content_type`, `kind`, `size_bytes`, `folder_id` (
 
 - **Name:** 1 to 100 characters, not blank. Surrounding spaces are trimmed.
 - **Colors:** at most 12. Each has a `name` of 1 to 40 characters and a `hex` of the form `#1a2b3c`. Hex codes are stored lowercase.
+- **Fonts:** at most 24 font files, sent as a whole list like the colors. Each has a family `name` of 1 to 60 characters (trimmed), a `weight` of 100 to 900 in steps of 100, or 0 for a variable font that covers every weight, and the `resource_id` of a TTF, OTF, WOFF or WOFF2 file in the brand's library (`font/ttf`, `font/otf`, `font/woff`, `font/woff2`, judged from the content on upload). Files with the same name, regardless of case, are one family: a family has each weight once, a variable font is the only file of its family, and a file is used once. A file that is not a font of this brand is `422` with a message for `fonts[i].resource_id`. Deleting a font's file from the library takes the font off the brand; the stored list catches up the next time the fonts are saved. The fonts are not part of the brand events.
 - **Short description:** plain text, at most 280 characters, shown under the logo. Optional on create.
 - **Description:** the long description, a [BlockNote](https://www.blocknotejs.org) document, a JSON array of blocks, at most 512 KiB. The service stores it as sent and does not interpret the blocks.
 - **Logo:** PNG, JPEG, WebP or SVG, at most `MAX_LOGO_BYTES`. The type is judged from the content, not the name or the declared type. Otherwise `415 unsupported_file`.
@@ -196,7 +197,7 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted, and media uploads (probed details, thumbnails, refused media, thumbnails deleted with their file and brand, probing the stored files at startup, with a fake in place of FFmpeg) need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of brands, access per role, collaborators, files and logos on disk, listings, stats, folders (nesting, cycles, deleting only when empty), renaming, moving and tagging files, the library filters, the outbox, the account events (a redelivered event ID is ignored) and the cascade when an account is deleted, brand fonts (font files only, from the same brand, dropped with their file), and media uploads (probed details, thumbnails, refused media, thumbnails deleted with their file and brand, probing the stored files at startup, with a fake in place of FFmpeg) need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db

@@ -1,6 +1,7 @@
 // Client for the brands service. Like the auth client, it is only used on the
 // web server; the browser never calls the service.
 
+import type { BrandFont } from "@/lib/brands/fonts";
 import { serviceFile, serviceRequest, type RequestOptions, type Result } from "@/lib/http";
 
 export const BRANDS_SERVICE_URL = process.env.BRANDS_SERVICE_URL ?? "http://localhost:8082";
@@ -29,6 +30,8 @@ export type BrandSummary = {
 };
 
 export type Brand = BrandSummary & {
+  /** Font files from the library; files with the same name form a family. */
+  fonts: BrandFont[];
   /** BlockNote blocks. */
   description: unknown[];
   storage_bytes: number;
