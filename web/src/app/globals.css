@@ -126,6 +126,8 @@
   }
   html {
     @apply font-sans;
+    /* Keeps the centered column in place between pages with and without a scrollbar. */
+    scrollbar-gutter: stable;
   }
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { BlockNoteSchema, defaultBlockSpecs, type PartialBlock } from "@blocknote/core";
+import { SideMenuExtension } from "@blocknote/core/extensions";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
@@ -25,7 +26,7 @@ const statusText: Record<Status, string> = {
   failed: "Could not save. Your next change will try again",
 };
 
-/** A document-style editor for the brand description. Saves a second after the last change. */
+/** A document-style editor for the brand description. Saves a second after the last change, or when the member leaves. */
 export default function DescriptionEditor({
   brandId,
   initial,
@@ -42,8 +43,46 @@ export default function DescriptionEditor({
   const [status, setStatus] = useState<Status>("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
+  // The newest document that is not on its way to the server yet.
+  const unsaved = useRef<unknown[]>(undefined);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const save = useCallback(async () => {
+    clearTimeout(timer.current);
+    const blocks = unsaved.current;
+    if (!blocks) return;
+    unsaved.current = undefined;
+    const run = ++latest.current;
+    const ok = await saveDescription(brandId, blocks).then(
+      (result) => result.ok,
+      () => false,
+    );
+    // A newer change or save decides what happens next.
+    if (run !== latest.current || unsaved.current) return;
+    if (!ok) unsaved.current = blocks;
+    setStatus(ok ? "saved" : "failed");
+  }, [brandId]);
+
+  // Going to another page must not drop what was typed in the last second.
+  useEffect(() => () => void save(), [save]);
+
+  // Closing or reloading the tab would cut the save off, so ask first.
+  useEffect(() => {
+    if (status !== "saving" && status !== "failed") return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [status]);
+
+  // BlockNote keeps the block as it was when its menu opened, so the check in
+  // the Colors menu would stay on the old color until the menu is reopened.
+  function refreshOpenMenu() {
+    const menu = editor.getExtension(SideMenuExtension);
+    if (!menu?.menuFrozen) return;
+    menu.store.setState((state) => {
+      const block = state && editor.getBlock(state.block.id);
+      return block ? { ...state, block } : state;
+    });
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -63,13 +102,11 @@ export default function DescriptionEditor({
           }
           onChange={() => {
             if (!editable) return;
-            clearTimeout(timer.current);
+            refreshOpenMenu();
+            unsaved.current = editor.document;
             setStatus("saving");
-            timer.current = setTimeout(async () => {
-              const run = ++latest.current;
-              const { ok } = await saveDescription(brandId, editor.document);
-              if (run === latest.current) setStatus(ok ? "saved" : "failed");
-            }, 1000);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => void save(), 1000);
           }}
         />
       </div>
