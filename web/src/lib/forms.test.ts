@@ -11,6 +11,9 @@ describe("isEmail", () => {
     ["missing@tld", false],
     ["two@@example.com", false],
     ["space in@example.com", false],
+    ["ana.pop+news@mail.example.co.uk", true],
+    ["ana@", false],
+    ["@example.com", false],
     ["", false],
   ];
   for (const [value, want] of cases) {
