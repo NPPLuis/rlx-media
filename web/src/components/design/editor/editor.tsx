@@ -393,10 +393,11 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   // Save a moment after the last change.
   useEffect(() => {
     if (readOnly || blocked) return;
-    if (scene === saved.current.scene && name === saved.current.name) return;
-    setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
+    // Undo can lead back to what is saved; flushing then just says so.
+    const changed = scene !== saved.current.scene || name !== saved.current.name;
+    if (changed) setSave((s) => (s.status === "saving" ? s : { status: "unsaved" }));
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), SAVE_DELAY);
+    timer.current = setTimeout(() => void flush(), changed ? SAVE_DELAY : 0);
     return () => clearTimeout(timer.current);
   }, [scene, name, flush, readOnly, blocked, retry]);
 
