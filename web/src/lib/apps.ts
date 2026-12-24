@@ -26,4 +26,10 @@ export const apps: BrandApp[] = [
     description: "Images, video clips and voice from a prompt in the brand's look, subtitles for its videos and sound, and cutouts of its images",
     href: (brandId) => `/ai/${brandId}`,
   },
+  {
+    id: "loyalty",
+    name: "Loyalty",
+    description: "A stamp card in the brand's look, with a reward for customers who fill it",
+    href: (brandId) => `/loyalty/${brandId}`,
+  },
 ];

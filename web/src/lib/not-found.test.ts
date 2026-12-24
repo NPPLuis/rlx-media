@@ -21,6 +21,8 @@ describe("hasMalformedId", () => {
     [`/design/${ID}/${ID}/history`, false],
     [`/video/${ID}/${ID}/exports`, false],
     [`/video/${ID}/bad/exports`, true],
+    [`/loyalty/${ID}/edit`, false],
+    ["/loyalty/bad/edit", true],
     ["/dashboard", false],
     ["/dashboard/account", false],
     ["/dashboard/brands", false],
@@ -28,6 +30,8 @@ describe("hasMalformedId", () => {
     [`/dashboard/brands/${ID}/files/${ID}`, false],
     ["/dashboard/ai/jobs/x/file", true],
     ["/dashboard/video/exports/x/file", true],
+    ["/dashboard/loyalty/x/preview", true],
+    [`/dashboard/loyalty/${ID}/pictures/logo.png`, false],
     ["/dashboard/brands/%E0%A4%A", true],
     ["/login", false],
   ];

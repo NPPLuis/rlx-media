@@ -14,7 +14,7 @@ import { hasMalformedId, publicLookup } from "@/lib/not-found";
 // status is sent before they know the thing is missing.
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*", "/design/:path*", "/video/:path*", "/ai/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
+  matcher: ["/", "/dashboard/:path*", "/design/:path*", "/video/:path*", "/ai/:path*", "/loyalty/:path*", "/u/:path*", "/gallery", "/gallery/:path*", "/login", "/register"],
 };
 
 export async function proxy(request: NextRequest) {

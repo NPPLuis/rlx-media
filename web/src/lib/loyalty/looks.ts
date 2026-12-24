@@ -30,6 +30,12 @@ export function looks(brandColors: BrandColor[], onStamp: string[] = []): Look[]
 export const readableOn = (color: string) =>
   checkContrast(WHITE, 1, color).ratio >= checkContrast(BLACK, 1, color).ratio ? WHITE : BLACK;
 
+/** The color of an icon on a stamp: the card's own, as if it was cut out, or else black or white. The service picks it the same way. */
+export const iconOn = ({ stamp, background }: CardColors) => {
+  if (checkContrast(background, STAMP_CONTRAST, stamp).enough) return background;
+  return checkContrast("#000000", 1, stamp).ratio > checkContrast(WHITE, 1, stamp).ratio ? "#000000" : WHITE;
+};
+
 /**
  * What goes behind a logo with see-through parts: the card's own color when
  * most of the logo shows on it, or else the stamp color, white or black.

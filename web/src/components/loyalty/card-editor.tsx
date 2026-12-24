@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, PlusIcon, XIcon } from "lucide-react";
 
+import type { SaveResult } from "@/app/loyalty/actions";
 import { PageSection } from "@/components/brands/page-section";
 import { TextField } from "@/components/forms/text-field";
 import {
@@ -14,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { BrandColor } from "@/lib/brands/api";
 import type { BrandFont } from "@/lib/brands/fonts";
-import type { FormState } from "@/lib/forms";
+import { UNREACHABLE, type FormState } from "@/lib/forms";
 import {
   MAX_DAILY,
   MAX_LINKS,
@@ -35,6 +37,7 @@ import {
   inLocale,
   limits,
   newCard,
+  pictureKinds,
   type Card,
   type CardColors,
   type CardStyle,
@@ -47,7 +50,7 @@ import { behindLogo, looks } from "@/lib/loyalty/looks";
 import { cn } from "@/lib/utils";
 
 import { BlobImage } from "./blob-image";
-import { AppleCard, GoogleCard, WebCard } from "./card-previews";
+import { AppleCard, GoogleCard, WebPreview } from "./card-previews";
 import { DesignPicker, DesignPicture } from "./design-picker";
 import { Choice, ColorField, PictureField, Slider } from "./fields";
 import { bandColors, readPicture, type Picture, type Pictures } from "./pictures";
@@ -58,21 +61,22 @@ export type CardEditorProps = {
   brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[]; fonts: BrandFont[] };
   /** The saved card, or null for the brand's first. */
   saved: Card | null;
+  /** The version of the saved card, 0 for none. */
+  version: number;
   /** Where the saved card's pictures load from. */
   savedPictures: Record<PictureKind, string | null>;
   /** The design behind the stamps as it is now, or null when there is none or it was deleted. */
   design: { id: string; name: string; version: number } | null;
   /** How many customers have the card, and how many of them are part of the way through a round. */
   customers: { cards: number; inRound: number };
-  /** Saves the card with the pictures that changed since the last save, each under its kind: a PNG, or empty text for one taken away. */
-  save: (card: Card, pictures: FormData) => Promise<FormState>;
+  /** Saves the card with the pictures that changed since the given version, each under its kind: a PNG, or empty text for one taken away. */
+  save: (version: number, card: Card, pictures: FormData) => Promise<SaveResult>;
 };
 
-const kinds: PictureKind[] = ["logo", "stamp", "empty", "background"];
 const none: Pictures = { logo: null, stamp: null, empty: null, background: null };
 
 const views = {
-  web: { label: "Web", card: WebCard, note: "The page customers open without an app. All of it follows your choices" },
+  web: { label: "Web", card: WebPreview, note: "The page customers open without an app. All of it follows your choices" },
   google: { label: "Google", card: GoogleCard, note: "Google Wallet picks the font, the text color and where things go" },
   apple: { label: "Apple", card: AppleCard, note: "Apple Wallet picks the font and where things go. An Apple Watch leaves the stamps out" },
 };
@@ -98,15 +102,15 @@ const load = async (url: string) => {
 };
 
 /** The look, the rules and the texts of a loyalty card, next to the card as customers get it. Changes stay here until Save. */
-export function CardEditor({ brand, saved, savedPictures, design, customers, save }: CardEditorProps) {
+export function CardEditor({ brand, saved, version, savedPictures, design, customers, save }: CardEditorProps) {
   const [draft, setCard] = useState<Card>(() => saved ?? newCard(brand));
   const [pictures, setPictures] = useState<Pictures>(none);
   // The color behind the logo follows the logo and the colors, once the logo is here.
   const { logo } = pictures;
   const logoBackground = !logo ? draft.style.logoBackground : logo.cutout.length > 0 ? behindLogo(logo.cutout, draft.style.colors) : draft.style.colors.background;
   const card = useMemo<Card>(() => ({ ...draft, style: { ...draft.style, logoBackground } }), [draft, logoBackground]);
-  // What the last save holds.
-  const [kept, setKept] = useState(() => ({ card: saved && JSON.stringify(saved), pictures: none }));
+  // What the service has.
+  const [kept, setKept] = useState({ version, card: saved, pictures: none });
 
   const set = (patch: Partial<Card>) => setCard((c) => ({ ...c, ...patch }));
   const setStyle = (patch: Partial<CardStyle>) => setCard((c) => ({ ...c, style: { ...c.style, ...patch } }));
@@ -145,7 +149,7 @@ export function CardEditor({ brand, saved, savedPictures, design, customers, sav
     if (opened.current) return;
     opened.current = true;
     if (!saved && brand.has_logo) void takeBrandLogo();
-    for (const kind of saved ? kinds : []) {
+    for (const kind of pictureKinds) {
       const url = savedPictures[kind];
       if (url) {
         load(url)
@@ -202,7 +206,7 @@ export function CardEditor({ brand, saved, savedPictures, design, customers, sav
   const [view, setView] = useState<View>("web");
   const [stamps, setStamps] = useState(5);
   const shown = Math.min(stamps, card.stampsRequired);
-  const band = useBand(brand.id, card, pictures, shown, view === "google" ? "google" : "apple");
+  const band = useBand(brand.id, card, pictures, kept.pictures, shown, view === "google" ? "google" : "apple");
   const Preview = views[view].card;
 
   // Saving --------------------------------------------------------------------------
@@ -215,9 +219,9 @@ export function CardEditor({ brand, saved, savedPictures, design, customers, sav
   const found = checkCard(card, { logo: !!pictures.logo, stamp: !!pictures.stamp, empty: !!pictures.empty, background: !!pictures.background });
   // Problems show after the first try, and each goes away once it is fixed. What the service refused stays until the next try.
   const problems: Record<string, string> = { ...(tried && found), ...refused.fields };
-  const changed = kinds.filter((kind) => pictures[kind] !== kept.pictures[kind]);
-  const dirty = JSON.stringify(card) !== kept.card || changed.length > 0;
-  const roundChanged = saved !== null && (saved.stampsRequired !== card.stampsRequired || saved.reward !== card.reward);
+  const changed = pictureKinds.filter((kind) => pictures[kind] !== kept.pictures[kind]);
+  const dirty = JSON.stringify(card) !== JSON.stringify(kept.card) || changed.length > 0;
+  const roundChanged = kept.card !== null && (kept.card.stampsRequired !== card.stampsRequired || kept.card.reward !== card.reward);
 
   const send = () =>
     start(async () => {
@@ -227,13 +231,18 @@ export function CardEditor({ brand, saved, savedPictures, design, customers, sav
         if (picture) form.set(kind, picture.png, `${kind}.png`);
         else form.set(kind, "");
       }
-      const result = await save(card, form);
+      // Without a connection the action throws, and nobody should lose their work to that.
+      const result = await save(kept.version, card, form).catch(() => null);
       setConfirming(false);
-      setRefused(result.done ? {} : result);
-      if (!result.done) return;
-      // What was changed while this save was on its way is still to be saved.
-      setKept({ card: JSON.stringify(card), pictures });
-      setTried(false);
+      setRefused(!result ? { message: UNREACHABLE } : result.done ? {} : { message: result.message, fields: result.fields });
+      if (!result) return;
+      // Only a part may have been saved. And what was changed while this save was on its way is still to be saved.
+      setKept((k) => ({
+        version: result.version,
+        card: result.card ? card : k.card,
+        pictures: { ...k.pictures, ...Object.fromEntries(result.pictures.map((kind) => [kind, pictures[kind]])) },
+      }));
+      if (result.done) setTried(false);
     });
 
   const submit = () => {
@@ -807,9 +816,16 @@ export function CardEditor({ brand, saved, savedPictures, design, customers, sav
           <p aria-live="polite" className={cn("text-sm text-muted-foreground", (refused.message || loadFailed || Object.keys(problems).length > 0) && "text-destructive")}>
             {status}
           </p>
-          <Button type="submit" disabled={pending || !dirty || loadFailed} aria-busy={pending}>
-            Save card
-          </Button>
+          <div className="flex gap-2">
+            {kept.card && !dirty && (
+              <Link href={`/loyalty/${brand.id}`} className={buttonVariants({ variant: "outline" })}>
+                Done
+              </Link>
+            )}
+            <Button type="submit" disabled={pending || !dirty || loadFailed} aria-busy={pending}>
+              Save card
+            </Button>
+          </div>
         </div>
       </form>
 

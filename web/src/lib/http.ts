@@ -21,13 +21,14 @@ export type RequestOptions = {
   /** JSON-encoded unless it is FormData, which is sent as multipart. */
   body?: unknown;
   token?: string;
+  headers?: Record<string, string>;
 };
 
 export async function serviceRequest<T>(
   baseUrl: string,
   service: string,
   path: string,
-  { method = "GET", body, token }: RequestOptions = {},
+  { method = "GET", body, token, headers }: RequestOptions = {},
 ): Promise<Result<T>> {
   const multipart = body instanceof FormData;
   let response: Response;
@@ -36,6 +37,7 @@ export async function serviceRequest<T>(
       method,
       cache: "no-store",
       headers: {
+        ...headers,
         ...(body !== undefined && !multipart && { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },

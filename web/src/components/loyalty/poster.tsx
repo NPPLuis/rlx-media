@@ -11,39 +11,34 @@ import { POSTER, posterSvg } from "@/lib/loyalty/poster";
 import "@/components/design/editor/design.css";
 
 import { BlobImage } from "./blob-image";
-import type { Picture } from "./pictures";
+import { readPicture } from "./pictures";
 
 /** A4 at 300 dots per inch. */
 const PRINT_SCALE = 2480 / POSTER.width;
 
-/** The poster for the counter or the window, to look at, download and print. */
-export function Poster({ card, brandName, logo, address }: { card: Card; brandName: string; logo: Picture | null; address: string }) {
+/**
+ * The poster for the counter or the window, to look at, download and print.
+ * `logo` is where the card's logo loads from, null for a card without one, and
+ * `address` is what the QR code opens.
+ */
+export function Poster({ card, brandName, logo, address }: { card: Card; brandName: string; logo: string | null; address: string }) {
   const [poster, setPoster] = useState<{ svg: string; image: Blob } | null>(null);
   const [problem, setProblem] = useState<string>();
   const [working, setWorking] = useState(false);
-  const png = logo?.png;
-  const framed = (logo?.cutout.length ?? 0) > 0;
 
   useEffect(() => {
     let live = true;
-    const draw = async () => {
-      const picture = png && URL.createObjectURL(png);
-      try {
-        // The lines are measured, so the font has to be there first.
-        const [font, url] = await Promise.all([toDataUrl(FONT_URL), picture ? toDataUrl(picture) : null, document.fonts.load('600 16px "Geist Design"')]);
-        const svg = posterSvg({ card, brandName, address, logo: url ? { url, framed } : null, font, measure });
-        if (live) setPoster({ svg, image: new Blob([svg], { type: "image/svg+xml" }) });
-      } catch {
-        if (live) setProblem("The poster could not be made. Reload the page to try again");
-      } finally {
-        if (picture) URL.revokeObjectURL(picture);
-      }
-    };
-    void draw();
+    // The lines are measured, so the font has to be there first.
+    Promise.all([toDataUrl(FONT_URL), logo ? embedLogo(logo) : null, document.fonts.load('600 16px "Geist Design"')])
+      .then(([font, drawn]) => posterSvg({ card, brandName, address, logo: drawn, font, measure }))
+      .then(
+        (svg) => live && setPoster({ svg, image: new Blob([svg], { type: "image/svg+xml" }) }),
+        () => live && setProblem("The poster could not be made. Reload the page to try again"),
+      );
     return () => {
       live = false;
     };
-  }, [card, brandName, address, png, framed]);
+  }, [card, brandName, address, logo]);
 
   const name = (extension: string) => fileName(`${brandName} poster`, extension);
   const savePng = async () => {
@@ -88,6 +83,19 @@ export function Poster({ card, brandName, logo, address }: { card: Card; brandNa
       </div>
     </div>
   );
+}
+
+/** The logo as a data URL, and whether it is a cut-out that needs a color behind it. */
+async function embedLogo(address: string) {
+  const response = await fetch(address);
+  if (!response.ok) throw new Error(`The logo answered ${response.status}`);
+  const { png, cutout } = await readPicture(await response.blob(), "logo");
+  const url = URL.createObjectURL(png);
+  try {
+    return { url: await toDataUrl(url), framed: cutout.length > 0 };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /** Prints the poster alone, on one A4 page, from a frame that holds nothing else. */

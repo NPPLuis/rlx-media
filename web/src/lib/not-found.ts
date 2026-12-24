@@ -12,9 +12,11 @@ const idSegments: { prefix: string[]; ids: number }[] = [
   { prefix: ["ai"], ids: 1 },
   { prefix: ["design"], ids: 2 },
   { prefix: ["video"], ids: 2 },
+  { prefix: ["loyalty"], ids: 1 },
   { prefix: ["dashboard", "brands"], ids: 1 },
   { prefix: ["dashboard", "ai", "jobs"], ids: 1 },
   { prefix: ["dashboard", "video", "exports"], ids: 1 },
+  { prefix: ["dashboard", "loyalty"], ids: 1 },
 ];
 
 function segments(pathname: string) {

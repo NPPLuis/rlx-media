@@ -62,16 +62,17 @@ export type Card = {
 };
 
 /** The pictures a card can have of its own. */
-export type PictureKind = "logo" | "stamp" | "empty" | "background";
+export const pictureKinds = ["logo", "stamp", "empty", "background"] as const;
+export type PictureKind = (typeof pictureKinds)[number];
 
 export const MIN_STAMPS = 3;
 export const MAX_STAMPS = 12;
 export const MAX_DAILY = 10;
-export const MIN_SIZE = 40;
+export const MIN_SIZE = 50;
 export const MAX_LINKS = 5;
 
-/** The most characters a text may have. */
-export const limits = { displayName: 60, name: 60, reward: 80, label: 20, earned: 80, terms: 2000, contact: 200, linkLabel: 40, url: 500 };
+/** The most characters a text may have, kept in step with the loyalty service. */
+export const limits = { displayName: 60, name: 60, reward: 80, label: 20, earned: 120, terms: 2000, contact: 300, linkLabel: 40, url: 500 };
 /** Where Google Wallet may cut a text short on a small phone, from its API reference. */
 export const googleLimits = { displayName: 20, name: 20, label: 9 };
 
@@ -134,6 +135,16 @@ export function inLocale(card: Card, locale: Locale): Card {
   };
 }
 
+/**
+ * The two lines under the stamps of a card: how far the round is and what it
+ * earns, or that a reward waits when the round has not started again. `rewards`
+ * are the ones earned and not used yet.
+ */
+export function cardWords(card: Pick<Card, "locale" | "reward" | "stampsRequired"> & { texts: Pick<CardTexts, "earned"> }, stamps: number, rewards: string[]) {
+  if (rewards.length > 0 && stamps % card.stampsRequired === 0) return { headline: card.texts.earned, detail: rewards[0] };
+  return { headline: `${stamps} ${card.locale === "ro" ? "din" : "of"} ${card.stampsRequired}`, detail: card.reward };
+}
+
 const HEX = /^#[0-9a-f]{6}$/;
 
 /** The problems that keep a card from being saved, by field. */
@@ -174,14 +185,14 @@ export function checkCard(card: Card, pictures: Record<PictureKind, boolean>): R
   if (texts.links.length > MAX_LINKS) problems["texts.links"] = `A card can have at most ${MAX_LINKS} links`;
   texts.links.forEach((link, i) => {
     text(`texts.links.${i}`, "a name for the link", link.label, limits.linkLabel);
-    if (!problems[`texts.links.${i}`] && !isWebAddress(link.url)) problems[`texts.links.${i}`] = "Enter an address that starts with https://";
+    if (!problems[`texts.links.${i}`] && !isWebAddress(link.url)) problems[`texts.links.${i}`] = "Enter an address that starts with http:// or https://";
   });
   return problems;
 }
 
 function isWebAddress(value: string) {
   try {
-    return new URL(value.trim()).protocol === "https:" && value.trim().length <= limits.url;
+    return ["http:", "https:"].includes(new URL(value.trim()).protocol) && value.trim().length <= limits.url;
   } catch {
     return false;
   }

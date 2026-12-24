@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { QrCodeIcon } from "lucide-react";
 
-import { initials } from "@/lib/initials";
-import type { Card } from "@/lib/loyalty/card";
-import { readableOn } from "@/lib/loyalty/looks";
+import { cardWords, type Card, type StampIcon } from "@/lib/loyalty/card";
+import { iconOn, readableOn } from "@/lib/loyalty/looks";
 import { cn } from "@/lib/utils";
 
 import { BlobImage } from "./blob-image";
 import type { Picture } from "./pictures";
+import { stampIcons } from "./stamp-icon";
+import { WebCard } from "./web-card";
 
 export type PreviewProps = {
   card: Card;
@@ -21,34 +22,37 @@ export type PreviewProps = {
 
 // A customer who does not exist, the same in every preview.
 const CUSTOMER = "Ana";
-const CODE = "K7MP3XQA";
-const words = {
-  ro: { name: "Nume", of: "din" },
-  en: { name: "Name", of: "of" },
-};
+const CODE = "K7MP 3XQA";
+const words = { ro: { name: "Nume" }, en: { name: "Name" } };
 
 const sheet = "w-[300px] shrink-0 overflow-hidden text-left";
 
 /**
- * The logo in a frame. A cut-out logo sits inside it on the color picked for
- * it, or on the card itself when it shows there; any other fills the frame.
+ * The logo as the service draws it. A cut-out logo sits inside a frame on the
+ * color picked for it, or on the card itself when it shows there; any other
+ * fills the frame. A brand without a logo gets the icon of its stamps.
  */
-function Logo({ card, logo, name, className, round = false }: { card: Card; logo: Picture | null; name: string; className: string; round?: boolean }) {
+function Logo({ card, logo, className, round = false }: { card: Card; logo: Picture | null; className: string; round?: boolean }) {
+  const { colors, icon, logoBackground } = card.style;
   if (!logo) {
+    const Icon = stampIcons[icon as StampIcon]?.icon ?? stampIcons.star.icon;
     return (
-      <span className={cn("flex items-center justify-center overflow-hidden bg-current/15 text-sm font-medium", className)}>
-        <span>{initials(name)}</span>
+      <span className={cn("flex aspect-square shrink-0 items-center justify-center", className)} style={{ backgroundColor: colors.stamp, color: iconOn(colors) }}>
+        <Icon className="size-[62%]" />
       </span>
     );
   }
-  const { logoBackground, colors } = card.style;
-  const framed = logo.cutout.length > 0 && logoBackground !== colors.background;
+  const cutout = logo.cutout.length > 0;
+  if (cutout && !round && logoBackground === colors.background) {
+    return (
+      <span className={cn("shrink-0", className)}>
+        <BlobImage blob={logo.png} className="h-full w-auto max-w-28 object-contain object-left" />
+      </span>
+    );
+  }
   return (
-    <span className={cn("flex items-center justify-center overflow-hidden", className)} style={{ backgroundColor: framed ? logoBackground : undefined }}>
-      <BlobImage
-        blob={logo.png}
-        className={cn(logo.cutout.length === 0 && round ? "size-full object-cover" : framed || round ? "size-[66%] object-contain" : "size-full object-contain")}
-      />
+    <span className={cn("flex aspect-square shrink-0 items-center justify-center overflow-hidden", className)} style={{ backgroundColor: cutout ? logoBackground : undefined }}>
+      <BlobImage blob={logo.png} className={cutout ? "size-[62%] object-contain" : "size-full object-cover"} />
     </span>
   );
 }
@@ -76,39 +80,20 @@ function Value({ label, value, labelColor, end = false }: { label: string; value
 const count = (card: Card, stamps: number) => `${stamps}/${card.stampsRequired}`;
 const rewards = (card: Card, stamps: number) => (stamps >= card.stampsRequired ? "1" : "0");
 
-/**
- * The card's own page. The same pieces make the page customers open, so the
- * brand decides everything on it.
- */
-export function WebCard({ card, name, logo, stamps, band }: PreviewProps) {
-  const { background, text, label } = card.style.colors;
-  const full = stamps >= card.stampsRequired;
+/** The card's own page, the only one that follows every choice. */
+export function WebPreview({ card, name, logo, stamps, band }: PreviewProps) {
   return (
-    <div className={cn(sheet, "rounded-3xl")} style={{ backgroundColor: background, color: text }}>
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <Logo card={card} logo={logo} name={name} className="size-10 shrink-0 rounded-lg" />
-        <div className="min-w-0">
-          <p className="truncate text-sm" style={{ color: label }}>
-            {name}
-          </p>
-          <p className="truncate font-medium">{card.name}</p>
-        </div>
-      </div>
-      {band}
-      <div className="flex flex-col items-center gap-4 px-5 pt-4 pb-6 text-center">
-        <div>
-          <p className="font-medium tabular-nums">
-            {full ? card.texts.earned : `${stamps} ${words[card.locale].of} ${card.stampsRequired}`}
-          </p>
-          <p className="text-sm" style={{ color: label }}>
-            {card.reward}
-          </p>
-        </div>
-        <Code />
-        <p className="font-mono text-xs" style={{ color: label }}>
-          {CODE}
-        </p>
-      </div>
+    <div className="w-[300px] shrink-0">
+      <WebCard
+        colors={card.style.colors}
+        brand={name}
+        name={card.name}
+        logo={<Logo card={card} logo={logo} className="h-10 rounded-lg" />}
+        band={band}
+        {...cardWords(card, stamps, stamps >= card.stampsRequired ? [card.reward] : [])}
+        code={<Code />}
+        written={CODE}
+      />
     </div>
   );
 }
@@ -120,7 +105,7 @@ export function GoogleCard({ card, name, logo, stamps, band }: PreviewProps) {
   return (
     <div className={cn(sheet, "rounded-[28px]")} style={color}>
       <div className="relative z-10 flex flex-col items-center rounded-b-[18px] px-5 pt-6 pb-4 text-center" style={color}>
-        <Logo card={card} logo={logo} name={name} className="size-16 rounded-full" round />
+        <Logo card={card} logo={logo} className="h-16 rounded-full" round />
         <p className="mt-3 w-full truncate text-sm">{name}</p>
         <p className="line-clamp-2 w-full text-xl leading-tight">{card.name}</p>
         <Code className="mt-4" />
@@ -145,7 +130,7 @@ export function AppleCard({ card, name, logo, stamps, band }: PreviewProps) {
     <div className={cn(sheet, "rounded-xl")} style={{ backgroundColor: background, color: text }}>
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <span className="flex min-w-0 items-center gap-2">
-          <Logo card={card} logo={logo} name={name} className="size-8 shrink-0 rounded-sm" />
+          <Logo card={card} logo={logo} className="h-8 rounded-sm" />
           <span className="truncate text-sm font-medium">{name}</span>
         </span>
         <Value label={card.texts.stamps} value={count(card, stamps)} labelColor={label} end />

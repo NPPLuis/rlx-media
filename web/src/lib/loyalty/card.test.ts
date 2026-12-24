@@ -62,7 +62,7 @@ describe("checkCard", () => {
     { name: "stamps too small", card: change((c) => (c.style.size = 10)), want: ["size"] },
     { name: "an unknown icon", card: change((c) => Object.assign(c.style, { stamp: "icon", icon: "rocket" })), want: ["stamp"] },
     { name: "missing pictures", card: change((c) => Object.assign(c.style, { stamp: "picture", empty: "picture", background: "design" })), want: ["stamp", "empty", "background"] },
-    { name: "a link that is not secure", card: change((c) => (c.texts.links = [{ label: "Meniu", url: "http://example.com" }])), want: ["texts.links.0"] },
+    { name: "a link to a site without https", card: change((c) => (c.texts.links = [{ label: "Meniu", url: "http://example.com" }])), want: [] },
     { name: "a script for a link", card: change((c) => (c.texts.links = [{ label: "Meniu", url: "javascript:alert(1)" }])), want: ["texts.links.0"] },
     { name: "a good link", card: change((c) => (c.texts.links = [{ label: "Meniu", url: "https://example.com/meniu" }])), want: [] },
     { name: "too many links", card: change((c) => (c.texts.links = Array(MAX_LINKS + 1).fill({ label: "Meniu", url: "https://example.com" }))), want: ["texts.links"] },
