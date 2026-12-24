@@ -17,7 +17,7 @@ export default function NotFound() {
         <Empty className="py-24">
           <EmptyHeader>
             <EmptyMedia><SearchIcon /></EmptyMedia>
-            <EmptyTitle>There is no page at this address</EmptyTitle>
+            <EmptyTitle level={1}>There is no page at this address</EmptyTitle>
             <EmptyDescription>The link is wrong, or the page was moved</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

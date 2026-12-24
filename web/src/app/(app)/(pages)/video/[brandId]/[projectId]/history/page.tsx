@@ -140,7 +140,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
             ) : (
               <p className="text-sm text-muted-foreground">
                 This version is no longer in the history.{" "}
-                <Link href={`${editor}/history`} className="text-link underline-offset-4 hover:underline">
+                <Link href={`${editor}/history`} className="link">
                   Show the newest
                 </Link>
               </p>

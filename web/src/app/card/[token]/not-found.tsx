@@ -10,11 +10,11 @@ export default function CardNotFound() {
         <EmptyMedia>
           <StampIcon />
         </EmptyMedia>
-        <EmptyTitle role="heading" aria-level={1}>Cardul acesta nu mai există</EmptyTitle>
+        <EmptyTitle level={1}>Cardul acesta nu mai există</EmptyTitle>
         <EmptyDescription>A fost șters. Poți lua altul scanând din nou afișul</EmptyDescription>
       </EmptyHeader>
       <EmptyHeader>
-        <EmptyTitle role="heading" aria-level={1}>This card no longer exists</EmptyTitle>
+        <EmptyTitle level={1}>This card no longer exists</EmptyTitle>
         <EmptyDescription>It was deleted. You can get another by scanning the poster again</EmptyDescription>
       </EmptyHeader>
     </Empty>

@@ -12,7 +12,7 @@ export default function RegisterPage() {
         <h1 className="text-4xl font-semibold">Create an account</h1>
         <p className="mt-3 text-muted-foreground">
           Already have one?{" "}
-          <Link href="/login" className="text-link underline-offset-4 hover:underline">
+          <Link href="/login" className="link">
             Sign in
           </Link>
         </p>

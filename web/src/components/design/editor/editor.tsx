@@ -504,6 +504,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   );
   const layers = <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />;
   const toolButton = "rounded-xl pointer-coarse:size-11";
+  const zoom = `${Math.round(viewport.zoom * 100)}%`;
 
   return (
     <div className="flex h-dvh flex-col bg-card">
@@ -545,7 +546,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
               aria-label="Layers and properties"
               title="Layers and properties"
               aria-pressed={panels}
-              aria-controls={sheet}
+              aria-controls={panels ? sheet : undefined}
               onClick={() => {
                 setPanels((open) => !open);
                 setAssistant(false);
@@ -594,7 +595,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
       </EditorBar>
 
       <div className="flex min-h-0 flex-1 gap-3 lg:px-3 lg:pb-3">
-        <div className="relative min-w-0 flex-1">
+        <main className="relative min-w-0 flex-1">
           <div ref={stage} className="absolute inset-0 overflow-hidden">
             <Canvas
               history={history}
@@ -642,14 +643,14 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => step(-1)} className={toolButton}>
               <MinusIcon />
             </Button>
-            <Button variant="ghost" className="w-13 rounded-xl px-0 text-xs tabular-nums" aria-label="Fit the artboard to the window" title="Fit (⌘0)" onClick={fit}>
-              {Math.round(viewport.zoom * 100)}%
+            <Button variant="ghost" className="w-13 rounded-xl px-0 text-xs tabular-nums" aria-label={`${zoom}, fit the artboard to the window`} title="Fit (⌘0)" onClick={fit}>
+              {zoom}
             </Button>
             <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => step(1)} className={toolButton}>
               <PlusIcon />
             </Button>
           </div>
-        </div>
+        </main>
 
         <div className={cn("hidden w-72 shrink-0 flex-col gap-3 lg:flex", assistant && "lg:hidden 2xl:flex")}>
           <aside aria-label="Properties" className="panel min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">

@@ -54,9 +54,11 @@ function EmptyMedia({
   )
 }
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
+/** A heading of its own: `level` 1 where this is all that the page shows, and 2 under the title of a page. */
+function EmptyTitle({ className, level = 2, ...props }: React.ComponentProps<"h2"> & { level?: 1 | 2 }) {
+  const Heading = level === 1 ? "h1" : "h2"
   return (
-    <div
+    <Heading
       data-slot="empty-title"
       className={cn(
         "text-2xl font-semibold",
@@ -72,7 +74,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
     <div
       data-slot="empty-description"
       className={cn(
-        "text-base text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a]:text-link",
+        "text-base text-muted-foreground [&>a]:link",
         className
       )}
       {...props}

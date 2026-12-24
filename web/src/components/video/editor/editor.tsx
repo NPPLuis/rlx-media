@@ -656,7 +656,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
       </EditorBar>
 
       <div className="contents lg:order-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-3 lg:px-3">
-        <div className="sticky top-0 z-30 order-1 h-[36dvh] min-h-40 shrink-0 bg-card px-4 pb-4 lg:static lg:h-auto lg:min-w-0 lg:flex-1 lg:px-4 lg:pt-1 lg:pb-5">
+        <main className="sticky top-0 z-30 order-1 h-[36dvh] min-h-40 shrink-0 bg-card px-4 pb-4 lg:static lg:h-auto lg:min-w-0 lg:flex-1 lg:px-4 lg:pt-1 lg:pb-5">
           <Preview
             brandId={brand.id}
             timeline={timeline}
@@ -670,7 +670,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             onSelect={setSelected}
             onTextMove={moveText}
           />
-        </div>
+        </main>
         <aside
           aria-label="Project and files"
           className={cn(

@@ -9,7 +9,7 @@ export default function ProfileNotFound() {
     <Empty className="py-24">
       <EmptyHeader>
         <EmptyMedia><UserIcon /></EmptyMedia>
-        <EmptyTitle>This profile does not exist</EmptyTitle>
+        <EmptyTitle level={1}>This profile does not exist</EmptyTitle>
         <EmptyDescription>The link is wrong, or the account was deleted</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

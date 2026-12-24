@@ -91,7 +91,7 @@ async function Content({ params }: Pick<PageProps<"/gallery/[id]">, "params">) {
               {template.tags.map((tag, i) => (
                 <Fragment key={tag}>
                   {i > 0 && ", "}
-                  <Link href={galleryHref({ tag })} className="text-link hover:underline">
+                  <Link href={galleryHref({ tag })} className="link">
                     {tag}
                   </Link>
                 </Fragment>
@@ -172,7 +172,7 @@ async function Actions({ template, images }: { template: TemplateDetail; images:
           {result.ok ? (
             <>
               To copy a template, you need a brand you own or edit.{" "}
-              <Link href="/dashboard" className="text-link hover:underline">
+              <Link href="/dashboard" className="link">
                 Go to your brands
               </Link>
             </>

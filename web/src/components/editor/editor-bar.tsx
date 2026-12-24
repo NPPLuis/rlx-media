@@ -29,7 +29,7 @@ export function EditorBar({
         <ChevronLeftIcon />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm leading-5 font-semibold">{name}</span>
+        <h1 className="truncate text-sm leading-5 font-semibold">{name}</h1>
         <span aria-live="polite" title={status} className={cn("truncate text-xs leading-4", failed ? "text-destructive" : "text-muted-foreground")}>
           {status}
         </span>

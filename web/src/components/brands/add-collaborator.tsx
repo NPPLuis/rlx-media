@@ -41,7 +41,7 @@ export function AddCollaborator({ brandId }: { brandId: string }) {
                 defaultValue={state.done ? "" : state.values?.email}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? problem : undefined}
-                className="flex-1 basis-56"
+                className="flex-1 basis-56 pointer-coarse:h-11"
               />
               <input type="hidden" name="role" value={role} />
               <Select items={roles} value={role} onValueChange={(value) => value && setRole(value)}>

@@ -10,11 +10,11 @@ export function CannotLoad({ retry }: { retry: () => void }) {
         <EmptyMedia>
           <StampIcon />
         </EmptyMedia>
-        <EmptyTitle role="heading" aria-level={1}>Cardul nu s-a putut deschide</EmptyTitle>
+        <EmptyTitle level={1}>Cardul nu s-a putut deschide</EmptyTitle>
         <EmptyDescription>Verifică dacă ai internet și încearcă din nou</EmptyDescription>
       </EmptyHeader>
       <EmptyHeader>
-        <EmptyTitle role="heading" aria-level={1}>The card could not be opened</EmptyTitle>
+        <EmptyTitle level={1}>The card could not be opened</EmptyTitle>
         <EmptyDescription>Check your connection, then try again</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

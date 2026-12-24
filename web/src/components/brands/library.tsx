@@ -132,7 +132,7 @@ export async function Library({
       {filtered && !nothing && (
         <p className="-mb-4 text-sm text-muted-foreground" role="status">
           {plural(meta.total, "file", "files")} found across the library.{" "}
-          <Link href={everything} className="text-link underline-offset-4 hover:underline">
+          <Link href={everything} className="link">
             Clear search and filters
           </Link>
         </p>
@@ -248,7 +248,7 @@ function FileRow({
             {links.map((link) => (
               <Fragment key={link.href}>
                 {", "}
-                <Link href={link.href} className="text-link hover:underline">
+                <Link href={link.href} className="link">
                   {link.label}
                 </Link>
               </Fragment>

@@ -10,7 +10,7 @@ export function PageError({ reset }: { error: Error; reset: () => void }) {
     <Empty className="py-24">
       <EmptyHeader>
         <EmptyMedia><TriangleAlertIcon /></EmptyMedia>
-        <EmptyTitle>This page could not be loaded</EmptyTitle>
+        <EmptyTitle level={1}>This page could not be loaded</EmptyTitle>
         <EmptyDescription>We could not reach the server. Check your connection, then try again</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

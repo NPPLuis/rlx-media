@@ -226,7 +226,7 @@ export function PictureField({
             <ImageIcon className="text-muted-foreground" />
           )}
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-x-2 gap-y-3">
           <Button id={id} type="button" variant="outline" size="sm" disabled={working} aria-busy={working} onClick={() => input.current?.click()}>
             <UploadIcon data-icon="inline-start" />
             {working ? "Reading" : "Upload"}

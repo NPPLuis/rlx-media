@@ -186,6 +186,14 @@
 }
 
 /* Holds rows that belong together, the navigation or a real object. Never inside another. */
+/* A link inside a sentence, told apart from it by more than its color. */
+@utility link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
 @utility surface {
   background-color: var(--card);
   border-radius: var(--radius-2xl);

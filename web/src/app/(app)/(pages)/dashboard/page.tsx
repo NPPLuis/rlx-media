@@ -51,7 +51,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/dashboard">, "searchP
       <Empty className="py-24">
         <EmptyHeader>
           <EmptyMedia><BrandsIcon /></EmptyMedia>
-          <EmptyTitle>No brands yet</EmptyTitle>
+          <EmptyTitle level={1}>No brands yet</EmptyTitle>
           <EmptyDescription>
             A brand keeps its logo, colors, description and files in one place. Create one, or ask someone to add you
             to theirs

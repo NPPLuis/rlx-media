@@ -31,7 +31,7 @@ async function Phone() {
       <Empty className="min-h-[70dvh]">
         <EmptyHeader>
           <EmptyMedia><ScanQrCodeIcon /></EmptyMedia>
-          <EmptyTitle>This phone cannot scan cards</EmptyTitle>
+          <EmptyTitle level={1}>This phone cannot scan cards</EmptyTitle>
           <EmptyDescription>It was removed, or it was never added. Ask the owner of the brand for a link and open it here</EmptyDescription>
         </EmptyHeader>
       </Empty>

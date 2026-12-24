@@ -203,7 +203,7 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
             maxLength={20}
             aria-invalid={typedProblem ? true : undefined}
             aria-describedby={typedProblem ? `${field}-error` : undefined}
-            className="flex-1 tracking-wider uppercase tabular-nums"
+            className="flex-1 tracking-wider uppercase tabular-nums pointer-coarse:h-11"
           />
           <Button type="submit" variant="outline">
             Find card

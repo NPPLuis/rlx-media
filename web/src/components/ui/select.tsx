@@ -46,7 +46,7 @@ function SelectTrigger({
       className={cn(
         fieldBox,
         plain && "bg-transparent inset-ring-0 hover:bg-muted aria-expanded:bg-muted",
-        "flex w-fit items-center justify-between gap-2 pr-2 pl-3 whitespace-nowrap select-none data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 data-[size=sm]:text-xs pointer-coarse:data-[size=default]:h-11 [&_svg]:pointer-events-none",
+        "relative flex w-fit items-center justify-between gap-2 pr-2 pl-3 whitespace-nowrap select-none data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 data-[size=sm]:text-xs pointer-coarse:data-[size=sm]:after:absolute pointer-coarse:data-[size=sm]:after:-inset-x-1 pointer-coarse:data-[size=sm]:after:-inset-y-1.5 pointer-coarse:data-[size=default]:h-11 [&_svg]:pointer-events-none",
         className
       )}
       {...props}

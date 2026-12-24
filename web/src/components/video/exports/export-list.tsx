@@ -112,7 +112,7 @@ function ExportRow({ brandId, item, canEdit, saving, problem, onSave }: RowProps
         ) : option === "saved" ? (
           <p className="text-xs text-muted-foreground">
             Saved to the{" "}
-            <Link href={`/dashboard/brands/${brandId}/files`} className="text-link underline-offset-4 hover:underline">
+            <Link href={`/dashboard/brands/${brandId}/files`} className="link">
               brand&apos;s files
             </Link>
           </p>

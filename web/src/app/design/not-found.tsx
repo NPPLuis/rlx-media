@@ -9,7 +9,7 @@ export default function DesignNotFound() {
     <Empty className="py-24">
       <EmptyHeader>
         <EmptyMedia><BrandsIcon /></EmptyMedia>
-        <EmptyTitle>This brand is not available</EmptyTitle>
+        <EmptyTitle level={1}>This brand is not available</EmptyTitle>
         <EmptyDescription>It was deleted, or you are not one of the people who work on it</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

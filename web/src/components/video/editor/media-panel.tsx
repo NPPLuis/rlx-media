@@ -63,7 +63,7 @@ export function MediaPanel({
       ) : !media || media.length === 0 ? (
         <p className="px-4 pb-4 text-xs text-pretty text-muted-foreground">
           No videos, sound or images yet.{" "}
-          <Link href={`/dashboard/brands/${brandId}/files`} className="text-link underline-offset-4 hover:underline">
+          <Link href={`/dashboard/brands/${brandId}/files`} className="link">
             Upload them to the brand&apos;s files
           </Link>
           , then load the files again
@@ -100,12 +100,12 @@ export function MediaPanel({
                   // The whole row adds the file.
                   <button
                     type="button"
-                    aria-label={`Add ${m.name} at the playhead`}
                     title="Add at the playhead"
                     onClick={() => onAdd(m)}
                     className="group flex w-full items-center gap-3 rounded-lg p-2 transition-colors hover:bg-muted focus-visible:-outline-offset-2"
                   >
                     {content}
+                    <span className="sr-only">Add at the playhead</span>
                     <PlusIcon className="text-muted-foreground group-hover:text-foreground" />
                   </button>
                 )}

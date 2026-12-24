@@ -10,11 +10,11 @@ export default function JoinNotFound() {
         <EmptyMedia>
           <StampIcon />
         </EmptyMedia>
-        <EmptyTitle role="heading" aria-level={1}>Cardul acesta nu este disponibil</EmptyTitle>
+        <EmptyTitle level={1}>Cardul acesta nu este disponibil</EmptyTitle>
         <EmptyDescription>Adresa este greșită sau cardul nu mai există</EmptyDescription>
       </EmptyHeader>
       <EmptyHeader>
-        <EmptyTitle role="heading" aria-level={1}>This card is not available</EmptyTitle>
+        <EmptyTitle level={1}>This card is not available</EmptyTitle>
         <EmptyDescription>The address is wrong, or the card no longer exists</EmptyDescription>
       </EmptyHeader>
     </Empty>

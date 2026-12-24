@@ -9,7 +9,7 @@ export default function VideoNotFound() {
     <Empty className="py-24">
       <EmptyHeader>
         <EmptyMedia><FilmIcon /></EmptyMedia>
-        <EmptyTitle>This video is not available</EmptyTitle>
+        <EmptyTitle level={1}>This video is not available</EmptyTitle>
         <EmptyDescription>It was deleted, or you are not one of the people who work on its brand</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

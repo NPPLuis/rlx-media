@@ -38,6 +38,7 @@ export default function DescriptionEditor({
 }) {
   const editor = useCreateBlockNote({
     schema,
+    domAttributes: { editor: { "aria-label": "Description" } },
     initialContent: initial.length > 0 ? (initial as PartialBlock<typeof schema.blockSchema>[]) : undefined,
   });
   const [status, setStatus] = useState<Status>("idle");

@@ -111,10 +111,11 @@ function FieldRow({
   return (
     <ListItem className={cn(rowFocus, className)}>
       <div className="grid gap-x-4 px-4 py-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <Label htmlFor={htmlFor} className="h-fit text-xs font-normal text-muted-foreground sm:py-1.5 sm:text-sm sm:leading-[22px] sm:text-foreground">
+        {/* Reaches over the whole row, so a press anywhere on it goes to the field. */}
+        <Label htmlFor={htmlFor} className="h-fit text-xs after:absolute after:inset-0 font-normal text-muted-foreground sm:py-1.5 sm:text-sm sm:leading-[22px] sm:text-foreground">
           {label}
         </Label>
-        <div className="flex min-w-0 flex-col">
+        <div className="relative flex min-w-0 flex-col">
           {children}
           {error ? (
             <p id={`${htmlFor}-error`} role="alert" className="pb-1 text-xs text-destructive">

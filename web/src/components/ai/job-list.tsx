@@ -134,7 +134,7 @@ function JobTile({ brandId, job, canEdit, saving, problem, onSave }: TileProps) 
               {option === "saved" ? (
                 <>
                   Saved to the{" "}
-                  <Link href={`/dashboard/brands/${brandId}/files`} className="text-link underline-offset-4 hover:underline">
+                  <Link href={`/dashboard/brands/${brandId}/files`} className="link">
                     brand&apos;s files
                   </Link>
                 </>
@@ -144,7 +144,7 @@ function JobTile({ brandId, job, canEdit, saving, problem, onSave }: TileProps) 
                 `Larger than the ${formatBytes(MAX_SAVE_BYTES)} the brand's files take, so it can only be downloaded`
               ) : (
                 option === "save" && (
-                  <button type="button" onClick={onSave} className="text-link underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                  <button type="button" onClick={onSave} className="link pointer-coarse:min-h-11">
                     Save to the brand&apos;s files
                   </button>
                 )

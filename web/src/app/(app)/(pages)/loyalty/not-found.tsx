@@ -9,7 +9,7 @@ export default function LoyaltyNotFound() {
     <Empty className="py-24">
       <EmptyHeader>
         <EmptyMedia><StampIcon /></EmptyMedia>
-        <EmptyTitle>This loyalty card is not available</EmptyTitle>
+        <EmptyTitle level={1}>This loyalty card is not available</EmptyTitle>
         <EmptyDescription>Its brand was deleted, or you are not one of the people who work on it</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

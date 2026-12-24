@@ -12,7 +12,7 @@ export default function SignInPage() {
         <h1 className="text-4xl font-semibold">Sign in</h1>
         <p className="mt-3 text-muted-foreground">
           New to rlx media?{" "}
-          <Link href="/register" className="text-link underline-offset-4 hover:underline">
+          <Link href="/register" className="link">
             Create an account
           </Link>
         </p>

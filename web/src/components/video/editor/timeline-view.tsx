@@ -243,11 +243,13 @@ const TimelineItem = memo(function TimelineItem({
   const left = (item.start / 1000) * scale;
   const width = Math.max(4, ((item.end - item.start) / 1000) * scale);
   const transition = item.type === "clip" ? item.transition : undefined;
+  const shown = missing ? "Missing file" : label;
+  const length = formatTime(item.end - item.start, true);
   return (
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={`${label}, ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${transition ? `, ${transition.kind} in over ${formatTime(transition.duration, true)}` : ""}${missing ? ", the file is missing" : ""}`}
+      aria-label={`${shown} ${length}, from ${formatTime(item.start, true)} to ${formatTime(item.end, true)}${transition ? `, ${transition.kind} in over ${formatTime(transition.duration, true)}` : ""}`}
       onClick={() => onSelect(item.id)}
       onPointerDown={(e) => {
         // A finger on an item that is not selected pans the timeline; a tap selects it, and then it can be dragged.
@@ -273,8 +275,8 @@ const TimelineItem = memo(function TimelineItem({
         />
       )}
       <span className={cn("relative flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm px-1.5 text-xs", picture && !missing && "bg-popover", selected && "ml-2.5")}>
-        <span className="truncate font-medium">{missing ? "Missing file" : label}</span>
-        <span className="shrink-0 text-muted-foreground tabular-nums">{formatTime(item.end - item.start, true)}</span>
+        <span className="truncate font-medium">{shown}</span>{" "}
+        <span className="shrink-0 tabular-nums">{length}</span>
       </span>
       {editable && width >= 24 && (
         <>
