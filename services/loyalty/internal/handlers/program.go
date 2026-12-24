@@ -164,6 +164,22 @@ func (h *Handler) saveProgram(c *gin.Context) {
 	c.JSON(status, h.newProgramView(program))
 }
 
+func (h *Handler) deleteProgram(c *gin.Context) {
+	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	if !ok {
+		return
+	}
+	version, ok := versionQuery(c)
+	if !ok {
+		return
+	}
+	if err := h.programs.Delete(c.Request.Context(), caller(c), brandID, version); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func (h *Handler) getStats(c *gin.Context) {
 	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
 	if !ok {

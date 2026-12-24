@@ -30,7 +30,7 @@ Access follows the caller's role on the brand, as the brands service reports it:
 | --- | --- |
 | `viewer` | See the program and its statistics. |
 | `editor` | Everything a viewer can, and change the program, see and delete cards, add stamps, give rewards and undo. |
-| `owner` | Everything an editor can, and add and remove the [phones of the team](#team-phones). |
+| `owner` | Everything an editor can, and delete the program, and add and remove the [phones of the team](#team-phones). |
 
 An administrator (token role `admin`) acts as the owner of every brand the service knows. Someone who is not a member gets `404 brand_not_found`, so they cannot tell whether the brand exists. A member whose role is too low gets `403 forbidden`.
 
@@ -52,6 +52,7 @@ For the brand's members:
 | `GET` | `/capabilities` | signed in | Which wallets are configured: `{"wallets": {"google": true, "apple": false}}`. |
 | `GET` | `/brands/:brandId/program` | viewer | The program, or `404 program_not_found`. |
 | `PUT` | `/brands/:brandId/program` | editor | Create the program (`201`) or replace its settings (`200`). |
+| `DELETE` | `/brands/:brandId/program` | owner | Delete the program with all of its cards (`204`). Query: `version`. The brand can then make another. |
 | `GET` | `/brands/:brandId/program/images/:kind` | viewer | An image of the card as a PNG file, or `404 image_not_found`. |
 | `PUT` | `/brands/:brandId/program/images/:kind` | editor | Set or replace it. Query: `version`, and `design_id` with `design_version` for a background made from a design. Body: multipart form with the PNG in `file`. Answers with the program. |
 | `DELETE` | `/brands/:brandId/program/images/:kind` | editor | Take it off the card. Query: `version`. Answers with the program. |
@@ -106,7 +107,7 @@ For devices with a card in Apple Wallet, under `/apple`. The paths and answers a
 
 ### The program
 
-A brand has at most one program. `PUT` sends all of it, every time:
+A brand has at most one program at a time. Deleting it ends every card customers have and the address on its posters: a program made after it gets an address of its own. The phones of the team stay. `PUT` sends all of it, every time:
 
 ```json
 {
@@ -189,7 +190,7 @@ A brand can give its card four images: `logo`, `stamp`, `empty` (a place without
 
 The style says where the images are used, and it can name one that is not there. The card is then drawn without it: a stamp shows the icon, an empty place its outline and the band the card's color.
 
-Files are stored in `STORAGE_DIR` under names the service generates, never under the client's file name. A replaced file is removed after the change commits, and those of a deleted brand go with its program.
+Files are stored in `STORAGE_DIR` under names the service generates, never under the client's file name. A replaced file is removed after the change commits, and those of a deleted program go with its row.
 
 ### Pictures
 
@@ -322,7 +323,7 @@ What the service knows about a customer is the first name they gave. With the ca
 | What | When it goes |
 | --- | --- |
 | A card its customer or a member deletes | The first name at once, the row after 30 days. |
-| The program and cards of a deleted brand | The first names at once, the rows after 30 days. |
+| A deleted program with its cards, also when its brand is deleted | The first names at once, the rows and the pictures after 30 days. |
 | A card that was never stamped | Deleted 30 days after it was made. |
 | A card that is not used | Deleted 2 years after its last use. |
 | The address a card was taken from | An hour later. It is only in memory, for the limit on new cards. |

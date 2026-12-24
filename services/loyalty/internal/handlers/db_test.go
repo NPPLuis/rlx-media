@@ -292,6 +292,19 @@ func TestLoyaltyOverHTTP(t *testing.T) {
 		t.Fatalf("pause: %d", status)
 	}
 	a.refused(http.StatusConflict, "program_not_active", "POST", join, "", `{"first_name":"Radu","accepted_terms":true}`)
+
+	// Deleting the program, and making another.
+	a.refused(http.StatusForbidden, "forbidden", "DELETE", program+"?version=3", editor, "")
+	a.refused(http.StatusBadRequest, "invalid_query", "DELETE", program, owner, "")
+	a.refused(http.StatusConflict, "version_conflict", "DELETE", program+"?version=2", owner, "")
+	if status, body := a.do("DELETE", program+"?version=3", owner, ""); status != http.StatusNoContent || body != nil {
+		t.Fatalf("delete the program: %d %v", status, body)
+	}
+	a.refused(http.StatusNotFound, "program_not_found", "GET", program, owner, "")
+	a.refused(http.StatusNotFound, "program_not_found", "DELETE", program+"?version=3", owner, "")
+	if status, p := a.do("PUT", program, editor, programBody("")); status != http.StatusCreated || p["version"] != 1.0 {
+		t.Fatalf("make another: %d %v", status, p)
+	}
 }
 
 func TestRefusedAddresses(t *testing.T) {

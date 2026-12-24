@@ -134,12 +134,5 @@ func (s *BrandSync) closeBrand(ctx context.Context, tx *repositories.Store, bran
 	if err := tx.Brands.Delete(ctx, brandID); err != nil {
 		return err
 	}
-	if err := tx.Programs.Close(ctx, brandID, at); err != nil {
-		return err
-	}
-	cards, err := tx.Cards.DeleteAllForBrand(ctx, brandID, at)
-	if err != nil {
-		return err
-	}
-	return s.wallets.cardsChanged(ctx, tx, cards, false, at)
+	return closeProgram(ctx, tx, s.wallets, brandID, at)
 }

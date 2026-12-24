@@ -225,3 +225,60 @@ func TestStats(t *testing.T) {
 		t.Fatalf("stats = %+v, %v, want %+v", s, err, want)
 	}
 }
+
+func TestDeleteProgram(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	editor := caller()
+	ana, first, maria := f.saved(t, nil)
+	f.apply(t, brandEvent(t, events.TypeCollaboratorAdded, events.CollaboratorData{BrandID: first.BrandID, UserID: editor.ID, Role: models.RoleEditor}))
+	other, otherProgram := f.shop(t, nil)
+	stranger, _ := f.join(t, otherProgram, "Radu")
+
+	wantErr(t, f.programs.Delete(ctx, editor, first.BrandID, first.Version), ErrForbidden)
+	wantErr(t, f.programs.Delete(ctx, other, first.BrandID, first.Version), ErrBrandNotFound)
+	wantErr(t, f.programs.Delete(ctx, ana, first.BrandID, first.Version+1), ErrVersionConflict)
+	if f.row(t, maria.ID).DeletedAt != nil {
+		t.Fatal("a refused deletion took a card")
+	}
+	if err := f.programs.Delete(ctx, ana, first.BrandID, first.Version); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.programs.Get(ctx, ana, first.BrandID)
+	wantErr(t, err, ErrProgramNotFound)
+	wantErr(t, f.programs.Delete(ctx, ana, first.BrandID, first.Version), ErrProgramNotFound)
+	if row := f.row(t, maria.ID); row.DeletedAt == nil || row.FirstName != "" {
+		t.Fatalf("the card is still %+v", row)
+	}
+	if f.row(t, stranger.ID).DeletedAt != nil {
+		t.Fatal("another brand's card went too")
+	}
+	want(t, f.work(t), "delete")
+
+	// The next program starts over, under an address of its own.
+	second := f.program(t, ana, first.BrandID, nil)
+	if second.ID == first.ID || second.Slug == first.Slug || second.Version != 1 {
+		t.Fatalf("second = %+v", second)
+	}
+	if stats, err := f.programs.Stats(ctx, ana, first.BrandID); err != nil || stats.Cards != 0 {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+	ioana, _ := f.join(t, second, "Ioana")
+	f.stamp(t, ana, ioana, 1)
+
+	// It can be deleted as well, and both are removed for good later.
+	if err := f.programs.Delete(ctx, ana, first.BrandID, second.Version); err != nil {
+		t.Fatal(err)
+	}
+	third := f.program(t, ana, first.BrandID, nil)
+	f.clock.advance(31 * 24 * time.Hour)
+	if err := f.retention.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, &models.Program{}, "brand_id = ?", first.BrandID); n != 1 {
+		t.Fatalf("%d programs are left", n)
+	}
+	if p, err := f.programs.Get(ctx, ana, first.BrandID); err != nil || p.ID != third.ID {
+		t.Fatalf("left = %+v, %v", p, err)
+	}
+}

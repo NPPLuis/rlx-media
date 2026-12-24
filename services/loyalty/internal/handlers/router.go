@@ -56,6 +56,7 @@ func (h *Handler) Router() *gin.Engine {
 	api := r.Group("/brands/:brandId", limitBody(maxBodyBytes), h.authenticate)
 	api.GET("/program", h.getProgram)
 	api.PUT("/program", h.saveProgram)
+	api.DELETE("/program", h.deleteProgram)
 	api.GET("/program/images/:kind", h.getImage)
 	api.DELETE("/program/images/:kind", h.removeImage)
 	api.GET("/program/pictures/:name", h.getPicture)

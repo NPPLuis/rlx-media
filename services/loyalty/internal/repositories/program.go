@@ -11,8 +11,8 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/models"
 )
 
-// ProgramRepository reads and writes programs. The program of a deleted
-// brand is closed: it stays in the table for a while, and every method that
+// ProgramRepository reads and writes programs. A program
+// that is deleted, or whose brand is, is closed: it stays in the table for a while, and every method that
 // finds a program leaves it out.
 type ProgramRepository struct{ db *gorm.DB }
 

@@ -100,6 +100,39 @@ func (s *ProgramService) Save(ctx context.Context, caller Caller, brandID uuid.U
 	return program, created, nil
 }
 
+// Delete ends the brand's program, so that it can make another one. Its cards
+// go with it and their first names at once. The rows stay until Retention
+// removes them, so the wallets can still be told. Only the owner may.
+func (s *ProgramService) Delete(ctx context.Context, caller Caller, brandID uuid.UUID, version int) error {
+	return s.store.Transaction(ctx, func(tx *repositories.Store) error {
+		if _, err := access(ctx, tx, caller, brandID, models.RoleOwner, ErrBrandNotFound); err != nil {
+			return err
+		}
+		// Locked, so that nobody gets a card of it meanwhile.
+		program, err := tx.Programs.FindByBrandForUpdate(ctx, brandID)
+		if err != nil {
+			return programErr(err)
+		}
+		if program.Version != version {
+			return ErrVersionConflict
+		}
+		return closeProgram(ctx, tx, s.wallets, brandID, s.now())
+	})
+}
+
+// closeProgram closes the brand's program, if it has one, and deletes its
+// cards.
+func closeProgram(ctx context.Context, tx *repositories.Store, wallets WalletQueue, brandID uuid.UUID, at time.Time) error {
+	if err := tx.Programs.Close(ctx, brandID, at); err != nil {
+		return err
+	}
+	cards, err := tx.Cards.DeleteAllForBrand(ctx, brandID, at)
+	if err != nil {
+		return err
+	}
+	return wallets.cardsChanged(ctx, tx, cards, false, at)
+}
+
 func createProgram(ctx context.Context, tx *repositories.Store, caller Caller, brandID uuid.UUID, in ProgramInput, now time.Time) (*models.Program, error) {
 	// Locked against being deleted meanwhile: closeBrand would miss this
 	// program, and nobody would be left to close it.

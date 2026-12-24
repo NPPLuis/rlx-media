@@ -43,6 +43,12 @@ func imageParam(c *gin.Context) (brandID uuid.UUID, kind string, version int, ok
 	if brandID, kind, ok = imageKindParam(c); !ok {
 		return
 	}
+	version, ok = versionQuery(c)
+	return
+}
+
+// versionQuery reads the version of the program that the client last saw.
+func versionQuery(c *gin.Context) (version int, ok bool) {
 	if version, ok = positiveQuery(c, "version", 0, 1<<30); ok && version == 0 {
 		respondError(c, http.StatusBadRequest, "invalid_query", "version must be the version of the program you last read")
 		ok = false

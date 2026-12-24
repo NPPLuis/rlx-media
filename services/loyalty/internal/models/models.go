@@ -31,7 +31,7 @@ const (
 )
 
 // Program is a brand's loyalty program: its rules and what its card looks
-// like. A brand has at most one.
+// like. A brand has at most one that is open.
 type Program struct {
 	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
 	BrandID uuid.UUID `gorm:"type:uuid"`
@@ -68,7 +68,7 @@ type Program struct {
 	CreatedBy     uuid.UUID `gorm:"type:uuid"`
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
-	// ClosedAt is set when the brand is deleted.
+	// ClosedAt is set when the program or its brand is deleted.
 	ClosedAt *time.Time
 }
 
