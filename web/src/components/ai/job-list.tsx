@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DownloadIcon, TrashIcon } from "@/components/icons";
+import { AudioLinesIcon, DownloadIcon, FileTextIcon, TrashIcon } from "@/components/icons";
 
 import { deleteJob, saveJob } from "@/app/ai/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { Job } from "@/lib/ai/api";
 import {
@@ -85,19 +85,19 @@ export function JobList({ brandId, jobs, canEdit }: Props) {
   }, [jobs, canEdit, openedAt]);
 
   return (
-    <ul aria-label="Generated" className="flex flex-col divide-y">
+    <ul aria-label="Generated" className="grid gap-x-6 gap-y-10 sm:grid-cols-2">
       {jobs.map((j) => (
-        <li key={j.id}>
-          <JobRow brandId={brandId} job={j} canEdit={canEdit} saving={saving.has(j.id)} problem={problems[j.id]} onSave={() => void save(j.id)} />
+        <li key={j.id} className="min-w-0">
+          <JobTile brandId={brandId} job={j} canEdit={canEdit} saving={saving.has(j.id)} problem={problems[j.id]} onSave={() => void save(j.id)} />
         </li>
       ))}
     </ul>
   );
 }
 
-type RowProps = { brandId: string; job: Job; canEdit: boolean; saving: boolean; problem?: string; onSave: () => void };
+type TileProps = { brandId: string; job: Job; canEdit: boolean; saving: boolean; problem?: string; onSave: () => void };
 
-function JobRow({ brandId, job, canEdit, saving, problem, onSave }: RowProps) {
+function JobTile({ brandId, job, canEdit, saving, problem, onSave }: TileProps) {
   const option = saveOption(job, canEdit);
   const running = isUnfinished(job.status);
   const details = [kindNames[job.kind], optionsText(job), formatDateTime(job.created_at)];
@@ -106,46 +106,50 @@ function JobRow({ brandId, job, canEdit, saving, problem, onSave }: RowProps) {
     job.kind === "subtitles" || job.kind === "cutout" ? (job.source?.name ?? "A file that was handed over") : job.prompt;
 
   return (
-    <div className="flex flex-col gap-4 py-6">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="line-clamp-3 text-sm font-medium break-words">{title}</p>
-        {job.kind === "subtitles" && job.prompt && <p className="text-xs break-words text-muted-foreground">Words to spell: {job.prompt}</p>}
-        <p className="text-xs text-muted-foreground tabular-nums">{details.filter(Boolean).join(", ")}</p>
+    <article className="flex flex-col gap-3">
+      <div className="surface relative flex aspect-4/3 items-center justify-center overflow-hidden">
+        {running ? (
+          <Progress
+            value={job.status === "running" && job.progress > 0 ? percent(job.progress) : null}
+            aria-label={statusText(job)}
+            className="w-3/5 flex-col-reverse gap-2.5"
+          >
+            <span className="text-center text-xs text-muted-foreground tabular-nums" aria-live="polite">
+              {statusText(job)}
+            </span>
+          </Progress>
+        ) : job.status === "failed" ? (
+          <p className="max-w-[80%] text-center text-sm text-pretty text-destructive">{job.error ?? "The job failed"}</p>
+        ) : (
+          <Result job={job} />
+        )}
       </div>
-
-      <Preview job={job} />
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {running ? (
-            <Progress
-              value={job.status === "running" && job.progress > 0 ? percent(job.progress) : null}
-              aria-label={statusText(job)}
-              className="max-w-sm gap-1.5"
-            >
-              <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
-                {statusText(job)}
-              </span>
-            </Progress>
-          ) : job.status === "failed" ? (
-            <p className="text-xs text-destructive">{job.error ?? "The job failed"}</p>
-          ) : option === "saved" ? (
-            <p className="text-xs text-muted-foreground">
-              Saved to the{" "}
-              <Link href={`/dashboard/brands/${brandId}/files`} className="text-foreground underline-offset-4 hover:underline">
-                brand&apos;s files
-              </Link>
-            </p>
-          ) : saving ? (
+      <div className="flex items-start gap-1 pl-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
+          <p className="line-clamp-2 text-sm font-medium break-words">{title}</p>
+          {job.kind === "subtitles" && job.prompt && <p className="text-xs break-words text-muted-foreground">Words to spell: {job.prompt}</p>}
+          <p className="text-xs text-muted-foreground tabular-nums">{details.filter(Boolean).join(", ")}</p>
+          {job.status === "done" && (
             <p className="text-xs text-muted-foreground" aria-live="polite">
-              Saving to the brand&apos;s files
+              {option === "saved" ? (
+                <>
+                  Saved to the{" "}
+                  <Link href={`/dashboard/brands/${brandId}/files`} className="text-link underline-offset-4 hover:underline">
+                    brand&apos;s files
+                  </Link>
+                </>
+              ) : saving ? (
+                "Saving to the brand's files"
+              ) : option === "too-large" ? (
+                `Larger than the ${formatBytes(MAX_SAVE_BYTES)} the brand's files take, so it can only be downloaded`
+              ) : (
+                option === "save" && (
+                  <button type="button" onClick={onSave} className="text-link underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                    Save to the brand&apos;s files
+                  </button>
+                )
+              )}
             </p>
-          ) : option === "too-large" ? (
-            <p className="text-xs text-muted-foreground">
-              Larger than the {formatBytes(MAX_SAVE_BYTES)} the brand&apos;s files take, so it can only be downloaded
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">Done, not in the brand&apos;s files</p>
           )}
           {problem && (
             <p role="alert" className="text-xs text-destructive">
@@ -153,27 +157,19 @@ function JobRow({ brandId, job, canEdit, saving, problem, onSave }: RowProps) {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {job.status === "done" && (
-            <a href={jobFilePath(job.id)} download className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <DownloadIcon data-icon="inline-start" />
-              Download
-            </a>
-          )}
-          {option === "save" && (
-            <Button variant="outline" size="sm" disabled={saving} aria-busy={saving} onClick={onSave}>
-              Save to the brand
-            </Button>
-          )}
-          {canEdit && <DeleteJob id={job.id} running={running} />}
-        </div>
+        {job.status === "done" && (
+          <a href={jobFilePath(job.id)} download aria-label="Download" title="Download" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
+            <DownloadIcon />
+          </a>
+        )}
+        {canEdit && <DeleteJob id={job.id} running={running} />}
       </div>
-    </div>
+    </article>
   );
 }
 
-/** The finished result itself: the image, or a player for a video or voice. */
-function Preview({ job }: { job: Job }) {
+/** What came out: the image, or a player for a video or a voice. */
+function Result({ job }: { job: Job }) {
   const kind = previewKind(job);
   const src = jobFilePath(job.id);
   if (kind === "image") {
@@ -183,17 +179,22 @@ function Preview({ job }: { job: Job }) {
         src={src}
         alt={job.kind === "cutout" ? `${job.source?.name ?? "The image"} with its background removed` : `Generated from: ${job.prompt}`}
         loading="lazy"
-        className="max-h-80 w-fit max-w-full rounded-lg object-contain"
+        className="size-full object-contain"
       />
     );
   }
   if (kind === "video") {
-    return <video src={src} controls preload="metadata" className="max-h-80 w-fit max-w-full rounded-lg" aria-label={`Generated video: ${job.prompt}`} />;
+    return <video src={src} controls preload="metadata" className="size-full object-contain" aria-label={`Generated video: ${job.prompt}`} />;
   }
   if (kind === "audio") {
-    return <audio src={src} controls preload="none" className="w-full max-w-sm" aria-label={`Generated voice: ${job.prompt}`} />;
+    return (
+      <div className="flex w-4/5 flex-col items-center gap-6">
+        <AudioLinesIcon className="size-10 text-muted-foreground" />
+        <audio src={src} controls preload="none" className="w-full" aria-label={`Generated voice: ${job.prompt}`} />
+      </div>
+    );
   }
-  return null;
+  return <FileTextIcon className="size-10 text-muted-foreground" />;
 }
 
 function DeleteJob({ id, running }: { id: string; running: boolean }) {

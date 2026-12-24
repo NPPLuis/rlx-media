@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRightIcon } from "@/components/icons";
 
 import { GenerateForms, type SourceOption } from "@/components/ai/generate-forms";
 import { JobList } from "@/components/ai/job-list";
-import { BrandLogo } from "@/components/brands/brand-logo";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder } from "@/components/shell/placeholders";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Separator } from "@/components/ui/separator";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiRequest, type Capabilities, type Job } from "@/lib/ai/api";
 import { generatePath, JOBS_PER_PAGE, kindPlurals, kinds, readJobQuery } from "@/lib/ai/jobs";
@@ -19,7 +19,14 @@ import { formatTime } from "@/lib/video/timeline";
 
 export default function GeneratePage({ params, searchParams }: PageProps<"/ai/[brandId]">) {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense
+      fallback={
+        <div aria-hidden="true" className="flex flex-col gap-10">
+          <HeaderPlaceholder />
+          <Skeleton className="h-52 w-full rounded-2xl" />
+        </div>
+      }
+    >
       <Generate params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -43,7 +50,6 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
   const page_ = listed.ok ? listed.data : listed.status === 404 ? { data: [], meta: { page, per_page: JOBS_PER_PAGE, total: 0 } } : null;
   if (!page_) throw new Error("The jobs could not be loaded");
   const { data: jobs, meta } = page_;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
   const anyConfigured = caps.data.kinds.some((k) => k.configured);
 
   const sourceOptions: SourceOption[] = (sources ?? []).map((r) => {
@@ -61,41 +67,23 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
   return (
     <div className="flex flex-col gap-10">
       <title>{`Generate, ${brand.name}, rlx media`}</title>
-      <header className="flex flex-col gap-6">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
-          <Link href="/dashboard" className="text-muted-foreground transition-colors hover:text-foreground">
-            Brands
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">
-            <BrandLogo brand={brand} size="xs" />
-            <span className="truncate">{brand.name}</span>
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <span className="font-medium">Generate</span>
-        </nav>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Generate</h1>
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            Images, video clips and voice made from a prompt in {brand.name}&apos;s look, subtitles for the brand&apos;s videos and sound, and
-            cutouts of the brand&apos;s images with the background removed. Results are saved to the brand&apos;s files
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Generate"
+        description={`Images, clips and voice from a prompt in ${brand.name}'s look, subtitles, and cutouts of its images. Results land in the brand's files`}
+      />
 
       {allowed.edit ? (
         anyConfigured ? (
-          <section aria-labelledby="new-heading" className="flex flex-col gap-4">
-            <h2 id="new-heading" className="text-lg font-semibold">
-              New
-            </h2>
+          <section aria-label="New">
             <GenerateForms brandId={brand.id} capabilities={caps.data.kinds} sources={sourceOptions} images={imageOptions} />
             {(sources === null || images === null) && (
-              <p className="text-sm text-destructive">The brand&apos;s files could not be loaded, so subtitles and cutouts cannot be started right now</p>
+              <p role="alert" className="px-4 pt-2 text-xs text-destructive">
+                The brand&apos;s files could not be loaded, so subtitles and cutouts cannot be started right now
+              </p>
             )}
           </section>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             Generation is not configured on this server: no provider is set for images, videos, voice, subtitles or cutouts, so nothing can be generated
           </p>
         )
@@ -103,14 +91,12 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
         <p className="text-sm text-muted-foreground">Only the brand&apos;s owner and editors can generate. You can see and download the results</p>
       )}
 
-      <Separator />
-
-      <section aria-labelledby="jobs-heading" className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 id="jobs-heading" className="text-lg font-semibold">
+      <section aria-labelledby="jobs-heading" className="flex flex-col gap-6 pt-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 id="jobs-heading" className="text-xl font-semibold">
             Generated
           </h2>
-          <nav aria-label="Filter by kind" className="-mx-2 flex flex-wrap gap-1">
+          <nav aria-label="Filter by kind" className="-mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:-mr-3 sm:px-0">
             <FilterLink href={generatePath(brand.id)} current={!kind}>
               All
             </FilterLink>
@@ -135,23 +121,7 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
           <JobList brandId={brand.id} jobs={jobs} canEdit={allowed.edit} />
         )}
 
-        {pages > 1 && (
-          <nav aria-label="Pages" className="flex items-center justify-center gap-4">
-            {page > 1 && (
-              <Link href={generatePath(brand.id, { kind, page: page - 1 })} className={buttonVariants({ variant: "outline" })}>
-                Previous
-              </Link>
-            )}
-            <span className="text-sm text-muted-foreground tabular-nums">
-              Page {page} of {pages}
-            </span>
-            {page < pages && (
-              <Link href={generatePath(brand.id, { kind, page: page + 1 })} className={buttonVariants({ variant: "outline" })}>
-                Next
-              </Link>
-            )}
-          </nav>
-        )}
+        <Pagination label="Pages of results" page={page} pages={Math.ceil(meta.total / meta.per_page)} href={(n) => generatePath(brand.id, { kind, page: n })} />
       </section>
     </div>
   );
@@ -159,7 +129,7 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
 
 function FilterLink({ href, current, children }: { href: string; current: boolean; children: string }) {
   return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={buttonVariants({ variant: current ? "secondary" : "ghost", size: "sm" })}>
+    <Link href={href} aria-current={current ? "page" : undefined} className={buttonVariants({ variant: current ? "secondary" : "ghost", size: "sm", className: "pointer-coarse:h-11" })}>
       {children}
     </Link>
   );
