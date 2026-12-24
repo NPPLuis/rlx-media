@@ -138,10 +138,10 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
                     aria-invalid={!!error || undefined}
                     aria-describedby={error ? `font-error-${row.key}` : `font-file-${row.key}`}
                     onChange={(e) => update(row.key, { name: e.target.value })}
-                    className="min-w-0 flex-1 basis-40"
+                    className="min-w-0 flex-1 basis-full sm:basis-40"
                   />
                   <Select items={weightItems} value={String(row.weight)} onValueChange={(v) => v && update(row.key, { weight: Number(v) })}>
-                    <SelectTrigger aria-label={`Weight of font file ${i + 1}`} className="w-44 shrink-0">
+                    <SelectTrigger aria-label={`Weight of font file ${i + 1}`} className="min-w-0 flex-1 sm:w-52 sm:flex-none">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

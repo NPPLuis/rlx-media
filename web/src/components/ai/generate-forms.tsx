@@ -265,7 +265,7 @@ function SelectField({ id, name, label, items, defaultValue, hint, error }: Sele
       <input type="hidden" name={name} value={value} />
       <Select items={items} value={value} onValueChange={(v) => v && setValue(v)}>
         <SelectTrigger id={id} className="w-full min-w-0" aria-invalid={error ? true : undefined}>
-          <SelectValue className="truncate" />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
