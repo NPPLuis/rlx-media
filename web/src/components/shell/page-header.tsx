@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { ChevronLeftIcon } from "@/components/icons";
+import { cn } from "@/lib/utils";
 
 /**
  * The top of a signed-in page: its name, a line about it and what can be done
@@ -32,7 +33,8 @@ export function PageHeader({
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div className="flex max-w-full min-w-0 flex-col gap-1">
+        {/* A description makes room for the buttons, down to the width of a phone. */}
+        <div className={cn("flex max-w-full min-w-0 flex-col gap-1", description && "flex-1 basis-72")}>
           <h1 className="text-3xl font-semibold text-balance break-words">
             {title}
             {count !== undefined && (
