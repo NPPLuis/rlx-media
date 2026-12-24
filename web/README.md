@@ -113,19 +113,21 @@ The Loyalty app is a stamp card in the brand's look. Customers take it from a po
 
 **The customers** (`/loyalty/[brandId]/customers`) are listed with a search by name or code and four sorts. Each has a page with their round, their rewards and the last 20 things done to the card, with who did them and when, in the program's time zone. Editors can open the counter with that card from there, for a customer without their phone, and delete it.
 
+**Team phones** (`/loyalty/[brandId]/team`) let people without an account scan. The owner names a phone and gets a link, also as a QR code, that works once within 15 minutes. `/scan/[code]` opens it when someone taps, so that a messenger's preview does not use it up, and keeps the phone's token in an http-only cookie that is only sent to `/scan`. There the phone has the counter and nothing else. The owner sees when each was last used and can remove it, and the history of a card shows its name.
+
 **The poster** (`poster.tsx`) is an A4 page in the card's colors with the QR code that gives customers a card. It prints on its own, and downloads as an SVG with everything embedded or as a PNG at 300 dpi. The page is laid out in `src/lib/loyalty/poster.ts`.
 
 **What customers open** is in the card's language, Romanian or English, with the words in `src/lib/loyalty/customer.ts`:
 
 - `/join/[slug]`, the address on the poster, shows the card, its rule and its terms, and asks for a first name and a yes. The card's address is then kept in an http-only cookie that is only sent to this page, so scanning the poster again opens the same card.
-- `/card/[token]` is the customer's card with its QR code, the code in letters, the rewards to use and a button to delete it. While someone looks at it, it asks every 5 seconds whether anything changed, and a lost connection leaves it as it is. Whoever has the address can open and delete the card, so `next.config.ts` keeps it out of referrers and search engines, and it is never in the QR code.
+- `/card/[token]` is the customer's card with its QR code, the code in letters, the rewards to use and a button to delete it. While someone looks at it, it asks every 5 seconds whether anything changed, and a lost connection leaves it as it is. Whoever has the address can open and delete the card, so `next.config.ts` keeps it out of referrers and search engines, like the links of team phones, and it is never in the QR code.
 - Where Google Wallet is configured, the card has Google's own button (`public/wallet/`), in the card's language and unchanged, as [Google's rules](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines) ask. In Romanian texts the wallet is called Portofel Google, its name there.
 - Where Apple Wallet is configured, `/card/[token]/apple` hands out the card as a file, and `/wallet/apple/v1/...` passes on the requests of the phones that hold one, and nothing else (`src/lib/loyalty/apple-service.ts`). The button is Apple's own badge. Apple gives it only to those who accept its terms, so it is not in the repository: download it from [Apple's page](https://developer.apple.com/wallet/add-to-apple-wallet-guidelines/) and save the Romanian and the English file as `public/wallet/apple-ro.svg` and `public/wallet/apple-en.svg`. Until then there is no button, and the card's page in the Loyalty app says so.
 - An iPhone is offered only Apple Wallet, an Android phone only Google's, and a computer both.
 - `/join/[slug]/privacy` says in plain words what the software keeps about a customer, who sees it, for how long and how to delete it. Who answers for the data is what the brand entered in the editor. It is a description, not a legal notice: have someone who knows the law check it before real customers use it.
 - `/join/[slug]/images/[version]/[name]` passes on the pictures the service draws. The wallets load them from there too.
 
-These pages need no session, so `src/proxy.ts` does not run on them.
+These pages and `/scan` need no session, so `src/proxy.ts` does not run on them.
 
 ### Assistant
 

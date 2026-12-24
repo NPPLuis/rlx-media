@@ -2,7 +2,7 @@
 
 Loyalty cards for rlx media: a brand sets up one program, its customers get a card without making an account, and the brand's members stamp the card and give the rewards it earns. It owns the `loyalty` PostgreSQL database and reads the brand events of the brands service to know the brands and who may work on them. It publishes no events: no other service needs them yet.
 
-What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, the customers' own routes, [Google Wallet](#google-wallet) and [Apple Wallet](#apple-wallet). Both wallets are off until they are given keys.
+What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, the customers' own routes, [phones for the team](#team-phones), [Google Wallet](#google-wallet) and [Apple Wallet](#apple-wallet). Both wallets are off until they are given keys.
 
 ## Layout
 
@@ -29,11 +29,14 @@ Access follows the caller's role on the brand, as the brands service reports it:
 | Role | What they can do |
 | --- | --- |
 | `viewer` | See the program and its statistics. |
-| `editor`, `owner` | Everything a viewer can, and change the program, see and delete cards, add stamps, give rewards and undo. |
+| `editor` | Everything a viewer can, and change the program, see and delete cards, add stamps, give rewards and undo. |
+| `owner` | Everything an editor can, and add and remove the [phones of the team](#team-phones). |
 
 An administrator (token role `admin`) acts as the owner of every brand the service knows. Someone who is not a member gets `404 brand_not_found`, so they cannot tell whether the brand exists. A member whose role is too low gets `403 forbidden`.
 
-The routes under `/public` are for customers, who have no account. A customer's card is opened by the token its address holds (see [Codes and tokens](#codes-and-tokens)).
+A phone of the team has no account and no role. It signs in with a token of its own, and the routes under `/team` are all it can use.
+
+The routes under `/public` are for customers, who have no account either. A customer's card is opened by the token its address holds (see [Codes and tokens](#codes-and-tokens)).
 
 **The service must not be reachable from the internet.** The web app passes on what customers' phones and the wallets may ask. It also tells the service the address of a customer's device in the `X-Client-IP` header, and the service believes it. Anyone who could call the service directly could make up an address for every request and get past the limit on new cards.
 
@@ -62,10 +65,23 @@ For the brand's members:
 | `POST` | `/brands/:brandId/cards/:code/stamps` | editor | Add stamps. Body: `count`, 1 to 10. Needs an `Idempotency-Key`. |
 | `POST` | `/brands/:brandId/cards/:code/claims` | editor | Give a reward. Optional body: `reward_id`; without it the oldest is given. Needs an `Idempotency-Key`. |
 | `POST` | `/brands/:brandId/card-events/:id/undo` | editor | Undo an action. |
+| `GET` | `/brands/:brandId/team-devices` | owner | The phones of the team and the links that can still be opened, the newest first. Query: `page`, `per_page`. |
+| `POST` | `/brands/:brandId/team-devices` | owner | Make a link for a phone. Body: `name`, who has it, 1 to 40 characters. Answers `201` with the `device` and its `invite_url`, which is not shown again. |
+| `DELETE` | `/brands/:brandId/team-devices/:id` | owner | Remove a phone, or take back a link (`204`). |
 
 `q` matches anywhere in the first name, regardless of case, or the start of the code. `sort` accepts `first_name`, `visits`, `created_at` or `updated_at`, with a leading `-` for descending; the default is `-updated_at`.
 
-For customers:
+For the phones of the team, with `Authorization: Device <token>`:
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET` | `/team` | The phone's `name`, its `brand_name`, and the `program_name` and `program_status`. |
+| `DELETE` | `/team` | Take this phone off the team (`204`). |
+| `GET` | `/team/cards/:code` | A card, without its actions. |
+| `POST` | `/team/cards/:code/stamps`, `/team/cards/:code/claims` | As for members. |
+| `POST` | `/team/card-events/:id/undo` | Undo what this phone did. What someone else did is `403 not_yours`. |
+
+For customers and for phones that open a link:
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -76,6 +92,7 @@ For customers:
 | `DELETE` | `/public/cards/:token` | Delete it (`204`). |
 | `POST` | `/public/cards/:token/google` | Put it into Google Wallet. Answers with `save_url`, where the customer saves it to their phone. |
 | `GET` | `/public/cards/:token/apple` | The card as a signed `.pkpass` file for Apple Wallet. |
+| `POST` | `/public/team-devices` | Open the link of a phone. Body: `code`, the end of the link. Answers with the phone's `token`, or `404 invite_not_found`. |
 
 For devices with a card in Apple Wallet, under `/apple`. The paths and answers are [Apple's](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes), and a device looks at little but the status. A signed request needs `Authorization: ApplePass <token>` with the token in the card, or gets `401`:
 
@@ -217,7 +234,7 @@ A card as a member sees it. A single card adds `events`:
 
 `stamps_required` and `reward` are those of the round the card is in. `visits` is how many times it was stamped, however many stamps each time. `remaining_today` is `null` when the program has no daily limit. `updated_at` is when the card was last used. In a list, `rewards` and `remaining_today` are left out.
 
-Stamps, claims and undoing answer with the action and the card after it, `{"event": {...}, "card": {...}}`, with status `201` for the first two and `200` for undoing. An action has `id`, `type` (`stamp` or `claim`), `count`, `actor_id`, `rewards` (the ones it earned or gave), `created_at` and `undone_at`.
+Stamps, claims and undoing answer with the action and the card after it, `{"event": {...}, "card": {...}}`, with status `201` for the first two and `200` for undoing. An action has `id`, `type` (`stamp` or `claim`), `count`, `actor_id`, `actor_name` (of a phone of the team, `null` for a member, whose name this service does not know), `rewards` (the ones it earned or gave), `created_at` and `undone_at`.
 
 ## Rules
 
@@ -244,10 +261,16 @@ Every action locks the card's row, so actions on one card run one after the othe
 
 Tokens and first names are never logged. Requests are logged with the route they matched instead of their address, and slow queries without their values.
 
+### Team phones
+
+Whoever works at the counter does not need an account: the owner makes a link for their phone. It works once, for 15 minutes, and the phone that opens it gets a token. With that it can find a card by its code, stamp it, give its rewards and undo what it did itself, for this brand only. It cannot list the customers or see what others did.
+
+The code in the link and the token are 32 random bytes each, and only their SHA-256 sums are stored. An owner sees when each phone was last used, to the minute, and removes one that is lost or whose owner left: its token stops working at once, and what it did keeps its name in the history. A brand can have 50 phones and open links.
+
 ### Limits
 
 - 30 new cards per hour for each connection and program, then `429 too_many_cards`. The addresses of one IPv6 /64 network count as one connection.
-- 20 codes that name no card per member in 15 minutes, then `429 too_many_lookups` for every code until some time has passed, so cards cannot be found by trying codes.
+- 20 codes that name no card per member or phone in 15 minutes, then `429 too_many_lookups` for every code until some time has passed, so cards cannot be found by trying codes.
 
 The counts are in the memory of the process: they start over when it restarts, and several copies of the service would each count on their own.
 
@@ -293,7 +316,7 @@ Notifications only work with real Apple keys, also while testing. The code was t
 
 ## What is kept, and for how long
 
-What the service knows about a customer is the first name they gave. With the card in Apple Wallet, it also keeps the name Apple gives their device and the code that notifications go to, until the card is taken off the device or deleted for good.
+What the service knows about a customer is the first name they gave. With the card in Apple Wallet, it also keeps the name Apple gives their device and the code that notifications go to, until the card is taken off the device or deleted for good. Of the team it knows the names the owner gave their phones, until the brand is deleted.
 
 | What | When it goes |
 | --- | --- |
