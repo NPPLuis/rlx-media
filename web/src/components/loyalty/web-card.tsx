@@ -35,7 +35,7 @@ export function WebCard({
 }) {
   const { background, text, label } = colors;
   return (
-    <div className="w-full overflow-hidden rounded-3xl text-left" style={{ backgroundColor: background, color: text }}>
+    <div className="w-full card-edge-3xl text-left" style={{ backgroundColor: background, color: text }}>
       <div className="flex items-center gap-3 px-6 pt-6 pb-5">
         {logo}
         <div className="min-w-0">

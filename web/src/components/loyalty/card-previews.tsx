@@ -25,7 +25,7 @@ const CUSTOMER = "Ana";
 const CODE = "K7MP 3XQA";
 const words = { ro: { name: "Nume" }, en: { name: "Name" } };
 
-const sheet = "w-[300px] shrink-0 overflow-hidden text-left";
+const sheet = "w-[300px] shrink-0 text-left";
 
 /**
  * The logo as the service draws it. A cut-out logo sits inside a frame on the
@@ -103,7 +103,7 @@ export function GoogleCard({ card, name, logo, stamps, band }: PreviewProps) {
   const { background } = card.style.colors;
   const color = { backgroundColor: background, color: readableOn(background) };
   return (
-    <div className={cn(sheet, "rounded-[28px]")} style={color}>
+    <div className={cn(sheet, "card-edge-3xl")} style={color}>
       <div className="relative z-10 flex flex-col items-center rounded-b-[18px] px-5 pt-6 pb-4 text-center" style={color}>
         <Logo card={card} logo={logo} className="h-16 rounded-full" round />
         <p className="mt-3 w-full truncate text-sm">{name}</p>
@@ -127,7 +127,7 @@ export function GoogleCard({ card, name, logo, stamps, band }: PreviewProps) {
 export function AppleCard({ card, name, logo, stamps, band }: PreviewProps) {
   const { background, text, label } = card.style.colors;
   return (
-    <div className={cn(sheet, "rounded-xl")} style={{ backgroundColor: background, color: text }}>
+    <div className={cn(sheet, "card-edge-lg")} style={{ backgroundColor: background, color: text }}>
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <span className="flex min-w-0 items-center gap-2">
           <Logo card={card} logo={logo} className="h-8 rounded-sm" />

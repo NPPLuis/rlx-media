@@ -49,7 +49,10 @@ export function AccountMenu({
           <span className="sr-only">, account menu</span>
         </DropdownMenuTrigger>
       ) : (
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu" />}>{avatar}</DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" />}>
+          {avatar}
+          <span className="sr-only">Account menu</span>
+        </DropdownMenuTrigger>
       )}
       <DropdownMenuContent align={className ? "start" : "end"} side={side} className="w-60">
         <DropdownMenuGroup>

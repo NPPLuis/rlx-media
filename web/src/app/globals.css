@@ -171,6 +171,12 @@
   }
 }
 
+/* Round corners that cut a card's picture along the same line as the card. `overflow: hidden` leaves it a pixel out when the card is scaled. */
+@utility card-edge-* {
+  border-radius: --value(--radius-*);
+  clip-path: inset(0 round --value(--radius-*));
+}
+
 /* Holds rows that belong together, the navigation or a real object. Never inside another. */
 @utility surface {
   background-color: var(--card);
