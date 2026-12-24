@@ -36,29 +36,29 @@ export function WebCard({
   const { background, text, label } = colors;
   return (
     <div className="w-full overflow-hidden rounded-3xl text-left" style={{ backgroundColor: background, color: text }}>
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+      <div className="flex items-center gap-3 px-6 pt-6 pb-5">
         {logo}
         <div className="min-w-0">
           <p className="truncate text-sm" style={{ color: label }}>
             {brand}
           </p>
-          <p className="truncate font-medium">{name}</p>
+          <p className="truncate font-semibold">{name}</p>
         </div>
       </div>
       {band}
-      <div className="flex justify-between gap-4 px-5 pt-4">
+      <div className="flex justify-between gap-4 px-6 pt-5">
         {[words.stamps, words.rewards].map(({ label: title, value }, i) => (
           <p key={title} className={cn("flex min-w-0 flex-col", i > 0 && "items-end text-right")}>
             <span className="max-w-full truncate text-xs" style={{ color: label }}>
               {title}
             </span>
-            <span className="text-lg font-medium tabular-nums">{value}</span>
+            <span className="text-xl font-semibold tabular-nums">{value}</span>
           </p>
         ))}
       </div>
-      <div className="flex flex-col items-center gap-4 px-5 pt-3 pb-6 text-center">
+      <div className="flex flex-col items-center gap-5 px-6 pt-4 pb-6 text-center">
         <div>
-          <p className="font-medium text-balance">{words.message}</p>
+          <p className="font-semibold text-balance">{words.message}</p>
           {words.detail && (
             <p className="text-sm text-balance" style={{ color: label }}>
               {words.detail}
@@ -67,7 +67,7 @@ export function WebCard({
         </div>
         {code}
         {written && (
-          <p className="font-mono text-sm" style={{ color: label }}>
+          <p className="-mt-1 text-sm tracking-[0.12em] tabular-nums" style={{ color: label }}>
             {written}
           </p>
         )}

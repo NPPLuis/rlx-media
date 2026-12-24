@@ -13,9 +13,11 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { listButton } from "@/components/ui/list";
 import type { FormState } from "@/lib/forms";
 import type { Locale } from "@/lib/loyalty/card";
 import { customerWords } from "@/lib/loyalty/customer";
+import { cn } from "@/lib/utils";
 
 /** Lets a customer delete their own card, after asking. */
 export function RemoveCard({ locale, action }: { locale: Locale; action: () => Promise<FormState> }) {
@@ -24,7 +26,7 @@ export function RemoveCard({ locale, action }: { locale: Locale; action: () => P
   const [pending, start] = useTransition();
   return (
     <AlertDialog onOpenChange={() => setMessage(undefined)}>
-      <AlertDialogTrigger render={<Button variant="ghost" />}>{words.remove}</AlertDialogTrigger>
+      <AlertDialogTrigger className={cn(listButton, "text-destructive")}>{words.remove}</AlertDialogTrigger>
       <AlertDialogContent lang={locale}>
         <AlertDialogHeader>
           <AlertDialogTitle>{words.removeTitle}</AlertDialogTitle>
