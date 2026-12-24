@@ -71,6 +71,7 @@ func run() error {
 	pictures := services.NewPictureService(store, files, queue)
 	cards := services.NewCardService(store, cardTokens, queue)
 	wallets := services.NewWalletService(store, cardTokens, addresses, pictures, connected)
+	team := services.NewTeamService(store, addresses)
 
 	var wg sync.WaitGroup
 	consumer := events.NewConsumer(cfg.KafkaBrokers, services.NewBrandSync(store, queue))
@@ -84,7 +85,7 @@ func run() error {
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(programs, pictures, cards, wallets, tokens, addresses).Router(),
+		Handler:           handlers.New(programs, pictures, cards, wallets, team, tokens, addresses).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

@@ -57,7 +57,7 @@ func newAPIWith(t *testing.T, withWallets bool) *api {
 	pictures := services.NewPictureService(store, files, queue)
 	wallets := services.NewWalletService(store, cardTokens, addresses, pictures, connected)
 	h := New(services.NewProgramService(store, queue), pictures, services.NewCardService(store, cardTokens, queue), wallets,
-		services.NewTokenVerifier(testSecret), addresses)
+		services.NewTeamService(store, addresses), services.NewTokenVerifier(testSecret), addresses)
 	return &api{t: t, router: h.Router(), sync: services.NewBrandSync(store, queue), wallets: wallets, google: google}
 }
 

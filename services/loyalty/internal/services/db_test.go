@@ -56,6 +56,7 @@ type fixture struct {
 	google    *fakeGoogle
 	apple     *fakeApple
 	wallets   *WalletService
+	team      *TeamService
 	clock     *clock
 	joined    int
 }
@@ -81,6 +82,7 @@ func newFixture(t *testing.T) *fixture {
 		google:    connected.Google.(*fakeGoogle),
 		apple:     connected.Apple.(*fakeApple),
 		wallets:   NewWalletService(store, tokens, NewAddresses("https://cards.example.com"), pictures, connected),
+		team:      NewTeamService(store, NewAddresses("https://cards.example.com")),
 		programs:  NewProgramService(store, queue),
 		pictures:  pictures,
 		cards:     NewCardService(store, tokens, queue),
@@ -88,8 +90,8 @@ func newFixture(t *testing.T) *fixture {
 		retention: NewRetention(store, files, queue),
 		clock:     &clock{at: time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC)},
 	}
-	f.programs.now, f.pictures.now, f.cards.now, f.sync.now, f.retention.now, f.wallets.now =
-		f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now
+	f.programs.now, f.pictures.now, f.cards.now, f.sync.now, f.retention.now, f.wallets.now, f.team.now =
+		f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now
 	return f
 }
 

@@ -17,6 +17,13 @@ var (
 	ErrImageTooLarge   = errors.New("the image is too large")
 	ErrNotPNG          = errors.New("the image is not a PNG file")
 	ErrForbidden       = errors.New("your role on this brand does not allow this")
+	// ErrNotYours refuses a phone of the team that undoes what someone else did.
+	ErrNotYours = errors.New("a phone of the team can only undo what it did itself")
+	// ErrInviteNotFound means that the link of a phone was used, ran out or
+	// never was one.
+	ErrInviteNotFound  = errors.New("this link does not work any more")
+	ErrDeviceNotFound  = errors.New("phone not found")
+	ErrTooManyDevices  = errors.New("the brand has too many phones, remove one first")
 	ErrVersionConflict = errors.New("the loyalty program was changed elsewhere")
 	// ErrBackToDraft refuses to hide a program customers may have cards of.
 	ErrBackToDraft = errors.New("a program that was active cannot go back to draft")

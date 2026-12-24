@@ -128,6 +128,9 @@ func (s *BrandSync) closeBrand(ctx context.Context, tx *repositories.Store, bran
 	if err := tx.Members.DeleteAllForBrand(ctx, brandID); err != nil {
 		return err
 	}
+	if err := tx.Team.DeleteAllForBrand(ctx, brandID); err != nil {
+		return err
+	}
 	if err := tx.Brands.Delete(ctx, brandID); err != nil {
 		return err
 	}

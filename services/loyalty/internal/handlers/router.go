@@ -23,17 +23,19 @@ type Handler struct {
 	pictures  *services.PictureService
 	cards     *services.CardService
 	wallets   *services.WalletService
+	team      *services.TeamService
 	tokens    *services.TokenVerifier
 	addresses services.Addresses
 }
 
 // New builds the handler.
-func New(programs *services.ProgramService, pictures *services.PictureService, cards *services.CardService, wallets *services.WalletService, tokens *services.TokenVerifier, addresses services.Addresses) *Handler {
-	return &Handler{programs: programs, pictures: pictures, cards: cards, wallets: wallets, tokens: tokens, addresses: addresses}
+func New(programs *services.ProgramService, pictures *services.PictureService, cards *services.CardService, wallets *services.WalletService, team *services.TeamService, tokens *services.TokenVerifier, addresses services.Addresses) *Handler {
+	return &Handler{programs: programs, pictures: pictures, cards: cards, wallets: wallets, team: team, tokens: tokens, addresses: addresses}
 }
 
-// Router returns the routes. Everything but the health check, the customers'
-// routes under /public and Apple Wallet's needs a token.
+// Router returns the routes. Everything but the health check, the routes under
+// /public and Apple Wallet's needs the token of an account, or under /team that
+// of a phone.
 func (h *Handler) Router() *gin.Engine {
 	r := gin.New()
 	r.Use(logRequest, recoverPanic)
@@ -65,6 +67,18 @@ func (h *Handler) Router() *gin.Engine {
 	api.POST("/cards/:code/stamps", h.stampCard)
 	api.POST("/cards/:code/claims", h.claimReward)
 	api.POST("/card-events/:id/undo", h.undoEvent)
+	api.GET("/team-devices", h.listTeamDevices)
+	api.POST("/team-devices", h.inviteTeamDevice)
+	api.DELETE("/team-devices/:id", h.removeTeamDevice)
+
+	// The phones of a brand's team. This is all they can ask.
+	phone := r.Group("/team", limitBody(maxBodyBytes), h.authenticateDevice)
+	phone.GET("", h.getPhone)
+	phone.DELETE("", h.leaveTeam)
+	phone.GET("/cards/:code", h.getCard)
+	phone.POST("/cards/:code/stamps", h.stampCard)
+	phone.POST("/cards/:code/claims", h.claimReward)
+	phone.POST("/card-events/:id/undo", h.undoEvent)
 
 	// Customers have no account. What lets one into a card is the token in
 	// its address.
@@ -76,6 +90,7 @@ func (h *Handler) Router() *gin.Engine {
 	public.DELETE("/cards/:token", h.deleteCustomerCard)
 	public.POST("/cards/:token/google", h.saveToGoogle)
 	public.GET("/cards/:token/apple", h.getApplePass)
+	public.POST("/team-devices", h.joinTeam)
 
 	// Devices with a card in Apple Wallet, which picks these paths itself.
 	devices := r.Group("/apple/v1", limitBody(maxBodyBytes))

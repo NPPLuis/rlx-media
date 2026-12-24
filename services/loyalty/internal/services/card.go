@@ -45,6 +45,9 @@ type ActionResult struct {
 type CardDetails struct {
 	CardState
 	Events []EventState
+	// Phones are the names of the team's phones that did some of them, by ID.
+	// The rest was done by members.
+	Phones map[uuid.UUID]string
 }
 
 // CardRow is a card in a listing.
@@ -108,9 +111,10 @@ func (s *CardService) List(ctx context.Context, caller Caller, brandID uuid.UUID
 	return rows, total, nil
 }
 
-// Get returns a card with its recent actions. Editors and owners may.
+// Get returns a card with its recent actions. Editors, owners and the phones of
+// the team may, but a phone sees no actions.
 func (s *CardService) Get(ctx context.Context, caller Caller, brandID uuid.UUID, code string) (*CardDetails, error) {
-	if _, err := access(ctx, s.store, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
+	if err := mayScan(ctx, s.store, caller, brandID); err != nil {
 		return nil, err
 	}
 	card, err := s.byCode(ctx, caller, brandID, code, s.store.Cards.FindByCode)
@@ -125,6 +129,9 @@ func (s *CardService) Get(ctx context.Context, caller Caller, brandID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
+	if caller.device() {
+		return &CardDetails{CardState: *state}, nil
+	}
 	recent, err := s.store.Events.Recent(ctx, card.ID, recentEvents)
 	if err != nil {
 		return nil, err
@@ -133,7 +140,9 @@ func (s *CardService) Get(ctx context.Context, caller Caller, brandID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	return &CardDetails{CardState: *state, Events: events}, nil
+	details := &CardDetails{CardState: *state, Events: events}
+	details.Phones, err = s.phones(ctx, recent)
+	return details, err
 }
 
 // Delete deletes a card. Editors and owners may.
@@ -160,7 +169,16 @@ func (s *CardService) delete(ctx context.Context, tx *repositories.Store, id uui
 	return s.wallets.cardsChanged(ctx, tx, []models.Card{*card}, false, now)
 }
 
-// Stamp adds count stamps to a card. Editors and owners may. key identifies
+// phones names the phones of the team among those who did the events.
+func (s *CardService) phones(ctx context.Context, events []models.CardEvent) (map[uuid.UUID]string, error) {
+	ids := make([]uuid.UUID, len(events))
+	for i := range events {
+		ids[i] = events[i].ActorID
+	}
+	return s.store.Team.Names(ctx, ids)
+}
+
+// Stamp adds count stamps to a card. Whoever may scan it may. key identifies
 // the request: sending it again returns the same action and adds nothing.
 func (s *CardService) Stamp(ctx context.Context, caller Caller, brandID uuid.UUID, code string, key uuid.UUID, count int) (*ActionResult, error) {
 	var result *ActionResult
@@ -186,7 +204,7 @@ func (s *CardService) Stamp(ctx context.Context, caller Caller, brandID uuid.UUI
 }
 
 // Claim gives the customer a reward the card earned: the one named, or the
-// oldest when rewardID is nil. Editors and owners may. key works as in
+// oldest when rewardID is nil. Whoever may scan the card may. key works as in
 // Stamp.
 func (s *CardService) Claim(ctx context.Context, caller Caller, brandID uuid.UUID, code string, key uuid.UUID, rewardID *uuid.UUID) (*ActionResult, error) {
 	var result *ActionResult
@@ -222,12 +240,12 @@ func (s *CardService) Claim(ctx context.Context, caller Caller, brandID uuid.UUI
 }
 
 // Undo takes back the latest action on a card, up to UndoWindow after it.
-// Editors and owners may, whoever did it and whatever state the program is
-// in.
+// Editors and owners may, whoever did it, and a phone of the team only what it
+// did itself. The state of the program does not matter.
 func (s *CardService) Undo(ctx context.Context, caller Caller, brandID, eventID uuid.UUID) (*ActionResult, error) {
 	var result *ActionResult
 	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
-		if _, err := access(ctx, tx, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
+		if err := mayScan(ctx, tx, caller, brandID); err != nil {
 			return err
 		}
 		program, err := tx.Programs.FindByBrandForShare(ctx, brandID)
@@ -243,6 +261,9 @@ func (s *CardService) Undo(ctx context.Context, caller Caller, brandID, eventID 
 		event, err := tx.Events.Find(ctx, eventID)
 		if err != nil {
 			return eventErr(err)
+		}
+		if caller.device() && event.ActorID != caller.ID {
+			return ErrNotYours
 		}
 		latest := uuid.Nil
 		if last, err := tx.Events.Latest(ctx, card.ID); err == nil {
@@ -282,7 +303,7 @@ func (s *CardService) Undo(ctx context.Context, caller Caller, brandID, eventID 
 // leaves a card on rules that were just replaced. The card is locked for
 // this action alone, so actions on one card run one after the other.
 func (s *CardService) lock(ctx context.Context, tx *repositories.Store, caller Caller, brandID uuid.UUID, code string) (*models.Program, *models.Card, error) {
-	if _, err := access(ctx, tx, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
+	if err := mayScan(ctx, tx, caller, brandID); err != nil {
 		return nil, nil, err
 	}
 	program, err := tx.Programs.FindByBrandForShare(ctx, brandID)

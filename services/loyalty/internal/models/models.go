@@ -156,7 +156,8 @@ type CardEvent struct {
 	CardID uuid.UUID `gorm:"type:uuid"`
 	Type   string
 	// Count is how many stamps were added, 1 for a claim.
-	Count                   int
+	Count int
+	// ActorID is who did it: the account of a member or a TeamDevice.
 	ActorID                 uuid.UUID `gorm:"type:uuid"`
 	IdempotencyKey          uuid.UUID `gorm:"type:uuid"`
 	UndoneAt                *time.Time
@@ -231,6 +232,26 @@ type AppleDevice struct {
 type AppleRegistration struct {
 	DeviceID string    `gorm:"primaryKey"`
 	CardID   uuid.UUID `gorm:"type:uuid;primaryKey"`
+}
+
+// TeamDevice is a phone of a brand's team that scans cards without an account.
+// It starts as a link that works once, and the phone that opens it gets a
+// token.
+type TeamDevice struct {
+	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
+	BrandID uuid.UUID `gorm:"type:uuid"`
+	// Name is who has the phone, for the history of the cards.
+	Name string
+	// InviteHash and TokenHash are SHA-256 sums: of the code in the link until
+	// it is used, and of the phone's token from then until it is removed.
+	InviteHash      []byte
+	InviteExpiresAt *time.Time
+	TokenHash       []byte
+	CreatedBy       uuid.UUID `gorm:"type:uuid"`
+	CreatedAt       time.Time
+	JoinedAt        *time.Time
+	LastUsedAt      *time.Time
+	RevokedAt       *time.Time
 }
 
 // Brand is the local copy of a brand's name from the brands service.

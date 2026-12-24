@@ -9,11 +9,17 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
 )
 
-// Caller is the account a request acts for.
+// Caller is who a request acts for: an account or a phone of a brand's team.
 type Caller struct {
 	ID    uuid.UUID
 	Admin bool
+	// Brand is set for a phone of the team. It can scan cards of that brand and
+	// nothing else.
+	Brand uuid.UUID
 }
+
+// device reports whether the caller is a phone of a brand's team.
+func (c Caller) device() bool { return c.Brand != uuid.Nil }
 
 var roleRank = map[string]int{
 	models.RoleViewer: 1,
@@ -42,6 +48,9 @@ func authorize(memberRole string, admin, brandKnown bool, need string, notFound 
 // access checks the caller holds at least need on the brand. notFound is the
 // error for a caller outside the brand.
 func access(ctx context.Context, store *repositories.Store, caller Caller, brandID uuid.UUID, need string, notFound error) (string, error) {
+	if caller.device() {
+		return "", notFound
+	}
 	role, err := store.Members.Role(ctx, brandID, caller.ID)
 	if err != nil {
 		return "", err
@@ -53,4 +62,17 @@ func access(ctx context.Context, store *repositories.Store, caller Caller, brand
 		}
 	}
 	return authorize(role, caller.Admin, known, need, notFound)
+}
+
+// mayScan checks that the caller may find cards of the brand, stamp them and
+// give their rewards: its editors and owners, and the phones of its team.
+func mayScan(ctx context.Context, store *repositories.Store, caller Caller, brandID uuid.UUID) error {
+	if caller.device() {
+		if caller.Brand != brandID {
+			return ErrBrandNotFound
+		}
+		return nil
+	}
+	_, err := access(ctx, store, caller, brandID, models.RoleEditor, ErrBrandNotFound)
+	return err
 }

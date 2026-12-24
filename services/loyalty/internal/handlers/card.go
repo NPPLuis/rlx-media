@@ -82,10 +82,13 @@ func newCardView(s *services.CardState) cardView {
 // eventView is one action on a card. Rewards are the ones a stamp earned or
 // a claim gave.
 type eventView struct {
-	ID        uuid.UUID    `json:"id"`
-	Type      string       `json:"type"`
-	Count     int          `json:"count"`
-	ActorID   uuid.UUID    `json:"actor_id"`
+	ID      uuid.UUID `json:"id"`
+	Type    string    `json:"type"`
+	Count   int       `json:"count"`
+	ActorID uuid.UUID `json:"actor_id"`
+	// ActorName is the name of the team's phone that did it, null for a member:
+	// this service does not know their names.
+	ActorName *string      `json:"actor_name"`
 	Rewards   []rewardView `json:"rewards"`
 	CreatedAt time.Time    `json:"created_at"`
 	UndoneAt  *time.Time   `json:"undone_at"`
@@ -152,7 +155,7 @@ func (h *Handler) listCards(c *gin.Context) {
 }
 
 func (h *Handler) getCard(c *gin.Context) {
-	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	brandID, ok := brandOf(c)
 	if !ok {
 		return
 	}
@@ -161,9 +164,16 @@ func (h *Handler) getCard(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	if caller(c).Brand != uuid.Nil {
+		c.JSON(http.StatusOK, newCardView(&details.CardState))
+		return
+	}
 	events := make([]eventView, len(details.Events))
 	for i, event := range details.Events {
 		events[i] = newEventView(event)
+		if name, ok := details.Phones[event.Event.ActorID]; ok {
+			events[i].ActorName = &name
+		}
 	}
 	c.JSON(http.StatusOK, cardDetailsView{cardView: newCardView(&details.CardState), Events: events})
 }
@@ -181,7 +191,7 @@ func (h *Handler) deleteCard(c *gin.Context) {
 }
 
 func (h *Handler) stampCard(c *gin.Context) {
-	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	brandID, ok := brandOf(c)
 	if !ok {
 		return
 	}
@@ -202,7 +212,7 @@ func (h *Handler) stampCard(c *gin.Context) {
 }
 
 func (h *Handler) claimReward(c *gin.Context) {
-	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	brandID, ok := brandOf(c)
 	if !ok {
 		return
 	}
@@ -224,7 +234,7 @@ func (h *Handler) claimReward(c *gin.Context) {
 }
 
 func (h *Handler) undoEvent(c *gin.Context) {
-	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	brandID, ok := brandOf(c)
 	if !ok {
 		return
 	}
