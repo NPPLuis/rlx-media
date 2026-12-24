@@ -15,6 +15,9 @@ const routes: { method: string; path: RegExp; /** Whether the card has to prove 
 /** What Apple Wallet can send with a request. Anything else, such as a session's cookies, stays here. */
 const passed = ["content-type", "if-modified-since"];
 
+/** The most a request holds, in bytes: a push token, or what went wrong on a phone. The service takes no more either. */
+const MAX_BODY = 64 * 1024;
+
 export type AppleRequest = { path: string; headers: Record<string, string> };
 
 /**
@@ -38,4 +41,23 @@ export function appleRequest(method: string, segments: string[], query: URLSearc
   }
   const since = query.get("passesUpdatedSince");
   return { path: `/apple/${path}${since ? `?passesUpdatedSince=${encodeURIComponent(since)}` : ""}`, headers };
+}
+
+/**
+ * What a request says, or null when it is more than Apple Wallet ever sends.
+ * Nothing after that is read: anyone can send something to this address.
+ */
+export async function appleBody(body: ReadableStream<Uint8Array> | null): Promise<string | null> {
+  const chunks: Uint8Array[] = [];
+  const reader = body?.getReader();
+  let size = 0;
+  for (let next = await reader?.read(); next?.value; next = await reader?.read()) {
+    size += next.value.byteLength;
+    if (size > MAX_BODY) {
+      await reader?.cancel();
+      return null;
+    }
+    chunks.push(next.value);
+  }
+  return Buffer.concat(chunks).toString();
 }

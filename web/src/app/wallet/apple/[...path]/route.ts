@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { loyaltyApple } from "@/lib/loyalty/api";
-import { appleRequest } from "@/lib/loyalty/apple-service";
+import { appleBody, appleRequest } from "@/lib/loyalty/apple-service";
 
 /** What a phone looks at in the answer. */
 const answered = ["content-type", "last-modified"];
@@ -15,7 +15,8 @@ async function handle(request: NextRequest, { params }: RouteContext<"/wallet/ap
   const asked = appleRequest(request.method, path, request.nextUrl.searchParams, request.headers);
   if (typeof asked === "number") return new NextResponse(null, { status: asked });
 
-  const body = request.method === "POST" ? await request.text() : undefined;
+  const body = request.method === "POST" ? await appleBody(request.body) : undefined;
+  if (body === null) return new NextResponse(null, { status: 413 });
   const response = await loyaltyApple(asked.path, { method: request.method, headers: asked.headers, body });
   if (!response) return new NextResponse(null, { status: 502 });
   const headers = new Headers({ "cache-control": "no-store" });

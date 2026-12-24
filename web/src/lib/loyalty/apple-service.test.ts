@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { appleRequest } from "./apple-service.ts";
+import { appleBody, appleRequest } from "./apple-service.ts";
 
 const card = ["v1", "devices", "abc123", "registrations", "pass.com.example.cards", "01a2a7d9-34a2-7272-a228-d0166b170deb"];
 const signed = new Headers({ authorization: "ApplePass secret", cookie: "rlx_access=x", "content-type": "application/json", "x-forwarded-for": "203.0.113.7" });
@@ -44,5 +44,31 @@ describe("appleRequest", () => {
       ["GET", []],
     ];
     for (const [method, segments] of others) assert.equal(appleRequest(method, segments, none, signed), 404, `${method} ${segments.join("/")}`);
+  });
+});
+
+describe("appleBody", () => {
+  const stream = (chunks: number, bytes: number, read = { chunks: 0 }) =>
+    new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (read.chunks === chunks) return controller.close();
+          read.chunks++;
+          controller.enqueue(new TextEncoder().encode("ș".repeat(bytes / 2)));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+
+  it("reads what a phone sends", async () => {
+    assert.equal(await appleBody(new Response('{"pushToken":"ab12"}').body), '{"pushToken":"ab12"}');
+    assert.equal(await appleBody(stream(64, 1024)), "ș".repeat(32 * 1024));
+    assert.equal(await appleBody(null), "");
+  });
+
+  it("stops at more than that", async () => {
+    const read = { chunks: 0 };
+    assert.equal(await appleBody(stream(1000, 1024, read)), null);
+    assert.equal(read.chunks, 65);
   });
 });
