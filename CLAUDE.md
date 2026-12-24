@@ -85,6 +85,7 @@ Dependencies point one way: handlers call services, services call repositories. 
 - Read `web/AGENTS.md` first. This Next.js version differs from older ones; check the bundled docs in `web/node_modules/next/dist/docs/` before using an API from memory.
 - TypeScript everywhere, no `any`. Import from `src` with the `@/` alias.
 - Server components by default. Add `"use client"` only for state, effects or browser APIs, and keep that component small.
+- Signed-in pages go in `src/app/(app)/(pages)/`, or in `src/app/(app)/(tasks)/` when a page fills the room and brings its own bar. The layout of `(app)` holds the navigation, so it stays in place between pages; a page never renders it.
 - Components live in `src/components/<area>/`. A component used by one page stays in that page's area.
 - Styling is Tailwind utilities on the tokens in `src/app/globals.css` and the components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/shell/`, `src/components/site/`, `src/components/forms/`).
 - The page must pass `npm run lint`, `npx tsc --noEmit` and `npm test` (unit tests with `node --test`, next to the code as `*.test.ts`), and must work at phone width (390px) without horizontal scroll.

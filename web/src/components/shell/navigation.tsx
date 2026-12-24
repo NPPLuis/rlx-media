@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { BrandsIcon, CheckIcon, SelectorIcon } from "@/components/icons";
@@ -33,6 +33,9 @@ const everywhere: Place[] = [
 ];
 
 const row = "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-muted pointer-coarse:h-11";
+
+/** Whether the page is for one task, by the route group it is in. It brings its own bar then. */
+const useTask = () => useSelectedLayoutSegment() === "(tasks)";
 
 /** The navigation of signed-in pages on wide screens. */
 export function Sidebar({ brands, account }: NavigationProps) {
@@ -130,7 +133,9 @@ function BrandSwitcher({ brands, brand, path, className }: { brands: NavBrand[];
 /** The top of signed-in pages on phones: the brand, and the account. */
 export function TopBar({ brands, account }: NavigationProps) {
   const path = usePathname();
+  const task = useTask();
   const brandId = brandIn(path);
+  if (task) return null;
   return (
     <div className="flex h-full min-w-0 flex-1 items-center justify-between gap-4">
       {brandId ? (
@@ -151,10 +156,12 @@ export function TopBar({ brands, account }: NavigationProps) {
 /** The bottom of signed-in pages on phones: the brand's apps, or the main places outside of one. */
 export function TabBar() {
   const path = usePathname();
+  const task = useTask();
   const brandId = brandIn(path);
   const places = brandId ? [...sectionsOf(brandId, false).slice(0, 1), ...appsOf(brandId)] : everywhere;
   // The sections of a brand are reached from its overview.
   const inSection = brandId !== undefined && path.startsWith("/dashboard/");
+  if (task) return null;
   return (
     <nav
       aria-label="Main"

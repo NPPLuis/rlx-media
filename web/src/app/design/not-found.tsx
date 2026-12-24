@@ -5,7 +5,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 
 export default function DesignNotFound() {
   return (
-    <Empty className="min-h-dvh">
+    <Empty className="py-24">
       <EmptyHeader>
         <EmptyTitle>This brand is not available</EmptyTitle>
         <EmptyDescription>It was deleted, or you are not one of the people who work on it</EmptyDescription>

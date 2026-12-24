@@ -32,7 +32,7 @@ Around the gallery, the landing page lists what else is inside (generated media,
 
 ### Navigation
 
-Signed-in pages share `src/components/shell/`. From 1024px there is a sidebar with the brand (a menu that opens the same place for another one), its sections, its apps, the gallery and the account; outside of a brand it lists the brands. Narrower screens have the brand and the account in a bar at the top and the overview and the apps in a bar at the bottom. A page for one task, such as the loyalty card editor, brings its own bar (`<Shell task>`). Where a page belongs is worked out from its address in `places.ts`, with unit tests.
+Signed-in pages share `src/components/shell/`. From 1024px there is a sidebar with the brand (a menu that opens the same place for another one), its sections, its apps, the gallery and the account; outside of a brand it lists the brands. Narrower screens have the brand and the account in a bar at the top and the overview and the apps in a bar at the bottom. These pages are in the route group `src/app/(app)/`, whose layout holds the navigation, so it stays in place from page to page: `(pages)` has the pages that are a column beside the sidebar, and `(tasks)` those that fill the room and bring their own bar, such as the loyalty card editor. The Design and Video editors are outside of the group and use the whole screen. Server Actions and Route Handlers are in the folders of their areas (`src/app/dashboard/`, `src/app/loyalty/` and so on). Where a page belongs is worked out from its address in `places.ts`, with unit tests.
 
 ### Brand pages
 
