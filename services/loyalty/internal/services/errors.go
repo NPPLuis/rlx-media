@@ -43,6 +43,7 @@ var (
 	// ErrWalletUnavailable means the wallet may take the card a little later.
 	ErrWalletUnavailable = errors.New("the wallet cannot be reached, try again in a moment")
 	ErrWalletRefused     = errors.New("the wallet did not take the card")
+	ErrTooManySaves      = errors.New("this card was added to the wallet too often, try again in a few minutes")
 	// ErrNotApplePass refuses a request of Apple Wallet that does not prove it
 	// comes from the card it names.
 	ErrNotApplePass = errors.New("the request does not come from this card")

@@ -6,11 +6,13 @@ export function WalletStatus({ name, state, missing }: { name: string; state: Wa
   return (
     <div>
       <h3 className="font-medium">{name}</h3>
-      <p className="mt-1 text-sm text-pretty text-muted-foreground">
-        {state.configured ? "Customers can add the card from its page" : "Not configured. Customers use the card in the browser"}
-      </p>
+      {!(state.configured && missing) && (
+        <p className="mt-1 text-sm text-pretty text-muted-foreground">
+          {state.configured ? "Customers can add the card from its page" : "Not configured. Customers use the card in the browser"}
+        </p>
+      )}
       {state.configured && missing && (
-        <p role="alert" className="mt-2 text-sm text-pretty text-destructive">
+        <p role="alert" className="mt-1 text-sm text-pretty text-destructive">
           {missing}
         </p>
       )}

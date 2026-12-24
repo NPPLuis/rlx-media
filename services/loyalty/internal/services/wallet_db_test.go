@@ -127,6 +127,30 @@ func TestSaveToGoogle(t *testing.T) {
 	wantErr(t, err, ErrWalletNotConfigured)
 }
 
+func TestOneCardCannotUseUpGoogle(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	_, p := f.shop(t, nil)
+	_, token := f.join(t, p, "Maria")
+	_, other := f.join(t, p, "Ioana")
+	for range maxGoogleSaves {
+		if _, err := f.wallets.SaveToGoogle(ctx, token); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.google.took()
+	_, err := f.wallets.SaveToGoogle(ctx, token)
+	wantErr(t, err, ErrTooManySaves)
+	want(t, f.google.took())
+	if _, err := f.wallets.SaveToGoogle(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.advance(googleSavesPeriod)
+	if _, err := f.wallets.SaveToGoogle(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGoogleHearsOfEveryAction(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

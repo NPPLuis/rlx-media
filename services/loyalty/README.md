@@ -271,6 +271,7 @@ The code in the link and the token are 32 random bytes each, and only their SHA-
 
 - 30 new cards per hour for each connection and program, then `429 too_many_cards`. The addresses of one IPv6 /64 network count as one connection.
 - 20 codes that name no card per member or phone in 15 minutes, then `429 too_many_lookups` for every code until some time has passed, so cards cannot be found by trying codes.
+- 10 times in 10 minutes that a card can be put into Google Wallet, then `429 too_many_saves`. Google allows so many requests for all brands together.
 
 The counts are in the memory of the process: they start over when it restarts, and several copies of the service would each count on their own.
 

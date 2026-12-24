@@ -66,6 +66,7 @@ var responses = []struct {
 	{services.ErrWalletNotConfigured, http.StatusServiceUnavailable, "not_configured"},
 	{services.ErrWalletUnavailable, http.StatusServiceUnavailable, "wallet_unavailable"},
 	{services.ErrWalletRefused, http.StatusBadGateway, "wallet_refused"},
+	{services.ErrTooManySaves, http.StatusTooManyRequests, "too_many_saves"},
 }
 
 // fail maps a service error to its HTTP response.

@@ -15,6 +15,11 @@ const (
 	// lookupsPeriod.
 	maxLookups    = 20
 	lookupsPeriod = 15 * time.Minute
+	// maxGoogleSaves is how often one card can be put into Google Wallet in
+	// googleSavesPeriod. Google allows so many requests for all brands
+	// together, and anyone with a card could use them up.
+	maxGoogleSaves    = 10
+	googleSavesPeriod = 10 * time.Minute
 	// maxAppleLogs is how many messages from Apple Wallet are logged in
 	// appleLogsPeriod. Anyone can send them.
 	maxAppleLogs    = 60

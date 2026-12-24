@@ -201,6 +201,7 @@ type WalletService struct {
 	addresses Addresses
 	pictures  *PictureService
 	Wallets
+	saves  *limiter // additions to Google Wallet, per card
 	logged *limiter // messages from Apple Wallet
 	now    func() time.Time
 
@@ -214,7 +215,7 @@ type WalletService struct {
 func NewWalletService(store *repositories.Store, tokens *CardTokens, addresses Addresses, pictures *PictureService, wallets Wallets) *WalletService {
 	return &WalletService{
 		store: store, tokens: tokens, addresses: addresses, pictures: pictures, Wallets: wallets,
-		logged: newLimiter(maxAppleLogs, appleLogsPeriod), now: utcNow, sent: map[uuid.UUID]string{},
+		saves: newLimiter(maxGoogleSaves, googleSavesPeriod), logged: newLimiter(maxAppleLogs, appleLogsPeriod), now: utcNow, sent: map[uuid.UUID]string{},
 	}
 }
 
@@ -244,6 +245,9 @@ func (s *WalletService) SaveToGoogle(ctx context.Context, token string) (string,
 	id, err := s.tokens.ParseView(token)
 	if err != nil {
 		return "", err
+	}
+	if !s.saves.hit(id.String(), s.now()) {
+		return "", ErrTooManySaves
 	}
 	// From here on Google is told about every change of the card, so none made
 	// while it is being added is missed.
