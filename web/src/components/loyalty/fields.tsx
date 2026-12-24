@@ -224,22 +224,22 @@ export function PictureField({
             Brand&apos;s files
           </Button>
           {children}
+          <input
+            ref={input}
+            type="file"
+            accept={PICTURE_TYPES.join(",")}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void use(async () => file, file.name);
+            }}
+          />
         </div>
       </div>
       {message ? <FieldError>{message}</FieldError> : hint && <FieldDescription>{hint}</FieldDescription>}
-      <input
-        ref={input}
-        type="file"
-        accept={PICTURE_TYPES.join(",")}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void use(async () => file, file.name);
-        }}
-      />
       <ImagePicker
         brandId={brandId}
         open={library}

@@ -269,7 +269,7 @@ export function CardEditor({ brand, saved, version, savedPictures, design, custo
       : (refused.message ?? (Object.keys(problems).length > 0 ? "Check the fields marked in red" : dirty ? (kept.card ? "Unsaved changes" : "Not saved yet") : "Saved"));
 
   return (
-    <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
       <section
         aria-label="Preview"
         className="sticky top-0 z-20 -mx-6 flex items-start gap-4 border-b bg-background px-6 py-3 lg:top-8 lg:order-2 lg:mx-0 lg:flex-col lg:self-start lg:border-b-0 lg:p-0 max-lg:[@media(max-height:600px)]:static"
