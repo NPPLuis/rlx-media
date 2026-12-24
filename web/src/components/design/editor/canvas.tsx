@@ -7,7 +7,7 @@ import {
   boundsOf,
   center,
   corners,
-  fontStacks,
+  fontStack,
   handles,
   intersects,
   normalizePath,
@@ -35,7 +35,8 @@ export type Viewport = { zoom: number; x: number; y: number };
 export const MIN_ZOOM = 0.02;
 export const MAX_ZOOM = 64;
 
-export type Defaults = { fill: string; stroke: string; text: string };
+/** What a new layer starts with. `font` is the brand family new texts use, when the brand has fonts. */
+export type Defaults = { fill: string; stroke: string; text: string; font?: string };
 
 type Props = {
   history: SceneHistory;
@@ -282,6 +283,7 @@ export function Canvas({
           type: "text",
           text: "",
           fontFamily: "sans",
+          ...(defaults.font && { brandFont: defaults.font }),
           fontSize,
           fontWeight: 500,
           lineHeight: 1.2,
@@ -705,7 +707,7 @@ function TextEditor({
         height: Math.max(node.height, node.fontSize * node.lineHeight) * viewport.zoom,
         transform: `rotate(${node.rotation}deg)`,
         transformOrigin: "center",
-        fontFamily: fontStacks[node.fontFamily],
+        fontFamily: fontStack(node),
         fontSize: node.fontSize * viewport.zoom,
         fontWeight: node.fontWeight,
         lineHeight: node.lineHeight,

@@ -8,13 +8,17 @@ import {
   HEX_COLOR,
   MAX_COLORS,
   MAX_LOGO_BYTES,
+  MAX_RESOURCE_BYTES,
   MAX_SHORT_DESCRIPTION,
   brandsRequest,
   formatBytes,
   type Brand,
   type BrandColor,
+  type Resource,
 } from "@/lib/brands/api";
-import { done, failure, isEmail, text, type FormState } from "@/lib/forms";
+import { FONT_TYPES, MAX_FONTS, checkFonts, isFontFile, type FontEntry } from "@/lib/brands/fonts";
+import { isId } from "@/lib/brands/library";
+import { done, failure, isEmail, sentence, text, type FormState } from "@/lib/forms";
 
 const brandPath = (id: string) => `/brands/${encodeURIComponent(id)}`;
 
@@ -95,6 +99,56 @@ export async function saveColors(id: string, colors: BrandColor[]): Promise<Colo
   if (!result.ok) return { message: failure(result).message ?? "Some colors are invalid" };
   refresh();
   return { done: Date.now() };
+}
+
+export type FontsState = { message?: string; errors?: Record<number, string>; done?: number };
+
+export async function saveFonts(id: string, fonts: FontEntry[]): Promise<FontsState> {
+  if (fonts.length > MAX_FONTS) return { message: `A brand can have at most ${MAX_FONTS} font files` };
+  const cleaned = fonts.map((f) => ({ name: f.name.trim(), weight: Number(f.weight), resource_id: f.resource_id }));
+  if (!cleaned.every((f) => isId(f.resource_id))) return { message: "Upload the font files again" };
+  const errors = checkFonts(cleaned);
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const result = await brandsRequest<Brand>(brandPath(id), {
+    method: "PATCH",
+    body: { fonts: cleaned },
+    token: await token(),
+  });
+  if (!result.ok) {
+    // The service keys its problems as fonts[2].weight; show each on its row.
+    const rows: Record<number, string> = {};
+    for (const [field, message] of Object.entries(result.status === 422 ? (result.error.fields ?? {}) : {})) {
+      const match = /^fonts\[(\d+)\]/.exec(field);
+      if (match) rows[Number(match[1])] = sentence(message);
+    }
+    if (Object.keys(rows).length > 0) return { errors: rows };
+    return { message: failure(result).message ?? "Some fonts are invalid" };
+  }
+  refresh();
+  return { done: Date.now() };
+}
+
+export type FontUpload = { file?: Pick<Resource, "id" | "name" | "content_type">; message?: string };
+
+/** Puts a font file in the brand's library, for the fonts form to add. */
+export async function uploadFont(id: string, form: FormData): Promise<FontUpload> {
+  const upload = file(form, "file");
+  if (!upload) return { message: "Choose a font file" };
+  if (!isFontFile(upload)) return { message: `${upload.name} is not a TTF, OTF, WOFF or WOFF2 file` };
+  if (upload.size > MAX_RESOURCE_BYTES) return { message: `Files can be at most ${formatBytes(MAX_RESOURCE_BYTES)}` };
+
+  const body = new FormData();
+  body.set("file", upload, upload.name);
+  const auth = await token();
+  const result = await brandsRequest<Resource>(`${brandPath(id)}/resources`, { method: "POST", body, token: auth });
+  if (!result.ok) return { message: failure(result).message ?? `${upload.name} could not be uploaded` };
+  // The service judges the type by the content; a file that only looks like a font by its name is taken out again.
+  if (!FONT_TYPES.includes(result.data.content_type)) {
+    await brandsRequest(`${brandPath(id)}/resources/${encodeURIComponent(result.data.id)}`, { method: "DELETE", token: auth });
+    return { message: `${upload.name} is not a font file the browser can use` };
+  }
+  return { file: { id: result.data.id, name: result.data.name, content_type: result.data.content_type } };
 }
 
 /** Saves the description. Called by the editor as the member types, so it does not re-render the page. */

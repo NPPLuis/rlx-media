@@ -52,6 +52,8 @@ async function Content({ params }: Pick<PageProps<"/design/[brandId]/[designId]/
 
   const shown = template ?? { document: design.document, width: design.width, height: design.height };
   const images = imageCount(shown.document);
+  const scene = previewScene(shown.document, shown.width, shown.height);
+  const brandFonts = scene.nodes.some((node) => node.type === "text" && node.brandFont !== undefined);
   const editor = `/design/${brand.id}/${design.id}`;
 
   return (
@@ -86,11 +88,12 @@ async function Content({ params }: Pick<PageProps<"/design/[brandId]/[designId]/
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-3">
-          <TemplatePreview scene={previewScene(shown.document, shown.width, shown.height)} width={shown.width} height={shown.height} />
+          <TemplatePreview scene={scene} width={shown.width} height={shown.height} />
           <p className="text-xs text-muted-foreground">
             {template ? "The template as the gallery shows it" : "The design as it is saved now, as the gallery will show it"}
             {images > 0 &&
               `. ${images === 1 ? "Its image" : `Its ${images} images`} from ${brand.name}'s files ${images === 1 ? "shows" : "show"} as a gray box, since the files are open only to the brand's people`}
+            {brandFonts && ". Texts in a brand font show in their fallback font, since the font files are open only to the brand's people"}
           </p>
         </div>
 

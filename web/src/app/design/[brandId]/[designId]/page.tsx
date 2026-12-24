@@ -44,7 +44,7 @@ async function Editor({ params }: Pick<PageProps<"/design/[brandId]/[designId]">
       */}
       <ClientEditor
         key={`${design.id}:${design.version}`}
-        brand={{ id: brand.id, name: brand.name, has_logo: brand.has_logo, updated_at: brand.updated_at, colors: brand.colors }}
+        brand={{ id: brand.id, name: brand.name, has_logo: brand.has_logo, updated_at: brand.updated_at, colors: brand.colors, fonts: brand.fonts }}
         design={{
           id: design.id,
           name: design.name,

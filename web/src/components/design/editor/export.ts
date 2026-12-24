@@ -1,5 +1,6 @@
 "use client";
 
+import { familyKey, fontFamilies, fontFormat, fontKey, weightDescriptor, type BrandFont } from "@/lib/brands/fonts";
 import type { Scene } from "@/lib/design/scene";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -21,7 +22,7 @@ async function toDataUrl(url: string) {
  * A standalone SVG of the artboard, copied from what the canvas draws, with
  * images and the font embedded so the file works anywhere.
  */
-export async function buildSvg(content: SVGGElement, scene: Scene) {
+export async function buildSvg(content: SVGGElement, scene: Scene, brand: { brandId: string; fonts: BrandFont[] }) {
   const root = document.createElementNS(SVG_NS, "svg");
   root.setAttribute("xmlns", SVG_NS);
   root.setAttribute("width", String(scene.width));
@@ -48,7 +49,25 @@ export async function buildSvg(content: SVGGElement, scene: Scene) {
   if (copy.querySelector("text")) {
     const style = document.createElementNS(SVG_NS, "style");
     const font = await toDataUrl(FONT_URL);
-    style.textContent = `@font-face{font-family:"Geist Design";src:url(${font}) format("woff2");font-weight:100 900}`;
+    const rules = [`@font-face{font-family:"Geist Design";src:url(${font}) format("woff2");font-weight:100 900}`];
+    // Only the brand families the texts use, so the file does not carry fonts it never shows.
+    const used = new Set(scene.nodes.flatMap((n) => (n.type === "text" && typeof n.brandFont === "string" ? [familyKey(n.brandFont)] : [])));
+    const faces = fontFamilies(brand.fonts)
+      .filter((family) => used.has(familyKey(family.name)))
+      .flatMap((family) => family.faces);
+    const embedded = await Promise.all(
+      faces.map(async (face) => {
+        try {
+          const data = await toDataUrl(`/dashboard/brands/${brand.brandId}/files/${face.resource_id}`);
+          return `@font-face{font-family:"${fontKey(face.name)}";src:url(${data}) format("${fontFormat(face.content_type)}");font-weight:${weightDescriptor(face.weight)}}`;
+        } catch {
+          // A file that cannot be loaded leaves the text in its fallback font, as on the canvas.
+          return "";
+        }
+      }),
+    );
+    rules.push(...embedded.filter(Boolean));
+    style.textContent = rules.join("");
     root.appendChild(style);
   }
   root.appendChild(copy);

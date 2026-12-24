@@ -153,6 +153,46 @@ describe("add_text", () => {
   });
 });
 
+describe("brand fonts", () => {
+  const branded = env(base, { fonts: ["Inter", "Lora"], defaults: { fill: "#0055ff", text: "#111111", font: "Inter" } });
+
+  it("starts a new text in the brand's first font", async () => {
+    const result = await run("add_text", { text: "Hello", x: 0, y: 0 }, branded);
+    assert.equal((result.scene!.nodes.at(-1) as TextNode).brandFont, "Inter");
+  });
+
+  it("keeps a new text in the family it names", async () => {
+    const result = await run("add_text", { text: "Hello", x: 0, y: 0, font_family: "serif" }, branded);
+    const node = result.scene!.nodes.at(-1) as TextNode;
+    assert.equal(node.fontFamily, "serif");
+    assert.equal(node.brandFont, undefined);
+  });
+
+  it("sets a brand font by name, in the brand's spelling", async () => {
+    const result = await run("update_layers", { ids: ["t1"], changes: { brand_font: "lora" } }, branded);
+    assert.equal(result.isError, false, result.content);
+    assert.equal((result.scene!.nodes.find((n) => n.id === "t1") as TextNode).brandFont, "Lora");
+  });
+
+  it("takes a brand font away with null", async () => {
+    const withFont = { ...base, nodes: [rect, { ...text, brandFont: "Inter" }, locked] };
+    const result = await run("update_layers", { ids: ["t1"], changes: { brand_font: null } }, env(withFont, { fonts: ["Inter"] }));
+    assert.equal(result.isError, false, result.content);
+    assert.equal("brandFont" in (result.scene!.nodes.find((n) => n.id === "t1") as TextNode), false);
+  });
+
+  it("refuses a font the brand does not have", async () => {
+    const result = await run("update_layers", { ids: ["t1"], changes: { brand_font: "Comic Sans" } }, branded);
+    assert.equal(result.isError, true);
+    assert.match(result.content, /brand_font must be one of "Inter", "Lora"/);
+  });
+
+  it("lists the fonts in the context", () => {
+    assert.match(designContext("Post", base, [], ["Inter", "Lora"]), /The brand's fonts, for brand_font: "Inter", "Lora"\. New texts start in "Inter"/);
+    assert.match(designContext("Post", base, []), /no fonts of its own/);
+  });
+});
+
 describe("images", () => {
   it("lists the brand's images", async () => {
     const result = await run("list_brand_images", {});

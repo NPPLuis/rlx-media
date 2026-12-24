@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import type { Scene } from "@/lib/design/scene";
+import { withoutBrandFonts, type Scene } from "@/lib/design/scene";
 import { cn } from "@/lib/utils";
 
 const SceneView = dynamic(() => import("./scene-view").then((m) => m.SceneView), { ssr: false });
@@ -18,6 +18,7 @@ export function TemplatePreview({
   height,
   className,
   inset = "inset-6",
+  brandFonts = false,
 }: {
   scene: Scene | null;
   width: number;
@@ -26,6 +27,8 @@ export function TemplatePreview({
   className?: string;
   /** The space between the frame and the artboard, as Tailwind `inset-*` classes. */
   inset?: string;
+  /** Draws texts in the brand's fonts, for pages only the brand's people see. The gallery shows the fallback to everyone. */
+  brandFonts?: boolean;
 }) {
   const wide = width >= height;
   return (
@@ -38,7 +41,7 @@ export function TemplatePreview({
             height: wide ? `${(height / width) * 100}%` : "100%",
           }}
         >
-          {scene && <SceneView scene={scene} />}
+          {scene && <SceneView scene={brandFonts ? scene : withoutBrandFonts(scene)} />}
         </span>
       </span>
     </span>

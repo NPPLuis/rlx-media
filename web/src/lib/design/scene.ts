@@ -2,6 +2,8 @@
 // It is plain data so it can be saved as JSON by the designs service, and it
 // has no React or DOM imports so it can be tested and reused for export.
 
+import { fontKey } from "../brands/fonts.ts";
+
 /** A hex color, or null for no paint. */
 export type Paint = string | null;
 
@@ -41,6 +43,7 @@ export type PathNode = NodeBase & {
 };
 
 export type FontFamily = "sans" | "serif" | "mono";
+export type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
 export type TextAlign = "left" | "center" | "right";
 
 /** Text wraps to the box width; the height follows the text. */
@@ -48,8 +51,14 @@ export type TextNode = NodeBase & {
   type: "text";
   text: string;
   fontFamily: FontFamily;
+  /**
+   * A family from the brand's fonts, by name. It is drawn instead of
+   * fontFamily wherever the brand has it; elsewhere, such as in the gallery
+   * or in a brand without it, fontFamily is the fallback.
+   */
+  brandFont?: string;
   fontSize: number;
-  fontWeight: 400 | 500 | 600 | 700;
+  fontWeight: FontWeight;
   lineHeight: number;
   align: TextAlign;
   fill: Paint;
@@ -339,12 +348,36 @@ export function snapTargets(scene: Scene, exclude: Set<string>) {
 
 export type Measure = (text: string, font: string) => number;
 
-export function fontCss(node: Pick<TextNode, "fontWeight" | "fontSize" | "fontFamily">) {
-  return `${node.fontWeight} ${node.fontSize}px ${fontStacks[node.fontFamily]}`;
+type FontChoice = Pick<TextNode, "fontFamily" | "brandFont">;
+
+/** The CSS font-family list of a text: its brand font first, when it has one, then the fallback. */
+export function fontStack(node: FontChoice) {
+  const fallback = fontStacks[node.fontFamily] ?? fontStacks.sans;
+  return typeof node.brandFont === "string" && node.brandFont.trim() ? `"${fontKey(node.brandFont)}", ${fallback}` : fallback;
+}
+
+/**
+ * The scene with every text in its fallback font, as people outside the brand
+ * see it: the brand's font files are open only to its members.
+ */
+export function withoutBrandFonts(scene: Scene): Scene {
+  return {
+    ...scene,
+    nodes: scene.nodes.map((node) => {
+      if (node.type !== "text" || node.brandFont === undefined) return node;
+      const next: TextNode = { ...node };
+      delete next.brandFont;
+      return next;
+    }),
+  };
+}
+
+export function fontCss(node: Pick<TextNode, "fontWeight" | "fontSize"> & FontChoice) {
+  return `${node.fontWeight} ${node.fontSize}px ${fontStack(node)}`;
 }
 
 /** Breaks text into the lines it takes at the node's width. */
-export function wrapText(node: Pick<TextNode, "text" | "width" | "fontWeight" | "fontSize" | "fontFamily">, measure: Measure) {
+export function wrapText(node: Pick<TextNode, "text" | "width" | "fontWeight" | "fontSize" | "fontFamily" | "brandFont">, measure: Measure) {
   const font = fontCss(node);
   const lines: string[] = [];
   for (const paragraph of node.text.split("\n")) {

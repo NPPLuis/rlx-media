@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ColorsEditor } from "@/components/brands/colors-editor";
+import { FontsEditor } from "@/components/brands/fonts-editor";
 import { AppLinks, SectionLinks } from "@/components/brands/overview-links";
 import { PageSection } from "@/components/brands/page-section";
 import { StatList } from "@/components/brands/stat-list";
@@ -53,11 +54,15 @@ async function Overview({ params }: Pick<PageProps<"/dashboard/brands/[id]">, "p
         <ColorsEditor key={brand.updated_at} brandId={brand.id} colors={brand.colors} editable={allowed.edit} />
       </PageSection>
 
+      <PageSection title="Fonts">
+        <FontsEditor key={brand.updated_at} brandId={brand.id} fonts={brand.fonts} editable={allowed.edit} />
+      </PageSection>
+
       <PageSection title="Sections">
         <SectionLinks brand={brand} settings={allowed.edit} />
       </PageSection>
 
-      <PageSection title="Apps" description="Open the brand in an app. Its colors come with it">
+      <PageSection title="Apps" description="Open the brand in an app. Its colors and fonts come with it">
         <AppLinks brandId={brand.id} />
       </PageSection>
     </div>

@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import type { BrandColor } from "@/lib/brands/api";
+import { familyKey, fontFamilies, fontKey, type BrandFont } from "@/lib/brands/fonts";
 import { formats } from "@/lib/design/formats";
 import {
   fontNames,
@@ -36,6 +37,7 @@ import {
   selectionBounds,
   type DesignNode,
   type FontFamily,
+  type FontWeight,
   type Scene,
   type TextAlign,
   type TextNode,
@@ -320,16 +322,31 @@ const textAligns: { value: TextAlign; label: string; icon: LucideIcon }[] = [
 ];
 
 const weights = [
+  { value: "100", label: "Thin" },
+  { value: "200", label: "Extra light" },
+  { value: "300", label: "Light" },
   { value: "400", label: "Regular" },
   { value: "500", label: "Medium" },
   { value: "600", label: "Semibold" },
   { value: "700", label: "Bold" },
+  { value: "800", label: "Extra bold" },
+  { value: "900", label: "Black" },
 ];
+
+const BRAND_PREFIX = "brand:";
+
+/** The text with a built-in family and no brand font. */
+function withFamily(node: TextNode, fontFamily: FontFamily): TextNode {
+  const next: TextNode = { ...node, fontFamily };
+  delete next.brandFont;
+  return next;
+}
 
 export function PropertiesPanel({
   history,
   selection,
   colors,
+  fonts,
   name,
   onRename,
   readOnly,
@@ -337,6 +354,8 @@ export function PropertiesPanel({
   history: SceneHistory;
   selection: string[];
   colors: BrandColor[];
+  /** The brand's font files; the text section offers their families first. */
+  fonts: BrandFont[];
   name: string;
   onRename: (name: string) => void;
   readOnly: boolean;
@@ -452,7 +471,7 @@ export function PropertiesPanel({
       {texts.length === selected.length && (
         <>
           <Separator />
-          <TextProperties node={texts[0]} change={change} />
+          <TextProperties node={texts[0]} fonts={fonts} change={change} />
         </>
       )}
     </div>
@@ -463,25 +482,44 @@ function relayoutIfText(node: DesignNode) {
   return node.type === "text" ? layoutText(node) : node;
 }
 
-function TextProperties({ node, change }: { node: TextNode; change: (update: (n: DesignNode) => DesignNode) => void }) {
-  const families = (Object.keys(fontNames) as FontFamily[]).map((f) => ({ value: f, label: fontNames[f] }));
+function TextProperties({
+  node,
+  fonts,
+  change,
+}: {
+  node: TextNode;
+  fonts: BrandFont[];
+  change: (update: (n: DesignNode) => DesignNode) => void;
+}) {
+  const brandFamilies = fontFamilies(fonts).map((f) => f.name);
+  const current = node.brandFont ? brandFamilies.find((f) => familyKey(f) === familyKey(node.brandFont!)) : undefined;
+  // A text copied from another brand keeps its font's name; say it is not here, and draw the fallback.
+  const missing = node.brandFont && !current ? node.brandFont : undefined;
+  const families = [
+    ...brandFamilies.map((f) => ({ value: BRAND_PREFIX + f, label: f, brand: f })),
+    ...(missing ? [{ value: BRAND_PREFIX + missing, label: `${missing}, not in this brand`, brand: undefined }] : []),
+    ...(Object.keys(fontNames) as FontFamily[]).map((f) => ({ value: f, label: fontNames[f], brand: undefined })),
+  ];
+  const value = node.brandFont ? BRAND_PREFIX + (current ?? node.brandFont) : node.fontFamily;
   const text = (update: (n: TextNode) => TextNode) => change((n) => (n.type === "text" ? update(n) : n));
+  const choose = (v: string) =>
+    text((n) => (v.startsWith(BRAND_PREFIX) ? { ...n, brandFont: v.slice(BRAND_PREFIX.length) } : withFamily(n, v as FontFamily)));
   return (
     <PanelSection title="Text">
-      <Select items={families} value={node.fontFamily} onValueChange={(v) => v && text((n) => ({ ...n, fontFamily: v as FontFamily }))}>
+      <Select items={families} value={value} onValueChange={(v) => v && choose(v)}>
         <SelectTrigger size="sm" aria-label="Font" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {families.map((f) => (
-            <SelectItem key={f.value} value={f.value}>
+            <SelectItem key={f.value} value={f.value} style={f.brand ? { fontFamily: `"${fontKey(f.brand)}", var(--font-sans)` } : undefined}>
               {f.label}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <div className="grid grid-cols-2 gap-2">
-        <Select items={weights} value={String(node.fontWeight)} onValueChange={(v) => v && text((n) => ({ ...n, fontWeight: Number(v) as TextNode["fontWeight"] }))}>
+        <Select items={weights} value={String(node.fontWeight)} onValueChange={(v) => v && text((n) => ({ ...n, fontWeight: Number(v) as FontWeight }))}>
           <SelectTrigger size="sm" aria-label="Weight" className="w-full">
             <SelectValue />
           </SelectTrigger>

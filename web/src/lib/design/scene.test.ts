@@ -10,12 +10,26 @@ import {
   resizeBox,
   rotate,
   snap,
+  withoutBrandFonts,
   wrapText,
+  type DesignNode,
   type Handle,
 } from "./scene.ts";
 
 const handle = (id: string) => handles.find((h) => h.id === id) as Handle;
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≉ ${b}`);
+
+describe("withoutBrandFonts", () => {
+  it("takes the brand font off texts, keeps the rest and leaves the scene it was given alone", () => {
+    const text = { id: "t", type: "text", text: "Hi", fontFamily: "serif", brandFont: "Lora" } as unknown as DesignNode;
+    const rect = { id: "r", type: "rect" } as unknown as DesignNode;
+    const scene = { width: 10, height: 10, background: "#ffffff", nodes: [text, rect] };
+    const { brandFont, ...plain } = text as DesignNode & { brandFont?: string };
+    assert.equal(brandFont, "Lora");
+    assert.deepEqual(withoutBrandFonts(scene), { ...scene, nodes: [plain, rect] });
+    assert.equal("brandFont" in scene.nodes[0], true);
+  });
+});
 
 describe("resizeBox", () => {
   const box = { x: 100, y: 100, width: 200, height: 100, rotation: 0 };

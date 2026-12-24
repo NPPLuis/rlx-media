@@ -38,7 +38,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ToolCall, ToolOutcome } from "@/lib/ai/assistant";
+import { useBrandFonts } from "@/components/fonts/use-brand-fonts";
 import type { BrandColor } from "@/lib/brands/api";
+import { fontFamilies, type BrandFont } from "@/lib/brands/fonts";
 import { designContext, designTools, runDesignTool } from "@/lib/design/assistant-tools";
 import { zoomSteps } from "@/lib/design/formats";
 import { baseNode, newId, readDocument, selectionBounds, toDocument, type DesignNode, type Scene } from "@/lib/design/scene";
@@ -53,7 +55,7 @@ import { layoutText, relayout, updateNodes, useSceneHistory, type Tool } from ".
 import "./design.css";
 
 type Props = {
-  brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[] };
+  brand: { id: string; name: string; has_logo: boolean; updated_at: string; colors: BrandColor[]; fonts: BrandFont[] };
   design: { id: string; name: string; width: number; height: number; version: number; document: unknown };
   readOnly: boolean;
   /** Whether the design is in the gallery; null when that is not known. */
@@ -105,11 +107,19 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
 
+  const families = useMemo(() => fontFamilies(brand.fonts).map((f) => f.name), [brand.fonts]);
+  const fontsLoaded = useBrandFonts(brand.id, brand.fonts);
   const defaults: Defaults = useMemo(() => {
     const colors = brand.colors.map((c) => c.hex);
     const different = colors.find((c) => c.toLowerCase() !== scene.background.toLowerCase());
-    return { fill: different ?? "#d4d4d4", stroke: contrastText(scene.background), text: contrastText(scene.background) };
-  }, [brand.colors, scene.background]);
+    return {
+      fill: different ?? "#d4d4d4",
+      stroke: contrastText(scene.background),
+      text: contrastText(scene.background),
+      // New texts start in the brand's first font.
+      font: families[0],
+    };
+  }, [brand.colors, families, scene.background]);
 
   // Viewport ------------------------------------------------------------------------
 
@@ -162,6 +172,13 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     // Only on open: later changes lay text out as they happen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The brand's fonts arrive after the first layout, so lay text out again with them.
+  useEffect(() => {
+    if (fontsLoaded > 0) history.silent((s) => ({ ...s, nodes: s.nodes.map(relayout) }));
+    // Only when a batch of fonts has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fontsLoaded]);
 
   // Editing commands ----------------------------------------------------------------
 
@@ -413,7 +430,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     if (!content) return;
     setExporting(true);
     try {
-      const svg = await buildSvg(content, scene);
+      const svg = await buildSvg(content, scene, { brandId: brand.id, fonts: brand.fonts });
       if (kind === "svg") download(new Blob([svg], { type: "image/svg+xml" }), fileName(name, "svg"));
       else download(await buildPng(svg, scene, kind === "png2" ? 2 : 1), fileName(name, "png"));
     } catch {
@@ -434,7 +451,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
     sceneRef.current = scene;
   }, [selection, scene]);
 
-  const assistantContext = () => designContext(name, sceneRef.current, selectionRef.current);
+  const assistantContext = () => designContext(name, sceneRef.current, selectionRef.current, families);
 
   const runAssistantTool = async (call: ToolCall): Promise<ToolOutcome> => {
     const result = await runDesignTool(call, {
@@ -442,6 +459,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
       selection: () => selectionRef.current,
       brandId: brand.id,
       defaults,
+      fonts: families,
       layoutText,
       listImages: () => listBrandImages(brand.id),
       imageSize: (resourceId) =>
@@ -649,6 +667,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             history={history}
             selection={selection}
             colors={brand.colors}
+            fonts={brand.fonts}
             name={name}
             onRename={setName}
             readOnly={readOnly}
@@ -671,6 +690,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
               history={history}
               selection={selection}
               colors={brand.colors}
+              fonts={brand.fonts}
               name={name}
               onRename={setName}
               readOnly={readOnly}
