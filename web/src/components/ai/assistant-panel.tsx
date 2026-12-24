@@ -282,7 +282,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             size="icon-sm"
             label="Delete this conversation"
             title="Delete this conversation"
-            description="The messages are deleted for good. The changes Claude made stay in the editor."
+            description="The messages are deleted for good. The changes Claude made stay in the editor"
             confirm="Delete"
             action={remove}
           >
@@ -306,12 +306,12 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
           </div>
         ) : !info.configured && !conversation ? (
           <p className="text-sm text-muted-foreground">
-            The assistant is not configured on this server. It needs a Claude API key in the AI service&apos;s settings.
+            The assistant is not configured on this server. It needs a Claude API key in the AI service&apos;s settings
           </p>
         ) : items.length === 0 ? (
           <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-            <p>Ask Claude to change {subjectName}. It reads the project and works through the editor&apos;s own actions.</p>
-            <p>Each change it makes can be undone like your own.</p>
+            <p>Ask Claude to change {subjectName}. It reads the project and works through the editor&apos;s own actions</p>
+            <p>Each change it makes can be undone like your own</p>
           </div>
         ) : (
           <ol className="flex flex-col gap-4">
@@ -349,7 +349,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             ) : null}
             {stale && (
               <p className="text-muted-foreground">
-                Claude was waiting for the editor when this conversation was last open. Write again to go on.
+                Claude was waiting for the editor when this conversation was last open. Write again to go on
               </p>
             )}
             {conversation.error && !isAnswering(conversation.status) && (
@@ -411,7 +411,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Tools the assistant can use</DialogTitle>
-            <DialogDescription>Claude acts only through these. Changes in the editor can be undone.</DialogDescription>
+            <DialogDescription>Claude acts only through these. Changes in the editor can be undone</DialogDescription>
           </DialogHeader>
           <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
             <section className="flex flex-col gap-2">
@@ -426,7 +426,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             <section className="flex flex-col gap-2">
               <h3 className="text-sm font-medium">MCP servers</h3>
               {!info || info.servers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No MCP servers are configured on this server.</p>
+                <p className="text-sm text-muted-foreground">No MCP servers are configured on this server</p>
               ) : (
                 <ul className="flex flex-col gap-3">
                   {info.servers.map((server) => (

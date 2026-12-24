@@ -102,7 +102,7 @@ async function Content({ params, searchParams }: PageProps<"/design/[brandId]/[d
                   </h2>
                   <p className="text-sm text-muted-foreground tabular-nums">
                     {isCurrent(chosen, design.version) && `Saved by ${midSentence(who(chosen))}, `}
-                    {savedText(chosen)}. {shown.width} × {shown.height} px
+                    {savedText(chosen)}. <span className="whitespace-nowrap">{shown.width} × {shown.height} px</span>
                   </p>
                   {restoreText(chosen, versions) && <p className="text-sm text-muted-foreground tabular-nums">{restoreText(chosen, versions)}</p>}
                 </div>

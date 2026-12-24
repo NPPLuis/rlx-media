@@ -43,7 +43,7 @@ function Invite({ action, onDone }: { action: Action; onDone: () => void }) {
         <svg role="img" aria-label="QR code of the link" viewBox={`0 0 ${qr.side} ${qr.side}`} className="mx-auto size-56 rounded-xl bg-white">
           <path d={qr.path} fill="#000000" />
         </svg>
-        <p className="text-sm break-all text-muted-foreground">{url}</p>
+        <p className="text-sm wrap-anywhere text-muted-foreground">{url}</p>
         <DialogFooter>
           <Button
             type="button"

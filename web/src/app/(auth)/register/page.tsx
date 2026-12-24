@@ -9,7 +9,7 @@ export default function RegisterPage() {
   return (
     <>
       <div className="mb-10 text-center">
-        <h1 className="text-4xl font-semibold">Create an account</h1>
+        <h1 className="text-4xl font-semibold">Create account</h1>
         <p className="mt-3 text-muted-foreground">
           Already have one?{" "}
           <Link href="/login" className="link">

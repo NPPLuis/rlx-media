@@ -276,7 +276,7 @@ const TimelineItem = memo(function TimelineItem({
       )}
       <span className={cn("relative flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm px-1.5 text-xs", picture && !missing && "bg-popover", selected && "ml-2.5")}>
         <span className="truncate font-medium">{shown}</span>{" "}
-        <span className="shrink-0 tabular-nums">{length}</span>
+        {width >= 128 && <span className="shrink-0 tabular-nums">{length}</span>}
       </span>
       {editable && width >= 24 && (
         <>

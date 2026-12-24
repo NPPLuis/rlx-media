@@ -93,7 +93,8 @@ export default function DescriptionEditor({
           <span className="bg-background empty:hidden">{statusText[status]}</span>
         </p>
       )}
-      <div className="-mx-6 lg:-mx-[54px]">
+      {/* The editor keeps room at its sides for the handles that follow a mouse. The text itself starts under the title. */}
+      <div className="pointer-fine:max-lg:-mx-5 pointer-fine:lg:-mx-[54px] pointer-coarse:[&_.bn-editor]:px-0">
         <BlockNoteView
           editor={editor}
           editable={editable}

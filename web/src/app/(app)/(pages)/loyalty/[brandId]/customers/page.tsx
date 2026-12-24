@@ -72,8 +72,9 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm">{card.first_name}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {writtenCode(card.code)}
-                    <span className="sm:hidden">, {formatWhen(card.updated_at, program.timezone)}</span>
+                    <span className="whitespace-nowrap">{writtenCode(card.code)}</span>
+                    {/* On a phone the last use goes here, in place of the column that has no room. */}
+                    <span className="block sm:hidden">{formatWhen(card.updated_at, program.timezone)}</span>
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5 sm:w-48 sm:items-start">

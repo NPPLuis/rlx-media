@@ -65,7 +65,7 @@ function ListRow({
         <span className="truncate text-sm">{title}</span>
         {detail && <span className="text-xs text-pretty text-muted-foreground">{detail}</span>}
       </span>
-      {value && <span className="max-w-[50%] shrink-0 truncate text-sm text-muted-foreground tabular-nums">{value}</span>}
+      {value && <span className="max-w-[65%] shrink-0 truncate text-sm text-muted-foreground tabular-nums">{value}</span>}
       {children}
       {href && (outside ? <ArrowUpRightIcon className="-mr-1 text-muted-foreground" /> : <ChevronRightIcon className="-mr-1 text-muted-foreground" />)}
     </>

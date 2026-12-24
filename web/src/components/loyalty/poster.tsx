@@ -61,7 +61,7 @@ export function Poster({ card, brandName, logo, address }: { card: Card; brandNa
       </div>
       <div className="flex flex-col items-start gap-4">
         <p className="max-w-xs text-sm text-pretty text-muted-foreground">
-          An A4 page for the counter or the window. The QR code opens <span className="break-all text-foreground">{address}</span>
+          An A4 page for the counter or the window. The QR code opens <span className="wrap-anywhere text-foreground">{address}</span>
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={!poster} onClick={() => poster && print(poster.svg)}>

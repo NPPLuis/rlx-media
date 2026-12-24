@@ -95,7 +95,8 @@ const units = ["B", "KB", "MB", "GB", "TB"];
 export function formatBytes(bytes: number) {
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  // Never four figures: 1000 KB is written as 1 MB.
+  while (value >= 999.5 && unit < units.length - 1) {
     value /= 1024;
     unit++;
   }

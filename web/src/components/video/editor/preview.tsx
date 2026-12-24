@@ -119,7 +119,8 @@ export function Preview({ brandId, timeline, width, height, time, playing, avail
       <div
         ref={frame}
         className="relative overflow-hidden rounded-sm bg-black shadow-art"
-        style={{ width: width * scale, height: height * scale }}
+        // Whole pixels, or a line of the black behind shows along an edge of the picture.
+        style={{ width: Math.round(width * scale), height: Math.round(height * scale) }}
         role="img"
         aria-label="Preview of the frame at the playhead"
       >

@@ -938,10 +938,10 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               Change {customers.cards === 1 ? "1 customer's card" : `${customers.cards.toLocaleString("en-GB")} customers' cards`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Cards already in Google Wallet and Apple Wallet take the new look by themselves, without a notification.
+              Cards already in Google Wallet and Apple Wallet take the new look by themselves, without a notification
               {roundChanged &&
                 customers.inRound > 0 &&
-                " Customers part of the way to a reward keep the stamps and the reward they started with until they earn it."}
+                ". Customers part of the way to a reward keep the stamps and the reward they started with until they earn it"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

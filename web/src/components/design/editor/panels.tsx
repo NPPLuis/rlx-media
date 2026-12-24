@@ -152,6 +152,7 @@ export function LayersPanel({
             ) : (
               <button
                 type="button"
+                aria-pressed={active}
                 className="h-full min-w-0 flex-1 truncate rounded-sm text-left"
                 onClick={(e) =>
                   onSelect(
