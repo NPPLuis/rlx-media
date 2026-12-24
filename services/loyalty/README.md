@@ -2,7 +2,7 @@
 
 Loyalty cards for rlx media: a brand sets up one program, its customers get a card without making an account, and the brand's members stamp the card and give the rewards it earns. It owns the `loyalty` PostgreSQL database and reads the brand events of the brands service to know the brands and who may work on them. It publishes no events: no other service needs them yet.
 
-What works now is the service itself: programs, cards, stamps, rewards, undoing and the customers' own routes. The images of a card, its pages in the web app and the Google and Apple wallets are not written yet. The tables for the wallets (`wallet_jobs`, `apple_devices`, `apple_registrations`) and the columns for the images exist and are not used.
+What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, and the customers' own routes. The Google and Apple wallets are not connected yet. Their clients exist, and so do the tables `wallet_jobs`, `apple_devices` and `apple_registrations`, but nothing uses them.
 
 ## Layout
 
@@ -10,8 +10,11 @@ What works now is the service itself: programs, cards, stamps, rewards, undoing 
 | --- | --- |
 | `cmd/loyalty` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses, request logs. |
-| `internal/services` | Business rules: roles, programs, stamps and rewards, codes and tokens, limits, retention, the copy of the brands. |
+| `internal/services` | Business rules: roles, programs, stamps and rewards, images and pictures, codes and tokens, limits, retention, the copy of the brands. |
 | `internal/repositories` | Database access through GORM. |
+| `internal/band` | Draws the band of stamps and the logos. |
+| `internal/storage` | The images of the cards on local disk. |
+| `internal/wallet` | The clients of Google Wallet and Apple Wallet. |
 | `internal/events` | The consumer of the brand events. |
 | `internal/models` | Database records, and the style and texts of a card. |
 | `internal/database/databasetest` | Gives tests a fresh, migrated PostgreSQL database. |
@@ -36,7 +39,7 @@ The routes under `/public` are for customers, who have no account. A customer's 
 
 ## API
 
-Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422). Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20. A query parameter that is not valid is `400 invalid_query`. A body that is not valid JSON of the documented shape, or that has a field the service does not know, is `400 invalid_body`; one larger than 64 KiB is `413 body_too_large`. A path that matches no route is `404 not_found`; a malformed ID, code, slug or token in a path is the not-found error of what it names.
+Errors have the shape `{"error": {"code": "...", "message": "...", "fields": {...}}}`. `fields` is present only for validation errors (status 422). Lists have the shape `{"data": [...], "meta": {"page", "per_page", "total"}}`; `per_page` is at most 100 and defaults to 20. A query parameter that is not valid is `400 invalid_query`. A body that is not valid JSON of the documented shape, or that has a field the service does not know, is `400 invalid_body`; one larger than 64 KiB is `413 body_too_large`. The routes that take images have [a limit of their own](#images). A path that matches no route is `404 not_found`; a malformed ID, code, slug or token in a path is the not-found error of what it names.
 
 For the brand's members:
 
@@ -45,6 +48,10 @@ For the brand's members:
 | `GET` | `/healthz` | anyone | Liveness check. |
 | `GET` | `/brands/:brandId/program` | viewer | The program, or `404 program_not_found`. |
 | `PUT` | `/brands/:brandId/program` | editor | Create the program (`201`) or replace its settings (`200`). |
+| `GET` | `/brands/:brandId/program/images/:kind` | viewer | An image of the card as a PNG file, or `404 image_not_found`. |
+| `PUT` | `/brands/:brandId/program/images/:kind` | editor | Set or replace it. Query: `version`, and `design_id` with `design_version` for a background made from a design. Body: multipart form with the PNG in `file`. Answers with the program. |
+| `DELETE` | `/brands/:brandId/program/images/:kind` | editor | Take it off the card. Query: `version`. Answers with the program. |
+| `POST` | `/brands/:brandId/program/preview` | editor | Draw a band that is not saved, as a PNG file. See [Pictures](#pictures). |
 | `GET` | `/brands/:brandId/loyalty-stats` | viewer | Counts over the cards that still exist: `cards`, `cards_in_round` (with at least one stamp), `stamps`, `rewards_earned`, `rewards_claimed`. |
 | `GET` | `/brands/:brandId/cards` | editor | The cards. Query: `q`, `sort`, `page`, `per_page`. |
 | `GET` | `/brands/:brandId/cards/:code` | editor | One card with its last 20 actions. |
@@ -60,6 +67,7 @@ For customers:
 | Method | Path | What it does |
 | --- | --- | --- |
 | `GET` | `/public/programs/:slug` | The program as a customer sees it. A draft is `404 program_not_found`. |
+| `GET` | `/public/programs/:slug/images/:version/:name` | A picture of its cards. See [Pictures](#pictures). |
 | `POST` | `/public/programs/:slug/cards` | Get a card. Body: `first_name` and `accepted_terms`, which must be `true`. Answers `201` with `token` and `card`. |
 | `GET` | `/public/cards/:token` | The customer's card. |
 | `DELETE` | `/public/cards/:token` | Delete it (`204`). |
@@ -88,6 +96,10 @@ A brand has at most one program. `PUT` sends all of it, every time:
     "empty": "#2e8560",
     "overlay": "#000000",
     "overlay_opacity": 20,
+    "logo_background": "#1f6f4a",
+    "backdrop": "color",
+    "stamp_mark": "icon",
+    "icon": "coffee",
     "shape": "circle",
     "empty_slot": "outline",
     "rows": "auto",
@@ -106,7 +118,7 @@ A brand has at most one program. `PUT` sends all of it, every time:
 }
 ```
 
-`version` is the version the client last read. It is left out to create the program; if there is one already, or the stored version is another, the answer is `409 version_conflict`. The response adds `id`, `brand_id`, `slug`, `design_version`, `created_by`, `created_at` and `updated_at`. A save that changes nothing keeps the version. `design_version` grows with every change that shows on the card, which is all of them but `status` and `timezone`.
+`version` is the version the client last read. It is left out to create the program; if there is one already, or the stored version is another, the answer is `409 version_conflict`. The response adds `id`, `brand_id`, `slug`, `join_url` (where customers get a card), `images` (which of the four the card has), `background_design` (the `id` and `version` of the design the background was made from, or `null`), `design_version`, `created_by`, `created_at` and `updated_at`. A save that changes nothing keeps the version. `design_version` grows with every change that shows on the card, which is all of them but `status` and `timezone`.
 
 | Field | Rules |
 | --- | --- |
@@ -119,7 +131,11 @@ A brand has at most one program. `PUT` sends all of it, every time:
 | `timezone` | A name from the IANA time zone database. Left out, it is `Europe/Bucharest`. |
 | `locale` | `ro` or `en`, the language of the customers' pages. Left out, it is `ro`. |
 | `style` colors | `#rrggbb`. `overlay` lies over the background of the band of stamps. |
-| `style.overlay_opacity` | 0 to 100. |
+| `style.overlay_opacity` | 0 to 100. The overlay only shows over an image. |
+| `style.logo_background` | The color behind a logo with see-through parts. |
+| `style.backdrop` | What the stamps stand on: `color`, the card's own, or `image`. |
+| `style.stamp_mark` | What a stamp shows: `icon`, `logo` or `image`. |
+| `style.icon` | The name of a file in `internal/band/icons`, such as `coffee`. |
 | `style.shape` | `circle`, `rounded`, `square` or `none`. |
 | `style.empty_slot` | What a place without a stamp shows: `outline`, `faded` or `image`. |
 | `style.rows`, `style.align` | `auto`, `one` or `two`; `left`, `center` or `right`. |
@@ -132,6 +148,35 @@ A brand has at most one program. `PUT` sends all of it, every time:
 `style` and `texts` have a `version` of their own, always 1 for now, so their shape can change later. Surrounding spaces are trimmed and colors are stored in lower case.
 
 `slug` names the program in the address customers open. It is made from the brand's name when the program is created, with a random ending if it is taken, and never changes, because it is printed on posters.
+
+### Images
+
+A brand can give its card four images: `logo`, `stamp`, `empty` (a place without a stamp) and `background`. Each is a PNG of at most 8 MB and 4 million pixels, checked before it is decoded: anything else is `422 validation_failed`, a larger one `413 image_too_large`. The web app makes them from what the brand picks. Setting or removing one asks for the program's `version`, like saving it, and counts as a change of the program and its design.
+
+The style says where the images are used, and it can name one that is not there. The card is then drawn without it: a stamp shows the icon, an empty place its outline and the band the card's color.
+
+Files are stored in `STORAGE_DIR` under names the service generates, never under the client's file name. A replaced file is removed after the change commits, and those of a deleted brand go with its program.
+
+### Pictures
+
+The service draws the pictures of a card itself, so its web page, both wallets and the editor's preview show the same thing. The band is the wide picture with the stamps. `:name` is one of:
+
+| Name | Pixels | What it is |
+| --- | --- | --- |
+| `hero-<n>-of-<N>.png` | 1032 x 812 | The band for Google Wallet, with `n` of `N` places stamped. |
+| `strip-<n>-of-<N>.png` | 1125 x 432 | The band for the card's web page, the same as Apple Wallet's. |
+| `logo.png` | 660 x 660 | The logo for Google Wallet, which cuts a circle out of it. A brand without a logo gets the icon of its stamps. |
+| `wide-logo.png` | at most 480 x 150 | The logo as it stands in the corner of the card. |
+
+`:version` is the program's `design_version`, so a changed card has new addresses and the old ones can be cached for good. An older version answers with the card as it is now and is not cached. A name or version that does not exist is `404 picture_not_found`. The pictures drawn last are kept in memory, up to 64 MB.
+
+The preview takes a multipart form. `drawing` holds the band as JSON, and `logo`, `stamp`, `empty` and `background` hold images that are not saved yet. An image that is left out is the saved one, and an empty field stands for one that was taken away.
+
+```json
+{ "band": "google", "stamps": 5, "stamps_required": 8, "style": { "version": 1 } }
+```
+
+`band` is `google` or `apple`, and `style` is a whole style as above.
 
 ### Cards
 
@@ -224,14 +269,16 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `DATABASE_URL` | required | PostgreSQL connection URL. |
 | `JWT_SECRET` | required | The auth service's signing secret, at least 32 characters. |
 | `CARD_TOKEN_SECRET` | required | Signs the tokens of the customers' cards, at least 32 characters. |
+| `STORAGE_DIR` | required | Directory for the images of the cards. Created if missing; must be writable. |
+| `PUBLIC_URL` | `http://localhost:3000` | The web app's address, as customers' phones reach it. |
 | `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
 | `PORT` | `8088` | HTTP port. |
 
-`devbox run up` runs the service in Docker as `loyalty` on port 8088, against the `loyalty-db` database (PostgreSQL 17, published on `localhost:5440`). `devbox run loyalty` runs it on the host against the `loyalty-db` container.
+`devbox run up` runs the service in Docker as `loyalty` on port 8088, against the `loyalty-db` database (PostgreSQL 17, published on `localhost:5440`). The images live in the `loyalty-files` volume there. `devbox run loyalty` runs it on the host against the `loyalty-db` container, with the images in `services/loyalty/.data`, which git ignores.
 
 ## Tests
 
-`go test ./...` runs the unit tests. The tests of programs, stamps, rewards, undoing, the daily limit at midnight and at clock changes, actions at the same time, repeated keys, access per role, retention, the brand events (a redelivered event ID is ignored) and the HTTP API need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
+`go test ./...` runs the unit tests. The tests of programs, stamps, rewards, undoing, the daily limit at midnight and at clock changes, actions at the same time, repeated keys, access per role, retention, the brand events (a redelivered event ID is ignored), the images and the HTTP API need PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set. From the repository root:
 
 ```sh
 devbox run test-db
