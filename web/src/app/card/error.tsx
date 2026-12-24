@@ -2,6 +2,6 @@
 
 import { CannotLoad } from "@/components/loyalty/customer/cannot-load";
 
-export default function CustomerError({ reset }: { error: Error; reset: () => void }) {
-  return <CannotLoad retry={reset} />;
+export default function CustomerError({ retry }: { error: unknown; retry: () => void }) {
+  return <CannotLoad retry={retry} />;
 }

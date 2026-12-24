@@ -10,7 +10,8 @@ export function CannotLoad({ retry }: { retry: () => void }) {
         <EmptyMedia>
           <StampIcon />
         </EmptyMedia>
-        <EmptyTitle level={1}>Cardul nu s-a putut deschide</EmptyTitle>
+        {/* With a hyphen that does not end a line. */}
+        <EmptyTitle level={1}>{"Cardul nu s\u2011a putut deschide"}</EmptyTitle>
         <EmptyDescription>Verifică dacă ai internet și încearcă din nou</EmptyDescription>
       </EmptyHeader>
       <EmptyHeader>
