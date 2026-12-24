@@ -41,6 +41,10 @@ export function posterSvg({ card, brandName, address, logo, font, measure }: Pos
   const line = (content: string, y: number, size: number, weight: FontWeight, fill: string) =>
     `<text x="${CENTER}" y="${round(y)}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="middle">${escape(content)}</text>`;
 
+  // The brand's name is on one line, however long it is.
+  let brandSize = 72;
+  while (brandSize > 40 && lines(brandName, brandSize, 500).length > 1) brandSize -= 4;
+
   // The reward is as large as leaves room for the rest.
   const above = (logo ? LOGO + 60 : 0) + 72 + 70;
   const below = 50 + 84;
@@ -64,7 +68,7 @@ export function posterSvg({ card, brandName, address, logo, font, measure }: Pos
     y += LOGO + 60;
   }
   // Text is placed by its baseline, about four fifths down its line.
-  parts.push(line(lines(brandName, 72, 500)[0], y + 58, 72, 500, colors.label));
+  parts.push(line(lines(brandName, brandSize, 500)[0], y + 58, brandSize, 500, colors.label));
   y += 72 + 70;
   for (const row of reward) {
     parts.push(line(row, y + size * 0.86, size, 600, colors.text));

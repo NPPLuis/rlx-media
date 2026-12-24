@@ -44,6 +44,14 @@ describe("posterSvg", () => {
     }
   });
 
+  it("makes a long brand name smaller instead of cutting it", () => {
+    const brandName = "Cafeneaua și Prăjitoria Boabă de Aur din Brașov, Centrul Vechi";
+    const [name] = texts(posterSvg({ ...parts, brandName }));
+    assert.equal(name.text, brandName);
+    assert.ok(name.size < 72 && measure(name.text, `${name.size}px`) <= 1740, `${name.size}px`);
+    assert.equal(texts(posterSvg(parts))[0].size, 72);
+  });
+
   it("writes names as text, whatever is in them", () => {
     const svg = posterSvg({ ...parts, brandName: 'Tom & "Jerry" <b>' });
     assert.ok(svg.includes("Tom &amp; &quot;Jerry&quot; &lt;b&gt;"));
