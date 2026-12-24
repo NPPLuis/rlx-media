@@ -4,7 +4,6 @@ import { ExampleChooser } from "@/components/landing/example";
 import { Lineup } from "@/components/landing/lineup";
 import { buttonVariants } from "@/components/ui/button";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
-import { cn } from "@/lib/utils";
 
 export function Hero() {
   return (
