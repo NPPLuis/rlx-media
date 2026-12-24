@@ -90,7 +90,6 @@ export default function DescriptionEditor({
         <BlockNoteView
           editor={editor}
           editable={editable}
-          theme="dark"
           // Sit on the page like the rest of the app: no panel behind the
           // text, and the app's own font and text color.
           style={
