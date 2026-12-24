@@ -97,7 +97,7 @@ Below the forms the brand's jobs are listed newest first, 20 per page, with a fi
 
 ### Loyalty cards
 
-The Loyalty app is a stamp card in the brand's look. Its parts are in `src/components/loyalty/` and `src/lib/loyalty/`, and the rules of the cards are in the [loyalty service README](../services/loyalty/README.md).
+The Loyalty app is a stamp card in the brand's look. Customers take it from a poster, without an app or an account, and the brand's people scan it. Its parts are in `src/components/loyalty/` and `src/lib/loyalty/`, and the rules of the cards are in the [loyalty service README](../services/loyalty/README.md).
 
 **The card's page** (`/loyalty/[brandId]`) shows the brand's card, whether customers can get it, how many have it and what they collected. Editors activate and pause the card there and get its poster once it is not a draft. Viewers see the page without the buttons. A brand the loyalty service does not know yet gets a note instead: a new one takes a moment, and one made before there were loyalty cards arrives with its next change.
 
@@ -109,9 +109,20 @@ The Loyalty app is a stamp card in the brand's look. Its parts are in `src/compo
 - **Limits:** options that a wallet ignores say so, and names and labels that Google Wallet may cut short get a note. What a card may hold is checked in `src/lib/loyalty/card.ts`.
 - **Saving:** changes stay in the form until Save, and a card that customers already have asks first. The card is saved before its pictures, one request each, so a save that someone else was faster than is refused before anything changes. When only a part went through, the editor knows which and the next save sends the rest. How the editor's card becomes the service's program is in `src/lib/loyalty/program.ts`.
 
-**The counter** (`desk.tsx`, not on a page yet) finds a customer's card, adds stamps, gives rewards and undoes the last of these for 2 minutes. Scanning only shows the card. `scanner.tsx` reads the QR code with the camera, using the browser's own detector where there is one and otherwise jsQR, which is downloaded only then; a photo or the typed code do where the camera cannot be used. The camera closes when a card is found and when the page is hidden. Nothing shows as done before the service has answered. A request without an answer is sent again up to three times, and then by hand, always with the key it was first made with, so it is carried out once (`src/lib/loyalty/desk.ts`).
+**The counter** (`/loyalty/[brandId]/scan`, `desk.tsx`) finds a customer's card, adds stamps, gives rewards and undoes the last of these for 2 minutes. Scanning only shows the card. `scanner.tsx` reads the QR code with the camera, using the browser's own detector where there is one and otherwise jsQR, which is downloaded only then; a photo or the typed code do where the camera cannot be used. The camera closes when a card is found and when the page is hidden. Nothing shows as done before the service has answered. A request without an answer is sent again up to three times, and then by hand, always with the key it was first made with, so it is carried out once (`src/lib/loyalty/desk.ts`).
+
+**The customers** (`/loyalty/[brandId]/customers`) are listed with a search by name or code and four sorts. Each has a page with their round, their rewards and the last 20 things done to the card, with who did them and when, in the program's time zone. Editors can open the counter with that card from there, for a customer without their phone, and delete it.
 
 **The poster** (`poster.tsx`) is an A4 page in the card's colors with the QR code that gives customers a card. It prints on its own, and downloads as an SVG with everything embedded or as a PNG at 300 dpi. The page is laid out in `src/lib/loyalty/poster.ts`.
+
+**What customers open** is in the card's language, Romanian or English, with the words in `src/lib/loyalty/customer.ts`:
+
+- `/join/[slug]`, the address on the poster, shows the card, its rule and its terms, and asks for a first name and a yes. The card's address is then kept in an http-only cookie that is only sent to this page, so scanning the poster again opens the same card.
+- `/card/[token]` is the customer's card with its QR code, the code in letters, the rewards to use and a button to delete it. While someone looks at it, it asks every 5 seconds whether anything changed, and a lost connection leaves it as it is. Whoever has the address can open and delete the card, so `next.config.ts` keeps it out of referrers and search engines, and it is never in the QR code.
+- `/join/[slug]/privacy` says in plain words what the software keeps about a customer, who sees it, for how long and how to delete it. Who answers for the data is what the brand entered in the editor. It is a description, not a legal notice: have someone who knows the law check it before real customers use it.
+- `/join/[slug]/images/[version]/[name]` passes on the pictures the service draws. The wallets load them from there too.
+
+These pages need no session, so `src/proxy.ts` does not run on them.
 
 ### Assistant
 
@@ -135,6 +146,7 @@ devbox run designs  # designs service on :8083
 devbox run gallery  # gallery service on :8084
 devbox run video    # video service on :8086
 devbox run ai       # AI service on :8087
+devbox run loyalty  # loyalty service on :8088
 devbox run web      # this app on :3000
 ```
 
@@ -151,6 +163,7 @@ devbox run web      # this app on :3000
 | `VIDEO_SERVICE_URL` | `http://localhost:8086` | Where the video service is. |
 | `AI_SERVICE_URL` | `http://localhost:8087` | Where the AI service is. |
 | `LOYALTY_SERVICE_URL` | `http://localhost:8088` | Where the loyalty service is. |
+| `PROXIES_IN_FRONT` | `1` | How many proxies of ours a request passes before the web app. The loyalty service limits new cards by the customer's address, which is that many from the end of `X-Forwarded-For`. Without a proxy that writes this header, a visitor can make the address up. |
 | `SESSION_COOKIE_SECURE` | `true` when `NODE_ENV` is `production` | Set to `false` to serve the session cookies over plain http, or `true` to mark them secure in development. |
 
 ## How it talks to the backend
