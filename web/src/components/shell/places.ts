@@ -37,8 +37,11 @@ const inBrand = new RegExp(`^/(?:dashboard/brands|${apps.map((app) => app.id).jo
 /** The brand a page belongs to, or undefined for one that belongs to none. */
 export const brandIn = (path: string): string | undefined => inBrand.exec(path)?.[1];
 
-/** Whether a page is this place or lies under it. The overview is only itself: the other sections lie under its address. */
-export const isAt = (path: string, place: Place): boolean => path === place.href || (place.id !== "overview" && path.startsWith(`${place.href}/`));
+/** Places that other places lie under by their address: they are only their own page. */
+const onlyItself = new Set(["overview", "brands"]);
+
+/** Whether a page is this place or lies under it. */
+export const isAt = (path: string, place: Place): boolean => path === place.href || (!onlyItself.has(place.id) && path.startsWith(`${place.href}/`));
 
 /** The same section or app for another brand. A page deeper inside belongs to the first brand, so it leads to its app. */
 export function sameFor(path: string, brand: NavBrand): string {

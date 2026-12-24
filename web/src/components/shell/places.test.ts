@@ -22,6 +22,12 @@ describe("places", () => {
     assert.deepEqual(at("/loyalty/a10"), []);
   });
 
+  it("does not take the account for the brands", () => {
+    const brands = { id: "brands", href: "/dashboard", label: "Brands" };
+    assert.ok(isAt("/dashboard", brands));
+    assert.ok(!isAt("/dashboard/account", brands));
+  });
+
   it("leaves out settings for those who may not open them", () => {
     assert.ok(!sectionsOf("a1", false).some((place) => place.id === "settings"));
   });

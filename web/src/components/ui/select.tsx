@@ -31,10 +31,13 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
 function SelectTrigger({
   className,
   size = "default",
+  plain = false,
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: "sm" | "default"
+  /** Without a box, for a choice that is part of a row or of a bar. */
+  plain?: boolean
 }) {
   return (
     <SelectPrimitive.Trigger
@@ -42,6 +45,7 @@ function SelectTrigger({
       data-size={size}
       className={cn(
         fieldBox,
+        plain && "bg-transparent inset-ring-0 hover:bg-muted aria-expanded:bg-muted",
         "flex w-fit items-center justify-between gap-2 pr-2 pl-3 whitespace-nowrap select-none data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 data-[size=sm]:text-xs pointer-coarse:data-[size=default]:h-11 [&_svg]:pointer-events-none",
         className
       )}

@@ -76,7 +76,7 @@ export function Sidebar({ brands, account }: NavigationProps) {
       )}
       <div className="min-h-4 flex-1" />
       <Places label="Gallery" places={everywhere.slice(1, 2)} path={path} />
-      <AccountMenu {...account} side="top" className={cn(row, "h-12 pointer-coarse:h-12")} />
+      <AccountMenu {...account} side="top" className={cn(row, "h-12 pointer-coarse:h-12", isAt(path, everywhere[2]) && "bg-muted")} />
     </aside>
   );
 }

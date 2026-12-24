@@ -13,7 +13,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { listButton } from "@/components/ui/list";
 import type { FormState } from "@/lib/forms";
+import { cn } from "@/lib/utils";
 
 type ConfirmButtonProps = {
   /** The trigger's content. */
@@ -25,6 +27,8 @@ type ConfirmButtonProps = {
   variant?: "destructive" | "ghost" | "outline";
   size?: "default" | "sm" | "icon-sm";
   label?: string;
+  /** As a row of a list. */
+  row?: boolean;
 };
 
 /** A button that asks before it runs a destructive action. */
@@ -37,6 +41,7 @@ export function ConfirmButton({
   variant = "destructive",
   size = "default",
   label,
+  row = false,
 }: ConfirmButtonProps) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -50,9 +55,11 @@ export function ConfirmButton({
         setMessage(undefined);
       }}
     >
-      <AlertDialogTrigger render={<Button variant={variant} size={size} aria-label={label} />}>
-        {children}
-      </AlertDialogTrigger>
+      {row ? (
+        <AlertDialogTrigger className={cn(listButton, variant === "destructive" && "text-destructive")}>{children}</AlertDialogTrigger>
+      ) : (
+        <AlertDialogTrigger render={<Button variant={variant} size={size} aria-label={label} />}>{children}</AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

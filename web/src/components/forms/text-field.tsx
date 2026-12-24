@@ -2,6 +2,7 @@ import type { InputHTMLAttributes } from "react";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   name: string;
@@ -28,9 +29,9 @@ export function TextField({ name, label, hint, error, id, ...input }: TextFieldP
 }
 
 /** A problem with the whole form. Always rendered so screen readers announce it. */
-export function FormMessage({ children }: { children?: string }) {
+export function FormMessage({ children, className }: { children?: string; className?: string }) {
   return (
-    <p role="alert" className={children ? "text-sm text-destructive" : "sr-only"}>
+    <p role="alert" className={children ? cn("text-sm text-destructive", className) : "sr-only"}>
       {children}
     </p>
   );

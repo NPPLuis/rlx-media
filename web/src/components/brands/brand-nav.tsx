@@ -1,28 +1,30 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { isAt, sectionsOf } from "@/components/shell/places";
 import { cn } from "@/lib/utils";
 
 /** The sections of one brand on a phone. Wide screens have them in the sidebar. */
 export function BrandNav({ brandId, settings }: { brandId: string; settings: boolean }) {
-  const pathname = usePathname();
-  const base = `/dashboard/brands/${brandId}`;
-  const sections = [
-    { href: base, label: "Overview" },
-    { href: `${base}/description`, label: "Description" },
-    { href: `${base}/files`, label: "Files" },
-    { href: `${base}/people`, label: "People" },
-    ...(settings ? [{ href: `${base}/settings`, label: "Settings" }] : []),
-  ];
+  const path = usePathname();
+  const bar = useRef<HTMLElement>(null);
+
+  // The bar is wider than a phone, so it moves to the section that is open.
+  useEffect(() => {
+    const open = bar.current?.querySelector<HTMLElement>("[aria-current]");
+    if (open && bar.current) bar.current.scrollLeft = open.offsetLeft - (bar.current.clientWidth - open.offsetWidth) / 2;
+  }, [path]);
+
   return (
-    <nav aria-label="Brand sections" className="-mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none]">
-      {sections.map((section) => {
-        const active = pathname === section.href;
+    <nav ref={bar} aria-label="Brand sections" className="relative -mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none]">
+      {sectionsOf(brandId, settings).map((section) => {
+        const active = isAt(path, section);
         return (
           <Link
-            key={section.href}
+            key={section.id}
             href={section.href}
             aria-current={active ? "page" : undefined}
             className={cn(
