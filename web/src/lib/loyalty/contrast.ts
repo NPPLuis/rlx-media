@@ -10,6 +10,9 @@ export const STAMP_CONTRAST = 3;
 /** The part of a picture that may be too close to a color, so a few bright or dark spots do not fail it. */
 const SPOTS = 0.1;
 
+/** What a color is seen against: another color, or the colors of a picture (see `pixelColors`). */
+export type Surface = string | string[];
+
 export type ContrastCheck = {
   /** The contrast, as "ratio to 1". Rounded down, so one just short of the minimum does not read as enough. */
   ratio: number;
@@ -19,28 +22,40 @@ export type ContrastCheck = {
 };
 
 /**
- * Checks a color against what it is drawn on: one color, or the colors of a
- * picture (see `pixelColors`), of which it has to stand out from nine tenths.
+ * Checks that a color stands out from everything it touches: from every color,
+ * and from nine tenths of every picture. An empty picture asks for nothing.
  */
-export function checkContrast(color: string, on: string | string[], least: number): ContrastCheck {
-  const surface = [on].flat().map(luminance);
-  const spots = Math.floor(surface.length * SPOTS);
+export function checkContrast(color: string, least: number, ...surfaces: Surface[]): ContrastCheck {
+  const against = surfaces.map((surface) => [surface].flat().map(luminance)).filter((colors) => colors.length > 0);
+  const spots = (colors: number[]) => Math.floor(colors.length * SPOTS);
   const own = luminance(color);
-  const ratio = surface.map((s) => contrast(own, s)).sort((a, b) => a - b)[spots];
+  const ratio = Math.min(21, ...against.map((colors) => colors.map((c) => contrast(own, c)).sort((a, b) => a - b)[spots(colors)]));
   if (ratio >= least) return { ratio: roundDown(ratio), enough: true, suggestion: null };
 
   const enough = (shade: string) => {
     const l = luminance(shade);
-    return surface.filter((s) => contrast(l, s) < least).length <= spots;
+    return against.every((colors) => colors.filter((c) => contrast(l, c) < least).length <= spots(colors));
   };
   return { ratio: roundDown(ratio), enough: false, suggestion: nearestShade(color, enough) };
 }
 
-/** The colors of an image's pixels, from a canvas's `getImageData`. The image must have no see-through parts. */
+/** How much of a picture stands out from a color, 0 to 1. */
+export function visiblePart(picture: string[], on: string) {
+  const l = luminance(on);
+  return picture.filter((color) => contrast(luminance(color), l) >= STAMP_CONTRAST).length / picture.length;
+}
+
+/** The colors of an image's pixels, from a canvas's `getImageData`, but for those that are mostly see-through. */
 export function pixelColors(data: Uint8ClampedArray): string[] {
   const colors: string[] = [];
-  for (let i = 0; i < data.length; i += 4) colors.push(toHex([data[i], data[i + 1], data[i + 2]]));
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) colors.push(toHex([data[i], data[i + 1], data[i + 2]]));
   return colors;
+}
+
+/** A color part of the way to another: 0 is `from`, 1 is `to`. */
+export function mix(from: string, to: string, part: number) {
+  const end = channels(to);
+  return toHex(channels(from).map((c, i) => Math.round(c + (end[i] - c) * part)));
 }
 
 /**
@@ -51,12 +66,11 @@ export function pixelColors(data: Uint8ClampedArray): string[] {
 function nearestShade(color: string, passes: (shade: string) => boolean): string | null {
   const from = channels(color);
   let nearest: { shade: string; moved: number } | null = null;
-  for (const end of [0, 255]) {
+  for (const end of ["#000000", "#ffffff"]) {
     for (let step = 1; step <= 255; step++) {
-      const mix = from.map((c) => Math.round(c + ((end - c) * step) / 255));
-      const shade = toHex(mix);
+      const shade = mix(color, end, step / 255);
       if (!passes(shade)) continue;
-      const moved = Math.hypot(...mix.map((c, i) => c - from[i]));
+      const moved = Math.hypot(...channels(shade).map((c, i) => c - from[i]));
       if (!nearest || moved < nearest.moved) nearest = { shade, moved };
       break;
     }

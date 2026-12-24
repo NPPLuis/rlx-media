@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { STAMP_CONTRAST, TEXT_CONTRAST, checkContrast, pixelColors } from "./contrast.ts";
+import { STAMP_CONTRAST, TEXT_CONTRAST, checkContrast, pixelColors, visiblePart } from "./contrast.ts";
 
 const many = (color: string, n: number) => Array<string>(n).fill(color);
 
@@ -16,7 +16,7 @@ describe("checkContrast", () => {
   ];
   for (const [color, on, least, ratio, enough] of ratios) {
     it(`gives ${ratio} to 1 for ${color} on ${on}, ${enough ? "enough" : "not enough"} for ${least}`, () => {
-      const check = checkContrast(color, on, least);
+      const check = checkContrast(color, least, on);
       assert.deepEqual([check.ratio, check.enough], [ratio, enough]);
       if (enough) assert.equal(check.suggestion, null);
     });
@@ -29,7 +29,7 @@ describe("checkContrast", () => {
     { name: "goes past the surface when its own side has no room", color: "#404040", on: "#454545", least: STAMP_CONTRAST, want: "#909090" },
   ];
   for (const { name, color, on, least, want } of suggestions) {
-    it(name, () => assert.equal(checkContrast(color, on, least).suggestion, want));
+    it(name, () => assert.equal(checkContrast(color, least, on).suggestion, want));
   }
 
   it("suggests a color that passes and keeps the hue, for any pair", () => {
@@ -37,10 +37,10 @@ describe("checkContrast", () => {
     for (const color of palette) {
       for (const on of palette) {
         for (const least of [TEXT_CONTRAST, STAMP_CONTRAST]) {
-          const { enough, suggestion } = checkContrast(color, on, least);
+          const { enough, suggestion } = checkContrast(color, least, on);
           if (enough) continue;
           assert.ok(suggestion, `${color} on ${on}: nothing suggested`);
-          assert.equal(checkContrast(suggestion, on, least).enough, true, `${suggestion} for ${color} on ${on}`);
+          assert.equal(checkContrast(suggestion, least, on).enough, true, `${suggestion} for ${color} on ${on}`);
           // The strongest channel of a color stays its strongest.
           const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
           const top = rgb(color).indexOf(Math.max(...rgb(color)));
@@ -51,22 +51,42 @@ describe("checkContrast", () => {
   });
 
   it("lets a tenth of a picture be too close, and no more", () => {
-    assert.equal(checkContrast("#ffffff", [...many("#102030", 90), ...many("#ffffff", 10)], STAMP_CONTRAST).enough, true);
-    assert.equal(checkContrast("#ffffff", [...many("#102030", 89), ...many("#ffffff", 11)], STAMP_CONTRAST).enough, false);
+    assert.equal(checkContrast("#ffffff", STAMP_CONTRAST, [...many("#102030", 90), ...many("#ffffff", 10)]).enough, true);
+    assert.equal(checkContrast("#ffffff", STAMP_CONTRAST, [...many("#102030", 89), ...many("#ffffff", 11)]).enough, false);
   });
 
   it("finds the shade between when a picture is half black and half white", () => {
-    const { suggestion } = checkContrast("#ffffff", ["#000000", "#ffffff"], STAMP_CONTRAST);
+    const { suggestion } = checkContrast("#ffffff", STAMP_CONTRAST, ["#000000", "#ffffff"]);
     assert.equal(suggestion, "#949494");
   });
 
   it("suggests nothing when a picture has every lightness", () => {
-    assert.deepEqual(checkContrast("#ffffff", ["#000000", "#767676", "#ffffff"], STAMP_CONTRAST), { ratio: 1, enough: false, suggestion: null });
+    assert.deepEqual(checkContrast("#ffffff", STAMP_CONTRAST, ["#000000", "#767676", "#ffffff"]), { ratio: 1, enough: false, suggestion: null });
+  });
+});
+
+describe("checkContrast with more than one surface", () => {
+  it("has to stand out from each of them", () => {
+    const logo = many("#3b2417", 20);
+    assert.equal(checkContrast("#f3d9a4", STAMP_CONTRAST, "#3b2417", logo).enough, true);
+    // White on black, but the logo on it is white too.
+    const check = checkContrast("#ffffff", STAMP_CONTRAST, "#000000", many("#ffffff", 20));
+    assert.deepEqual([check.enough, check.ratio, check.suggestion], [false, 1, "#949494"]);
+  });
+
+  it("asks nothing for a picture that hides what is behind it", () => {
+    assert.deepEqual(checkContrast("#ffffff", STAMP_CONTRAST, "#000000", []), { ratio: 21, enough: true, suggestion: null });
+  });
+});
+
+describe("visiblePart", () => {
+  it("is the share that stands out", () => {
+    assert.equal(visiblePart([...many("#000000", 3), ...many("#ffffff", 1)], "#ffffff"), 0.75);
   });
 });
 
 describe("pixelColors", () => {
-  it("reads the colors and leaves the opacity out", () => {
-    assert.deepEqual(pixelColors(new Uint8ClampedArray([255, 0, 10, 255, 1, 2, 3, 255])), ["#ff000a", "#010203"]);
+  it("reads the colors that can be seen", () => {
+    assert.deepEqual(pixelColors(new Uint8ClampedArray([255, 0, 10, 255, 1, 2, 3, 128, 9, 9, 9, 127])), ["#ff000a", "#010203"]);
   });
 });
