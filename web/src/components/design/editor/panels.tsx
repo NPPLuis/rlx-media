@@ -513,7 +513,7 @@ function ArtboardProperties({
       </PanelSection>
       <PanelSection title="Background">
         {readOnly ? (
-          <span className="flex items-center gap-2 font-mono text-xs uppercase">
+          <span className="flex items-center gap-2 text-xs uppercase tabular-nums">
             <span className="size-6 rounded-md ring-1 ring-foreground/15 ring-inset" style={{ backgroundColor: scene.background }} />
             {scene.background}
           </span>
