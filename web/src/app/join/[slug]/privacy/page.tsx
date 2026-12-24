@@ -35,6 +35,7 @@ async function Privacy({ params }: Pick<PageProps<"/join/[slug]/privacy">, "para
       <Part title={data.seen}>
         {data.seenText(program.brand_name)}
         {program.wallets.google && `. ${data.google}`}
+        {program.wallets.apple && `. ${data.apple}`}
       </Part>
       <Part title={data.long}>
         {data.longText}. {data.cookie}

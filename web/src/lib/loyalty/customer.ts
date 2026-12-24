@@ -24,7 +24,7 @@ export type PublicProgram = {
   design_version: number;
 };
 
-export type Wallets = { google: boolean };
+export type Wallets = { google: boolean; apple: boolean };
 
 export type CustomerCard = {
   code: string;
@@ -90,6 +90,7 @@ const ro = {
   toUse: "De folosit la casă",
   // What Google's own button says. Its wallet is called this in Romania.
   google: "Adăugați la Portofel Google",
+  apple: "Apple Wallet",
   walletFailed: "Portofelul nu răspunde acum. Încearcă din nou peste puțin timp",
   contact: "Contact",
   links: "Linkuri",
@@ -111,6 +112,7 @@ const ro = {
     seen: "Cine le vede",
     seenText: (brand: string) => `Oamenii care lucrează la ${brand} și îți scanează cardul`,
     google: "Dacă adaugi cardul în Portofel Google, le primește și Google. Când ștergi cardul, dispar și de acolo",
+    apple: "Dacă adaugi cardul în Apple Wallet, păstrăm și un cod prin care Apple îți anunță telefonul că s-a schimbat cardul. Dispare când scoți cardul din Wallet",
     long: "Cât timp",
     longText: "Prenumele se șterge imediat când ștergi cardul, iar restul în 30 de zile. Un card fără nicio ștampilă se șterge după 30 de zile, iar unul nefolosit după 2 ani",
     cookie: "Telefonul tău ține minte adresa cardului într-un cookie, ca să îl găsești când scanezi din nou afișul",
@@ -145,6 +147,7 @@ const en: typeof ro = {
   stamps: (n, of) => `${n} of ${of} stamps`,
   toUse: "To use at the counter",
   google: "Add to Google Wallet",
+  apple: "Apple Wallet",
   walletFailed: "The wallet is not answering right now. Try again in a little while",
   contact: "Contact",
   links: "Links",
@@ -166,6 +169,7 @@ const en: typeof ro = {
     seen: "Who sees it",
     seenText: (brand) => `The people who work at ${brand} and scan your card`,
     google: "If you add the card to Google Wallet, Google gets it too. When you delete the card, it goes from there as well",
+    apple: "If you add the card to Apple Wallet, a code is kept too, with which Apple tells your phone that the card has changed. It goes when you take the card out of Wallet",
     long: "For how long",
     longText: "Your first name goes at once when you delete the card, and the rest within 30 days. A card that never got a stamp is deleted after 30 days, and one that is not used after 2 years",
     cookie: "Your phone remembers the address of the card in a cookie, so you find it when you scan the poster again",

@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LoyaltyStats } from "@/lib/loyalty/api";
+import { appleBadge } from "@/lib/loyalty/apple-badge";
 import { cardWords } from "@/lib/loyalty/card";
 import { getLoyalty } from "@/lib/loyalty/data";
 import { toCard, type Program, type ProgramStatus } from "@/lib/loyalty/program";
@@ -124,6 +125,11 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
           {allowed.edit && program.status !== "draft" && wallets && (
             <PageSection title="Wallets" description="Customers can keep the card in their phone's wallet, where it follows every change">
               <WalletStatus name="Google Wallet" state={wallets.google} />
+              <WalletStatus
+                name="Apple Wallet"
+                state={wallets.apple}
+                missing={appleBadge(program.locale) ? undefined : "Customers do not see it yet: Apple's badge is not in the web app. Its README says where to get it"}
+              />
             </PageSection>
           )}
           {program.status === "draft" && (

@@ -9,7 +9,7 @@ import { toSettings } from "./program.ts";
 const settings = toSettings({ ...newCard({ colors: [], has_logo: false }), reward: "O cafea" }, 1, null);
 const card: CustomerCard = {
   code: "K7P4QX2M", first_name: "Maria", stamps: 3, stamps_required: 8, reward: "O cafea", rewards: [], created_at: "a", updated_at: "b",
-  program: { ...settings, status: "active", slug: "northwind", brand_name: "Northwind", has_logo: false, wallets: { google: false }, design_version: 4 },
+  program: { ...settings, status: "active", slug: "northwind", brand_name: "Northwind", has_logo: false, wallets: { google: false, apple: false }, design_version: 4 },
 };
 const reward = { id: "r", title: "O cafea" };
 

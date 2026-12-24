@@ -17,10 +17,12 @@ export type LoyaltyStats = {
 /** How a phone wallet does with the cards of a program. */
 export type WalletState = {
   configured: boolean;
+  /** When Apple's certificate stops working. */
+  expires_at?: string;
   /** Why some of the last changes did not get through: of the program itself, or of so many cards. */
   problems: { about: "program" | "cards"; count: number; error: string }[];
 };
-export type WalletStates = { google: WalletState };
+export type WalletStates = { google: WalletState; apple: WalletState };
 
 export async function loyaltyRequest<T>(path: string, options?: RequestOptions): Promise<Result<T>> {
   return serviceRequest<T>(LOYALTY_SERVICE_URL, "loyalty", path, options);
@@ -35,6 +37,15 @@ export async function loyaltyFile(path: string, token: string, headers?: Record<
 export async function loyaltyPicture(slug: string, version: string, name: string): Promise<Response | null> {
   try {
     return await fetch(`${LOYALTY_SERVICE_URL}/public/programs/${encodeURIComponent(slug)}/images/${encodeURIComponent(version)}/${encodeURIComponent(name)}`, { cache: "no-store" });
+  } catch {
+    return null;
+  }
+}
+
+/** Passes on a request that has to do with Apple Wallet and answers with the service's response as it is. Null when the service cannot be reached. */
+export async function loyaltyApple(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<Response | null> {
+  try {
+    return await fetch(`${LOYALTY_SERVICE_URL}${path}`, { ...init, cache: "no-store" });
   } catch {
     return null;
   }

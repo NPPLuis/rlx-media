@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -9,8 +10,10 @@ import { KeepFresh } from "@/components/loyalty/customer/keep-fresh";
 import { RemoveCard } from "@/components/loyalty/customer/remove-card";
 import { WalletButtons } from "@/components/loyalty/customer/wallet-buttons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { appleBadge } from "@/lib/loyalty/apple-badge";
 import { cardPath, cardVersion, customerWords, joinPath } from "@/lib/loyalty/customer";
 import { findCustomerCard } from "@/lib/loyalty/customer-data";
+import { walletsFor } from "@/lib/loyalty/wallets";
 
 export default function CardPage({ params }: PageProps<"/card/[token]">) {
   return (
@@ -28,6 +31,8 @@ async function Card({ params }: Pick<PageProps<"/card/[token]">, "params">) {
   if (!card) notFound();
   const { program } = card;
   const words = customerWords[program.locale];
+  const wallets = walletsFor((await headers()).get("user-agent"), program.wallets);
+  const badge = wallets.apple ? appleBadge(program.locale) : null;
   return (
     <div lang={program.locale} className="flex flex-col gap-8">
       <title>{`${program.name}, ${program.brand_name}`}</title>
@@ -39,7 +44,13 @@ async function Card({ params }: Pick<PageProps<"/card/[token]">, "params">) {
         <CustomerWebCard program={program} card={card} />
       </div>
       <p className="text-center text-sm text-pretty text-muted-foreground">{program.status === "active" ? words.show : words.pausedCard}</p>
-      {program.wallets.google && <WalletButtons locale={program.locale} google={addToGoogle.bind(null, token, program.locale)} />}
+      {(wallets.google || badge) && (
+        <WalletButtons
+          locale={program.locale}
+          google={wallets.google ? addToGoogle.bind(null, token, program.locale) : null}
+          apple={badge ? { badge, card: `${cardPath(token)}/apple` } : null}
+        />
+      )}
       {card.rewards.length > 0 && (
         <section>
           <h2 className="font-medium">{program.texts.rewards_label}</h2>
