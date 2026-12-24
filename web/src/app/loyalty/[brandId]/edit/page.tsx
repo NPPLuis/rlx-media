@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { saveCard } from "@/app/loyalty/actions";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { CardEditor } from "@/components/loyalty/card-editor";
 import { Trail } from "@/components/loyalty/trail";
 import { Skeleton } from "@/components/ui/skeleton";

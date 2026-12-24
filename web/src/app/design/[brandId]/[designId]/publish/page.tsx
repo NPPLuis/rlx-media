@@ -6,7 +6,7 @@ import { ChevronRightIcon } from "@/components/icons";
 import { replaceTemplateContent, unpublishTemplate } from "@/app/gallery/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { DetailsForm, PublishForm } from "@/components/gallery/template-forms";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { buttonVariants } from "@/components/ui/button";

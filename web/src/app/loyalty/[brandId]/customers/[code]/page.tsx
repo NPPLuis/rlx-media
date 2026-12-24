@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { deleteCard } from "@/app/loyalty/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { PageSection } from "@/components/brands/page-section";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { StampDots } from "@/components/loyalty/stamp-dots";
 import { Trail } from "@/components/loyalty/trail";
 import { buttonVariants } from "@/components/ui/button";

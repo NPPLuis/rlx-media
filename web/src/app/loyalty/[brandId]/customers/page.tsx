@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRightIcon } from "@/components/icons";
 
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { CustomerFilters } from "@/components/loyalty/customer-filters";
 import { Trail } from "@/components/loyalty/trail";
 import { buttonVariants } from "@/components/ui/button";

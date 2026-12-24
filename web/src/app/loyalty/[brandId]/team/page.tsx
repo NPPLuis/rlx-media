@@ -4,7 +4,7 @@ import { TrashIcon } from "@/components/icons";
 
 import { invitePhone, removePhone } from "@/app/loyalty/team-actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { InvitePhone } from "@/components/loyalty/invite-phone";
 import { Trail } from "@/components/loyalty/trail";
 import { Separator } from "@/components/ui/separator";

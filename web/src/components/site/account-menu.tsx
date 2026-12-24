@@ -19,17 +19,39 @@ import type { Role } from "@/lib/auth/api";
 import { profilePath } from "@/lib/auth/profiles";
 import { initials } from "@/lib/initials";
 
-export function AccountMenu({ id, name, email, role }: { id: string; name: string; email: string; role: Role }) {
+export function AccountMenu({
+  id,
+  name,
+  email,
+  role,
+  side = "bottom",
+  className,
+}: {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  side?: "top" | "bottom";
+  /** For the row of the sidebar, which also shows the name. */
+  className?: string;
+}) {
+  const avatar = (
+    <Avatar>
+      <AvatarFallback aria-hidden="true">{initials(name)}</AvatarFallback>
+    </Avatar>
+  );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu" />}
-      >
-        <Avatar>
-          <AvatarFallback>{initials(name)}</AvatarFallback>
-        </Avatar>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      {className ? (
+        <DropdownMenuTrigger className={className}>
+          {avatar}
+          <span className="truncate">{name}</span>
+          <span className="sr-only">, account menu</span>
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu" />}>{avatar}</DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent align={className ? "start" : "end"} side={side} className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <span className="block truncate text-sm font-medium text-foreground">{name}</span>

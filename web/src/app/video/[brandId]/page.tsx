@@ -5,7 +5,7 @@ import { ChevronRightIcon, TrashIcon } from "@/components/icons";
 import { copyProjectAtSize, deleteProject } from "@/app/video/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { CopyAtSize } from "@/components/forms/copy-at-size";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";

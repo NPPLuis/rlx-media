@@ -6,7 +6,7 @@ import { ChevronRightIcon } from "@/components/icons";
 import { restoreDesignVersion } from "@/app/design/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";

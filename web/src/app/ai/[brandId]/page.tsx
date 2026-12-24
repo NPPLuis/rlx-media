@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "@/components/icons";
 import { GenerateForms, type SourceOption } from "@/components/ai/generate-forms";
 import { JobList } from "@/components/ai/job-list";
 import { BrandLogo } from "@/components/brands/brand-logo";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";

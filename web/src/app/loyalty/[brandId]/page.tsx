@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 
 import { setStatus } from "@/app/loyalty/actions";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { Poster } from "@/components/loyalty/poster";
 import { StatusButton } from "@/components/loyalty/status-button";
 import { Trail } from "@/components/loyalty/trail";

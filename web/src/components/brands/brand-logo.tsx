@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 import { initials } from "@/lib/initials";
 
 const sizes = {
-  xs: { box: "size-5", radius: "rounded-md after:rounded-md", inner: "rounded-md", text: "text-[10px]" },
-  lg: { box: "size-24", radius: "rounded-xl after:rounded-xl", inner: "rounded-xl", text: "text-2xl" },
-  xl: { box: "size-28", radius: "rounded-2xl after:rounded-2xl", inner: "rounded-2xl", text: "text-3xl" },
+  xs: { box: "size-6", radius: "rounded-sm", inner: "rounded-sm", text: "text-[10px]" },
+  lg: { box: "size-24", radius: "rounded-2xl", inner: "rounded-2xl", text: "text-2xl" },
+  xl: { box: "size-28", radius: "rounded-3xl", inner: "rounded-3xl", text: "text-3xl" },
 };
 
 type BrandLogoProps = {

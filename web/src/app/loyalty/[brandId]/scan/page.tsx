@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { findCard, giveReward, stampCard, undoEvent } from "@/app/loyalty/desk-actions";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { Desk } from "@/components/loyalty/desk";
 import { Trail } from "@/components/loyalty/trail";
 import { Skeleton } from "@/components/ui/skeleton";

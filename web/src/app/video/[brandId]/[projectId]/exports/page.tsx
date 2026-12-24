@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ChevronRightIcon } from "@/components/icons";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";

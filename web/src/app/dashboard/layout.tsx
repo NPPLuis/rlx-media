@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 
-import { Shell } from "@/components/dashboard/shell";
+import { Shell } from "@/components/shell/shell";
 
 export const metadata: Metadata = { title: { default: "Brands, rlx media", template: "%s, rlx media" } };
 
