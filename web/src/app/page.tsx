@@ -8,7 +8,7 @@ export default function Home() {
   return (
     <>
       <SiteBar>
-        <VisitorLinks />
+        <VisitorLinks createAccount={false} />
       </SiteBar>
       <main className="flex-1">
         <ExampleBrand>

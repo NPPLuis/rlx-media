@@ -35,17 +35,23 @@ function GalleryLink() {
   );
 }
 
-/** What a visitor finds at the end of the bar. */
-export function VisitorLinks() {
+/**
+ * What a visitor finds at the end of the bar. The landing page has its own
+ * button to create an account, so its bar leaves that one out.
+ */
+export function VisitorLinks({ createAccount = true }: { createAccount?: boolean }) {
   return (
-    <nav aria-label="Main" className="flex items-center gap-1">
+    // Where "Sign in" is last, the room around the word reaches past the edge, so the word itself lines up with the page.
+    <nav aria-label="Main" className={cn("flex items-center gap-1", createAccount ? "max-sm:-mr-4" : "-mr-4")}>
       <GalleryLink />
       <Link href="/login" className={link}>
         Sign in
       </Link>
-      <Link href="/register" className={cn(buttonVariants(), "ml-2 hidden sm:inline-flex")}>
-        Create account
-      </Link>
+      {createAccount && (
+        <Link href="/register" className={cn(buttonVariants(), "ml-2 hidden sm:inline-flex")}>
+          Create account
+        </Link>
+      )}
     </nav>
   );
 }

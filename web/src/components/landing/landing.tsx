@@ -16,14 +16,9 @@ export function Hero() {
           Keep a brand&apos;s logo, colors and files in one place, make its designs and videos in the browser, and invite the people who work
           on it with you
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/register" className={buttonVariants({ size: "lg" })}>
-            Create account
-          </Link>
-          <Link href="/login" className={buttonVariants({ size: "lg", variant: "outline" })}>
-            Sign in
-          </Link>
-        </div>
+        <Link href="/register" className={buttonVariants({ size: "lg", className: "mt-8" })}>
+          Create account
+        </Link>
       </div>
       <div className="mx-auto mt-14 w-full max-w-300 sm:mt-20 sm:px-8">
         <Lineup />
@@ -103,16 +98,10 @@ export function Footer() {
     <footer className="mx-auto w-full max-w-300 px-5 sm:px-8">
       <div className="flex flex-col justify-between gap-4 border-t py-8 text-xs text-muted-foreground sm:flex-row sm:items-center">
         <span>rlx media. Brands, their designs, videos and files</span>
-        <nav aria-label="Footer" className="-mx-2 flex gap-1">
-          {[
-            { href: GALLERY_PATH, label: "Gallery" },
-            { href: "/login", label: "Sign in" },
-            { href: "/register", label: "Create account" },
-          ].map((link) => (
-            <Link key={link.href} href={link.href} className="flex h-8 items-center rounded-md px-2 transition-colors hover:text-foreground pointer-coarse:h-11">
-              {link.label}
-            </Link>
-          ))}
+        <nav aria-label="Footer" className="-mx-2 flex">
+          <Link href={GALLERY_PATH} className="flex h-8 items-center rounded-md px-2 transition-colors hover:text-foreground pointer-coarse:h-11">
+            Gallery
+          </Link>
         </nav>
       </div>
     </footer>
