@@ -1,14 +1,15 @@
 "use client";
 
 import { useActionState } from "react";
-import { PencilIcon } from "@/components/icons";
 
 import { publishDesign, updateTemplateDetails } from "@/app/gallery/actions";
 import { FormDialog } from "@/components/brands/form-dialog";
 import { FormActions } from "@/components/forms/rows";
 import { FormMessage } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
+import { listButton } from "@/components/ui/list";
 import type { FormState } from "@/lib/forms";
+import { cn } from "@/lib/utils";
 
 import { TemplateFields, type DetailsDefaults } from "./template-fields";
 
@@ -47,7 +48,7 @@ export function DetailsForm({ templateId, defaults, version }: { templateId: str
   );
 }
 
-/** The same details in a dialog, for the template's gallery page. */
+/** The same details in a dialog, from a row of the template's gallery page. */
 export function EditTemplate({ templateId, defaults }: { templateId: string; defaults: DetailsDefaults }) {
   return (
     <FormDialog
@@ -56,13 +57,8 @@ export function EditTemplate({ templateId, defaults }: { templateId: string; def
       submit="Save"
       pendingLabel="Saving"
       action={updateTemplateDetails.bind(null, templateId)}
-      trigger={<Button variant="outline" />}
-      triggerContent={
-        <>
-          <PencilIcon aria-hidden="true" />
-          Edit details
-        </>
-      }
+      trigger={<button type="button" className={cn(listButton, "text-link")} />}
+      triggerContent="Edit details"
     >
       {(state) => <TemplateFields state={state} defaults={defaults} idPrefix="edit" />}
     </FormDialog>

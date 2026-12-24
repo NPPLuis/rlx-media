@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 
-import { Wordmark } from "@/components/site/wordmark";
+import { SiteBar } from "@/components/site/site-header";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-5xl items-center px-6">
-        <Wordmark />
-      </header>
-      <main className="flex flex-1 items-center justify-center px-6 pt-8 pb-24">
+      <SiteBar />
+      {/* A little above the middle, where the eye takes it for the middle. */}
+      <main className="flex flex-1 items-start justify-center px-5 pt-10 pb-24 sm:items-center sm:pt-0 sm:pb-40">
         <div className="w-full max-w-sm">{children}</div>
       </main>
     </div>

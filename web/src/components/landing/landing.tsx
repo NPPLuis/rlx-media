@@ -2,30 +2,9 @@ import Link from "next/link";
 
 import { ExampleChooser } from "@/components/landing/example";
 import { Lineup } from "@/components/landing/lineup";
-import { GalleryLink } from "@/components/site/site-header";
-import { Wordmark } from "@/components/site/wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
 import { cn } from "@/lib/utils";
-
-export function Header() {
-  return (
-    <header className="bar sticky top-0 z-30">
-      <div className="mx-auto flex h-14 w-full max-w-300 items-center justify-between px-5 sm:px-8">
-        <Wordmark />
-        <nav aria-label="Main" className="flex items-center gap-1">
-          <GalleryLink />
-          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
-            Sign in
-          </Link>
-          <Link href="/register" className={cn(buttonVariants(), "ml-2 hidden sm:inline-flex")}>
-            Create account
-          </Link>
-        </nav>
-      </div>
-    </header>
-  );
-}
 
 export function Hero() {
   return (

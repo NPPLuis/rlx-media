@@ -1,7 +1,6 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyIcon, HeartIcon } from "@/components/icons";
 
 import { unpublishTemplate } from "@/app/gallery/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -9,8 +8,10 @@ import { CopyTemplate } from "@/components/gallery/copy-template";
 import { LikeButton } from "@/components/gallery/like-button";
 import { EditTemplate } from "@/components/gallery/template-forms";
 import { TemplatePreview } from "@/components/gallery/template-preview";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { List, ListGroup, ListItem, ListRow } from "@/components/ui/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { profilePath } from "@/lib/auth/profiles";
 import { optionalAccount } from "@/lib/auth/session";
@@ -41,124 +42,92 @@ async function Content({ params }: Pick<PageProps<"/gallery/[id]">, "params">) {
   const images = imageCount(template.document);
   const brandName = template.brand.name || "its brand";
 
+  const count = (n: number) => n.toLocaleString("en-GB");
+  const design = `/design/${template.brand.id}/${template.design_id}`;
+
   return (
-    <article className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <article className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <title>{`${template.title}, gallery, rlx media`}</title>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 lg:sticky lg:top-24">
         <TemplatePreview
           scene={previewScene(template.document, template.width, template.height)}
           width={template.width}
           height={template.height}
-          inset="inset-6 sm:inset-10"
+          className="aspect-square sm:aspect-4/3 lg:aspect-square xl:aspect-5/4"
         />
         {images > 0 && (
-          <p className="text-xs text-muted-foreground">
+          <p className="px-1 text-xs text-pretty text-muted-foreground">
             {images === 1 ? "One image" : `${images} images`} from {brandName}&apos;s files{" "}
             {images === 1 ? "shows" : "show"} as a gray box. A brand&apos;s files are only open to the people who work on it
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-8">
-        <header className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            <Link href={galleryHref({ category: template.category })} className="transition-colors hover:text-foreground">
-              {categoryNames[template.category]}
-            </Link>
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-balance">{template.title}</h1>
-          {template.description && <p className="text-pretty whitespace-pre-line text-muted-foreground">{template.description}</p>}
-        </header>
+      <div className="flex flex-col gap-9">
+        <div className="flex flex-col gap-7">
+          <PageHeader title={template.title} back={{ href: galleryHref({ category: template.category }), label: categoryNames[template.category] }} />
+          {template.description && <p className="-mt-3 text-pretty whitespace-pre-line text-muted-foreground">{template.description}</p>}
+          <Suspense fallback={<Skeleton className="h-9 w-56 pointer-coarse:h-11" />}>
+            <Actions template={template} images={images} />
+          </Suspense>
+        </div>
 
-        <Suspense fallback={<Skeleton className="h-9 w-56" />}>
-          <Actions template={template} images={images} />
-        </Suspense>
+        <List>
+          <ListRow title="Brand" value={template.brand.name || "Unnamed brand"} href={galleryHref({ brand: template.brand.id })} />
+          <ListRow title="Published by" value={template.author.name || "A member"} href={profilePath(template.author.id)} />
+          <ListRow title={template.author.name ? `More from ${template.author.name}` : "More from this member"} href={galleryHref({ author: template.author.id })} />
+        </List>
 
-        {template.can_edit && (
-          <div className="flex flex-wrap items-start gap-2">
-            <EditTemplate
-              templateId={template.id}
-              defaults={{ title: template.title, description: template.description, category: template.category, tags: formatTags(template.tags) }}
-            />
-            <ConfirmButton
-              variant="outline"
-              title={`Unpublish ${template.title}`}
-              description="The template and its likes are deleted from the gallery. Copies already made stay in their brands. This cannot be undone"
-              confirm="Unpublish"
-              action={unpublishTemplate.bind(null, template.id, "gallery")}
-            >
-              Unpublish
-            </ConfirmButton>
-          </div>
-        )}
-
-        <Separator />
-
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
-          <dt className="text-muted-foreground">Brand</dt>
-          <dd className="truncate">
-            <Link href={galleryHref({ brand: template.brand.id })} className="hover:underline">
-              {template.brand.name || "Unnamed brand"}
-            </Link>
-          </dd>
-          <dt className="text-muted-foreground">Published by</dt>
-          <dd className="truncate">
-            <Link href={profilePath(template.author.id)} className="hover:underline">
-              {template.author.name || "A member"}
-            </Link>
-            <span className="text-muted-foreground">, </span>
-            <Link href={galleryHref({ author: template.author.id })} className="text-muted-foreground hover:text-foreground hover:underline">
-              more templates
-            </Link>
-          </dd>
-          <dt className="text-muted-foreground">Published</dt>
-          <dd className="tabular-nums">{formatDate(template.published_at)}</dd>
-          <dt className="text-muted-foreground">Size</dt>
-          <dd className="tabular-nums">
-            {template.width} × {template.height} px
-          </dd>
-          <dt className="text-muted-foreground">Likes</dt>
-          <dd className="flex items-center gap-1.5 tabular-nums">
-            <HeartIcon aria-hidden="true" className="text-muted-foreground" />
-            {template.likes_count.toLocaleString("en-GB")}
-          </dd>
-          <dt className="text-muted-foreground">Copies</dt>
-          <dd className="flex items-center gap-1.5 tabular-nums">
-            <CopyIcon aria-hidden="true" className="text-muted-foreground" />
-            {template.copies_count.toLocaleString("en-GB")}
-          </dd>
+        <div>
+          <List>
+            <ListRow title="Published" value={formatDate(template.published_at)} />
+            <ListRow title="Size" value={`${template.width} × ${template.height} px`} />
+            <ListRow title="Likes" value={count(template.likes_count)} />
+            <ListRow title="Copies" value={count(template.copies_count)} />
+          </List>
           {template.tags.length > 0 && (
-            <>
-              <dt className="text-muted-foreground">Tags</dt>
-              <dd>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                  {template.tags.map((tag) => (
-                    <li key={tag}>
-                      <Link href={galleryHref({ tag })} className="text-muted-foreground hover:text-foreground hover:underline">
-                        {tag}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </>
-          )}
-        </dl>
-
-        {template.design_id && (
-          <>
-            <Separator />
-            <p className="text-sm text-muted-foreground">
-              Published from a design of {brandName}.{" "}
-              <Link href={`/design/${template.brand.id}/${template.design_id}`} className="text-foreground hover:underline">
-                Open the design
-              </Link>{" "}
-              or{" "}
-              <Link href={`/design/${template.brand.id}/${template.design_id}/publish`} className="text-foreground hover:underline">
-                replace the template with its current state
-              </Link>
+            <p className="px-4 pt-3 text-xs text-muted-foreground">
+              Tags:{" "}
+              {template.tags.map((tag, i) => (
+                <Fragment key={tag}>
+                  {i > 0 && ", "}
+                  <Link href={galleryHref({ tag })} className="text-link hover:underline">
+                    {tag}
+                  </Link>
+                </Fragment>
+              ))}
             </p>
-          </>
+          )}
+        </div>
+
+        {(template.can_edit || template.design_id) && (
+          <ListGroup title="For its editors">
+            <List>
+              {template.design_id && <ListRow title="Open the design" href={design} />}
+              {template.design_id && <ListRow title="Replace it with the design as it is now" href={`${design}/publish`} />}
+              {template.can_edit && (
+                <ListItem>
+                  <EditTemplate
+                    templateId={template.id}
+                    defaults={{ title: template.title, description: template.description, category: template.category, tags: formatTags(template.tags) }}
+                  />
+                </ListItem>
+              )}
+              {template.can_edit && (
+                <ListItem>
+                  <ConfirmButton
+                    row
+                    title={`Unpublish ${template.title}`}
+                    description="The template and its likes are deleted from the gallery. Copies already made stay in their brands. This cannot be undone"
+                    confirm="Unpublish"
+                    action={unpublishTemplate.bind(null, template.id, "gallery")}
+                  >
+                    Unpublish
+                  </ConfirmButton>
+                </ListItem>
+              )}
+            </List>
+          </ListGroup>
         )}
       </div>
     </article>
@@ -203,7 +172,7 @@ async function Actions({ template, images }: { template: TemplateDetail; images:
           {result.ok ? (
             <>
               To copy a template, you need a brand you own or edit.{" "}
-              <Link href="/dashboard" className="text-foreground hover:underline">
+              <Link href="/dashboard" className="text-link hover:underline">
                 Go to your brands
               </Link>
             </>
@@ -218,13 +187,11 @@ async function Actions({ template, images }: { template: TemplateDetail; images:
 
 function Placeholder() {
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" aria-hidden="true">
-      <Skeleton className="aspect-square w-full rounded-xl" />
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-9 w-56" />
+    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Skeleton aria-hidden="true" className="aspect-square w-full rounded-2xl sm:aspect-4/3 lg:aspect-square xl:aspect-5/4" />
+      <div className="flex flex-col gap-9">
+        <HeaderPlaceholder />
+        <ListPlaceholder rows={3} />
       </div>
     </div>
   );

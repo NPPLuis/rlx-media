@@ -1,12 +1,11 @@
 import { Suspense } from "react";
-import Link from "next/link";
 
 import { GenerateForms, type SourceOption } from "@/components/ai/generate-forms";
 import { JobList } from "@/components/ai/job-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder } from "@/components/shell/placeholders";
-import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { LinkTabs } from "@/components/ui/link-tabs";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiRequest, type Capabilities, type Job } from "@/lib/ai/api";
@@ -96,16 +95,14 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
           <h2 id="jobs-heading" className="text-xl font-semibold">
             Generated
           </h2>
-          <nav aria-label="Filter by kind" className="-mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:-mr-3 sm:px-0">
-            <FilterLink href={generatePath(brand.id)} current={!kind}>
-              All
-            </FilterLink>
-            {kinds.map((k) => (
-              <FilterLink key={k} href={generatePath(brand.id, { kind: k })} current={kind === k}>
-                {kindPlurals[k]}
-              </FilterLink>
-            ))}
-          </nav>
+          <LinkTabs
+            label="Filter by kind"
+            className="sm:-mr-3"
+            links={[
+              { href: generatePath(brand.id), label: "All", current: !kind },
+              ...kinds.map((k) => ({ href: generatePath(brand.id, { kind: k }), label: kindPlurals[k], current: kind === k })),
+            ]}
+          />
         </div>
 
         {jobs.length === 0 ? (
@@ -124,13 +121,5 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
         <Pagination label="Pages of results" page={page} pages={Math.ceil(meta.total / meta.per_page)} href={(n) => generatePath(brand.id, { kind, page: n })} />
       </section>
     </div>
-  );
-}
-
-function FilterLink({ href, current, children }: { href: string; current: boolean; children: string }) {
-  return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={buttonVariants({ variant: current ? "secondary" : "ghost", size: "sm", className: "pointer-coarse:h-11" })}>
-      {children}
-    </Link>
   );
 }

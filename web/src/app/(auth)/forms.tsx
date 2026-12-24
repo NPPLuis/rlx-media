@@ -17,6 +17,7 @@ export function SignInForm() {
       <FieldGroup>
         <FormMessage>{state.message}</FormMessage>
         <TextField
+          className="h-11"
           name="email"
           label="Email"
           type="email"
@@ -26,6 +27,7 @@ export function SignInForm() {
           error={state.fields?.email}
         />
         <TextField
+          className="h-11"
           name="password"
           label="Password"
           type="password"
@@ -48,6 +50,7 @@ export function RegisterForm() {
       <FieldGroup>
         <FormMessage>{state.message}</FormMessage>
         <TextField
+          className="h-11"
           name="name"
           label="Name"
           autoComplete="name"
@@ -57,6 +60,7 @@ export function RegisterForm() {
           error={state.fields?.name}
         />
         <TextField
+          className="h-11"
           name="email"
           label="Email"
           type="email"
@@ -66,6 +70,7 @@ export function RegisterForm() {
           error={state.fields?.email}
         />
         <TextField
+          className="h-11"
           name="password"
           label="Password"
           type="password"

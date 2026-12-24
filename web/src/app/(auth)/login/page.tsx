@@ -8,11 +8,11 @@ export const metadata: Metadata = { title: "Sign in, rlx media" };
 export default function SignInPage() {
   return (
     <>
-      <div className="mb-8 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <div className="mb-10 text-center">
+        <h1 className="text-4xl font-semibold">Sign in</h1>
+        <p className="mt-3 text-muted-foreground">
           New to rlx media?{" "}
-          <Link href="/register" className="text-foreground underline underline-offset-4">
+          <Link href="/register" className="text-link underline-offset-4 hover:underline">
             Create an account
           </Link>
         </p>

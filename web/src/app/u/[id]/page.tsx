@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
+import { LockIcon } from "@/components/icons";
 import { ListNav, People } from "@/components/profiles/people";
 import { ProfileHeader } from "@/components/profiles/profile-header";
-import { Separator } from "@/components/ui/separator";
+import { ListPlaceholder } from "@/components/shell/placeholders";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authRequest } from "@/lib/auth/api";
 import { availableLists, isUserId, pickList, pickPage, relation, type Profile, type Relation } from "@/lib/auth/profiles";
@@ -38,14 +39,13 @@ async function Content({ params, searchParams }: PageProps<"/u/[id]">) {
   const page = pickPage(one(query.page));
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-12">
       <title>{`${profile.name}, rlx media`}</title>
       <ProfileHeader profile={profile} rel={rel} />
-      <Separator />
       {list ? (
         <section aria-label="People" className="flex flex-col gap-4">
-          <ListNav profileId={profile.id} lists={lists} current={list} />
-          <Suspense key={`${list}-${page}`} fallback={<Skeleton className="h-32 w-full" />}>
+          <ListNav profile={profile} lists={lists} current={list} />
+          <Suspense key={`${list}-${page}`} fallback={<ListPlaceholder picture rows={3} />}>
             <People profileId={profile.id} list={list} page={page} owner={rel === "owner"} token={session?.token} />
           </Suspense>
         </section>
@@ -65,26 +65,27 @@ function PrivateNotice({ name, rel }: { name: string; rel: Relation }) {
         ? `Sign in and ask to follow ${name} to see their bio and the people they follow`
         : `Ask to follow ${name} to see their bio and the people they follow`;
   return (
-    <section aria-labelledby="private-title" className="flex flex-col gap-1">
-      <h2 id="private-title" className="text-base font-medium">
+    <section aria-labelledby="private-title" className="surface flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <LockIcon className="mb-2 size-8 text-muted-foreground" />
+      <h2 id="private-title" className="text-lg font-semibold">
         This profile is private
       </h2>
-      <p className="text-sm text-muted-foreground">{next}</p>
+      <p className="max-w-sm text-sm text-pretty text-muted-foreground">{next}</p>
     </section>
   );
 }
 
 function Placeholder() {
   return (
-    <div className="flex flex-col gap-12" aria-hidden="true">
-      <div className="flex items-center gap-4">
-        <Skeleton className="size-20 rounded-full" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-32" />
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-12">
+      <div aria-hidden="true" className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-8">
+        <Skeleton className="size-28 rounded-full" />
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-4 w-44 rounded-sm" />
         </div>
       </div>
-      <Skeleton className="h-32 w-full" />
+      <ListPlaceholder picture rows={3} />
     </div>
   );
 }

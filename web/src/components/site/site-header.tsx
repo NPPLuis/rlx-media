@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -10,44 +10,70 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { Wordmark } from "./wordmark";
 
-/** The link to the public gallery, in every page header. */
-export function GalleryLink() {
-  return (
-    <Link href={GALLERY_PATH} className={buttonVariants({ variant: "ghost" })}>
-      Gallery
-    </Link>
-  );
-}
+/** The width of public pages and the room at their sides. */
+export const siteWidth = "mx-auto w-full max-w-300 px-5 sm:px-8";
 
-/** The header of pages that visitors and members both see. */
-export function SiteHeader() {
+const link = buttonVariants({ variant: "ghost" });
+
+/** The bar of public pages. What is at its end depends on who looks. */
+export function SiteBar({ children }: { children?: ReactNode }) {
   return (
-    <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
-      <Wordmark />
-      <div className="flex items-center gap-2">
-        <GalleryLink />
-        <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
-          <Account />
-        </Suspense>
+    <header className="bar sticky top-0 z-30">
+      <div className={cn(siteWidth, "flex h-14 items-center justify-between")}>
+        <Wordmark />
+        <div className="flex items-center gap-1">{children}</div>
       </div>
     </header>
   );
 }
 
-async function Account() {
-  const session = await optionalAccount();
-  if (session) {
-    const { account } = session;
-    return <AccountMenu id={account.id} name={account.name} email={account.email} role={account.role} />;
-  }
+function GalleryLink() {
   return (
-    <nav className="flex items-center gap-2">
-      <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+    <Link href={GALLERY_PATH} className={link}>
+      Gallery
+    </Link>
+  );
+}
+
+/** What a visitor finds at the end of the bar. */
+export function VisitorLinks() {
+  return (
+    <nav aria-label="Main" className="flex items-center gap-1">
+      <GalleryLink />
+      <Link href="/login" className={link}>
         Sign in
       </Link>
-      <Link href="/register" className={cn(buttonVariants(), "hidden sm:inline-flex")}>
+      <Link href="/register" className={cn(buttonVariants(), "ml-2 hidden sm:inline-flex")}>
         Create account
       </Link>
     </nav>
+  );
+}
+
+/** The bar of pages that visitors and members both see. */
+export function SiteHeader() {
+  return (
+    <SiteBar>
+      <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-40" />}>
+        <Links />
+      </Suspense>
+    </SiteBar>
+  );
+}
+
+async function Links() {
+  const session = await optionalAccount();
+  if (!session) return <VisitorLinks />;
+  const { account } = session;
+  return (
+    <>
+      <nav aria-label="Main" className="flex items-center gap-1 pr-2">
+        <Link href="/dashboard" className={link}>
+          Brands
+        </Link>
+        <GalleryLink />
+      </nav>
+      <AccountMenu id={account.id} name={account.name} email={account.email} role={account.role} />
+    </>
   );
 }

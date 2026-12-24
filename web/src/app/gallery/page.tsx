@@ -1,17 +1,23 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { XIcon } from "@/components/icons";
 
+import { artColumns } from "@/components/art/art-shelf";
 import { GalleryFilters } from "@/components/gallery/gallery-filters";
 import { TemplateGrid } from "@/components/gallery/template-card";
+import { XIcon } from "@/components/icons";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { LinkTabs } from "@/components/ui/link-tabs";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { optionalAccount } from "@/lib/auth/session";
 import { galleryRead, type TagCount, type Template } from "@/lib/gallery/api";
 import { withPreviews } from "@/lib/gallery/previews";
 import {
   GALLERY_PATH,
+  categories,
   categoryNames,
   filterHref,
   galleryHref,
@@ -21,6 +27,7 @@ import {
   type GalleryQuery,
 } from "@/lib/gallery/templates";
 import type { Page } from "@/lib/http";
+import { cn } from "@/lib/utils";
 
 export default function GalleryPage({ searchParams }: PageProps<"/gallery">) {
   return (
@@ -54,29 +61,32 @@ async function Gallery({ searchParams }: Pick<PageProps<"/gallery">, "searchPara
   if (!list.ok) throw new Error("The gallery could not be loaded");
   const { data, meta } = list.data;
   const templates = await withPreviews(data, token);
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
   const tagOptions = tags.ok ? tags.data.data.map((t) => ({ value: t.name, label: t.name })) : [];
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {query.category ? categoryNames[query.category] : "Gallery"}
-          <span className="ml-2 text-base font-normal text-muted-foreground tabular-nums">
-            {meta.total.toLocaleString("en-GB")}
-          </span>
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Designs that members published as templates. Copy one into your brand to start from it
-        </p>
-      </header>
+      <PageHeader
+        title={query.category ? categoryNames[query.category] : "Gallery"}
+        count={meta.total}
+        description="Designs that members published as templates. Copy one into your brand to start from it"
+      />
 
-      {/* The key resets the search box when the URL changes, for example on back. */}
-      <GalleryFilters key={`${query.q}|${query.category}|${query.tag}|${query.sort}`} query={query} tags={tagOptions} />
-      <ScopeFilters query={query} templates={data} />
+      <div className="flex flex-col gap-3">
+        <LinkTabs
+          label="Categories"
+          className="sm:-ml-3"
+          links={[
+            { href: filterHref(query, { category: "" }), label: "All", current: !query.category },
+            ...categories.map((c) => ({ href: filterHref(query, { category: c.value }), label: c.label, current: query.category === c.value })),
+          ]}
+        />
+        {/* The key resets the search box when the URL changes, for example on back. */}
+        <GalleryFilters key={`${query.q}|${query.tag}|${query.sort}`} query={query} tags={tagOptions} />
+        <ScopeFilters query={query} templates={data} />
+      </div>
 
       {templates.length === 0 ? (
-        <Empty className="py-20">
+        <Empty className="py-16">
           <EmptyHeader>
             <EmptyTitle>{query.page > 1 ? "No templates on this page" : isFiltered(query) ? "No templates match" : "No templates yet"}</EmptyTitle>
             <EmptyDescription>
@@ -99,7 +109,7 @@ async function Gallery({ searchParams }: Pick<PageProps<"/gallery">, "searchPara
         <TemplateGrid templates={templates} label="Templates" />
       )}
 
-      {pages > 1 && <Pagination query={query} pages={pages} />}
+      <Pagination label="Gallery pages" page={query.page} pages={Math.ceil(meta.total / meta.per_page)} href={(page) => galleryHref({ ...query, page })} />
     </div>
   );
 }
@@ -137,36 +147,12 @@ function ScopeFilters({ query, templates }: { query: GalleryQuery; templates: Te
   );
 }
 
-function Pagination({ query, pages }: { query: GalleryQuery; pages: number }) {
-  return (
-    <nav aria-label="Gallery pages" className="flex items-center justify-center gap-4 text-sm">
-      {query.page > 1 && (
-        <Link href={galleryHref({ ...query, page: query.page - 1 })} className={buttonVariants({ variant: "outline" })}>
-          Previous
-        </Link>
-      )}
-      <span className="text-muted-foreground tabular-nums">
-        Page {query.page} of {pages}
-      </span>
-      {query.page < pages && (
-        <Link href={galleryHref({ ...query, page: query.page + 1 })} className={buttonVariants({ variant: "outline" })}>
-          Next
-        </Link>
-      )}
-    </nav>
-  );
-}
-
 function Placeholder() {
   return (
-    <div className="flex flex-col gap-8" aria-hidden="true">
-      <Skeleton className="h-8 w-40" />
-      <Skeleton className="h-20 w-full" />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="aspect-square w-full rounded-xl" />
-        ))}
-      </div>
+    <div className="flex flex-col gap-8">
+      <HeaderPlaceholder />
+      <Skeleton aria-hidden="true" className="h-9 w-full pointer-coarse:h-11" />
+      <TilesPlaceholder tiles={6} className={cn(artColumns, "lg:grid-cols-3")} tile="aspect-4/3" />
     </div>
   );
 }

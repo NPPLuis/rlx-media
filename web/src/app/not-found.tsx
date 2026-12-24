@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { SiteHeader } from "@/components/site/site-header";
+import { SiteHeader, siteWidth } from "@/components/site/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Page not found, rlx media" };
 
@@ -11,7 +12,7 @@ export default function NotFound() {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 pt-8 pb-24">
+      <main className={cn(siteWidth, "flex-1 pt-10 pb-24 sm:pt-14")}>
         <Empty className="py-24">
           <EmptyHeader>
             <EmptyTitle>There is no page at this address</EmptyTitle>
