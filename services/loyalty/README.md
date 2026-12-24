@@ -2,7 +2,7 @@
 
 Loyalty cards for rlx media: a brand sets up one program, its customers get a card without making an account, and the brand's members stamp the card and give the rewards it earns. It owns the `loyalty` PostgreSQL database and reads the brand events of the brands service to know the brands and who may work on them. It publishes no events: no other service needs them yet.
 
-What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, and the customers' own routes. The Google and Apple wallets are not connected yet. Their clients exist, and so do the tables `wallet_jobs`, `apple_devices` and `apple_registrations`, but nothing uses them.
+What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, the customers' own routes and [Google Wallet](#google-wallet). Apple Wallet is not connected yet: its client exists, and so do the tables `apple_devices` and `apple_registrations`, but nothing uses them.
 
 ## Layout
 
@@ -10,7 +10,7 @@ What works now is the service itself: programs, cards, stamps, rewards, undoing,
 | --- | --- |
 | `cmd/loyalty` | The entry point. |
 | `internal/handlers` | HTTP layer: routes, request validation, responses, request logs. |
-| `internal/services` | Business rules: roles, programs, stamps and rewards, images and pictures, codes and tokens, limits, retention, the copy of the brands. |
+| `internal/services` | Business rules: roles, programs, stamps and rewards, images and pictures, codes and tokens, limits, retention, the copy of the brands, what the wallets are told and when. |
 | `internal/repositories` | Database access through GORM. |
 | `internal/band` | Draws the band of stamps and the logos. |
 | `internal/storage` | The images of the cards on local disk. |
@@ -46,6 +46,7 @@ For the brand's members:
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/healthz` | anyone | Liveness check. |
+| `GET` | `/capabilities` | signed in | Which wallets are configured: `{"wallets": {"google": true}}`. |
 | `GET` | `/brands/:brandId/program` | viewer | The program, or `404 program_not_found`. |
 | `PUT` | `/brands/:brandId/program` | editor | Create the program (`201`) or replace its settings (`200`). |
 | `GET` | `/brands/:brandId/program/images/:kind` | viewer | An image of the card as a PNG file, or `404 image_not_found`. |
@@ -54,6 +55,7 @@ For the brand's members:
 | `GET` | `/brands/:brandId/program/pictures/:name` | viewer | A picture of its cards as they look now, also of a draft. See [Pictures](#pictures). |
 | `POST` | `/brands/:brandId/program/preview` | editor | Draw a band that is not saved, as a PNG file. See [Pictures](#pictures). |
 | `GET` | `/brands/:brandId/loyalty-stats` | viewer | Counts over the cards that still exist: `cards`, `cards_in_round` (with at least one stamp), `stamps`, `rewards_earned`, `rewards_claimed`. |
+| `GET` | `/brands/:brandId/wallets` | viewer | For each wallet whether it is `configured` and its `problems`: `about` the `program` or its `cards`, how many (`count`) and the wallet's own words (`error`). |
 | `GET` | `/brands/:brandId/cards` | editor | The cards. Query: `q`, `sort`, `page`, `per_page`. |
 | `GET` | `/brands/:brandId/cards/:code` | editor | One card with its last 20 actions. |
 | `DELETE` | `/brands/:brandId/cards/:code` | editor | Delete a card (`204`). |
@@ -72,6 +74,7 @@ For customers:
 | `POST` | `/public/programs/:slug/cards` | Get a card. Body: `first_name` and `accepted_terms`, which must be `true`. Answers `201` with `token` and `card`. |
 | `GET` | `/public/cards/:token` | The customer's card. |
 | `DELETE` | `/public/cards/:token` | Delete it (`204`). |
+| `POST` | `/public/cards/:token/google` | Put it into Google Wallet. Answers with `save_url`, where the customer saves it to their phone. |
 
 ### The program
 
@@ -237,6 +240,25 @@ Tokens and first names are never logged. Requests are logged with the route they
 
 The counts are in the memory of the process: they start over when it restarts, and several copies of the service would each count on their own.
 
+## Google Wallet
+
+A program is a loyalty class at Google and a card a loyalty object, made when a customer first asks for theirs. From then on Google is told about every change of the card. A wallet that is not configured is off: its route answers `503 not_configured`, the web app shows no button and everything else works.
+
+- **Nobody waits for Google.** A change writes a row into `wallet_jobs` in its own transaction, and a worker sends it a moment later, always as things are by then. A change that joins a waiting row is sent with it. While a worker is busy with a row no other takes it, and what changed meanwhile is sent right after.
+- **Notifications.** The phone only rings for an earned reward, and only while the reward is still there. Google allows three a day for each card; after that the card changes silently.
+- **A new look** goes to Google once, 5 seconds after the last change so that settings and images count as one, and then to the cards, 8 a second and without a notification. Google takes 20 requests a second in all. The pictures have the design version in their address, so Google loads the new ones.
+- **Problems.** When Google is busy or cannot be reached, the job is tried again after 5 seconds, then after twice as long each time, up to an hour. A refusal is final until the program or the card changes or the service restarts. Google's reason is kept in `last_error` and shown on the page of the program.
+- **Deleted cards** become inactive at Google and lose everything about the customer. Google has no way to delete them altogether.
+
+To turn it on:
+
+1. Make a [Google Wallet API issuer account](https://pay.google.com/business/console) and note the issuer ID.
+2. In a Google Cloud project, enable the Google Wallet API and make a service account with a JSON key. In the Google Pay & Wallet console, under Users, [invite its email address](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/auth/rest) with the access level Developer.
+3. Put the key file in a folder outside of the repository, set `GOOGLE_WALLET_ISSUER_ID` and `GOOGLE_WALLET_CREDENTIALS_FILE`, and set `PUBLIC_URL` to an https address that Google can reach. It loads the pictures from there. In Docker, `WALLET_KEYS_DIR` names the folder, which the service sees as `/keys`.
+4. A new issuer account is in [demo mode](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/issuer-onboarding): only its admins, developers and test accounts can save a card. Ask for publishing access before real customers do.
+
+To try it from a computer at home, open a tunnel to the web app and set `PUBLIC_URL` to the tunnel's https address. The code follows the [REST reference](https://developers.google.com/wallet/reference/rest/v1/loyaltyobject), the [save links](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/jwt) and the [design rules](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines). It was tested against a stand-in for Google, not yet with a real issuer account.
+
 ## What is kept, and for how long
 
 The only thing the service knows about a customer is the first name they gave.
@@ -273,7 +295,9 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `JWT_SECRET` | required | The auth service's signing secret, at least 32 characters. |
 | `CARD_TOKEN_SECRET` | required | Signs the tokens of the customers' cards, at least 32 characters. |
 | `STORAGE_DIR` | required | Directory for the images of the cards. Created if missing; must be writable. |
-| `PUBLIC_URL` | `http://localhost:3000` | The web app's address, as customers' phones reach it. |
+| `PUBLIC_URL` | `http://localhost:3000` | The web app's address, as customers' phones reach it. Must be https when a wallet is configured. |
+| `GOOGLE_WALLET_ISSUER_ID` | off | The issuer's number. Set together with the next one, or the service does not start. |
+| `GOOGLE_WALLET_CREDENTIALS_FILE` | off | Path of the service account's JSON key file. |
 | `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
 | `PORT` | `8088` | HTTP port. |
 
