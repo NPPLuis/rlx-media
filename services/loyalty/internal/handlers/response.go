@@ -39,6 +39,7 @@ var responses = []struct {
 	code   string
 }{
 	{services.ErrInvalidToken, http.StatusUnauthorized, "invalid_token"},
+	{services.ErrNotApplePass, http.StatusUnauthorized, "invalid_token"},
 	{services.ErrForbidden, http.StatusForbidden, "forbidden"},
 	{services.ErrBrandNotFound, http.StatusNotFound, "brand_not_found"},
 	{services.ErrProgramNotFound, http.StatusNotFound, "program_not_found"},

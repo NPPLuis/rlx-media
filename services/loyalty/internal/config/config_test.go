@@ -16,7 +16,8 @@ const (
 // set makes env the only configuration the test sees.
 func set(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, key := range []string{"PORT", "DATABASE_URL", "KAFKA_BROKERS", "JWT_SECRET", "CARD_TOKEN_SECRET", "STORAGE_DIR", "PUBLIC_URL", "GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_CREDENTIALS_FILE"} {
+	for _, key := range []string{"PORT", "DATABASE_URL", "KAFKA_BROKERS", "JWT_SECRET", "CARD_TOKEN_SECRET", "STORAGE_DIR", "PUBLIC_URL", "GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_CREDENTIALS_FILE",
+		"APPLE_PASS_TYPE_ID", "APPLE_TEAM_ID", "APPLE_PASS_CERT_FILE", "APPLE_PASS_KEY_FILE", "APPLE_WWDR_CERT_FILE"} {
 		t.Setenv(key, env[key])
 	}
 }
@@ -38,7 +39,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Port != "8088" || !slices.Equal(cfg.KafkaBrokers, []string{"localhost:29092"}) ||
-		cfg.JWTSecret != jwtSecret || cfg.CardTokenSecret != cardSecret || cfg.StorageDir != "/data" || cfg.PublicURL != "http://localhost:3000" || cfg.GoogleWallet != nil {
+		cfg.JWTSecret != jwtSecret || cfg.CardTokenSecret != cardSecret || cfg.StorageDir != "/data" || cfg.PublicURL != "http://localhost:3000" || cfg.GoogleWallet != nil || cfg.AppleWallet != nil {
 		t.Fatalf("config = %+v", cfg)
 	}
 
@@ -109,5 +110,30 @@ func TestLoadGoogleWallet(t *testing.T) {
 				t.Fatalf("Google Wallet = %+v", got)
 			}
 		})
+	}
+}
+
+func TestLoadAppleWallet(t *testing.T) {
+	dir := t.TempDir()
+	env := valid()
+	env["PUBLIC_URL"], env["APPLE_PASS_TYPE_ID"], env["APPLE_TEAM_ID"] = "https://cards.example.com", "pass.com.example.cards", "ABCDE12345"
+	for key, name := range map[string]string{"APPLE_PASS_CERT_FILE": "cert", "APPLE_PASS_KEY_FILE": "key", "APPLE_WWDR_CERT_FILE": "wwdr"} {
+		env[key] = filepath.Join(dir, name)
+		if err := os.WriteFile(env[key], []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(t, env)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := cfg.AppleWallet; a.PassTypeID != "pass.com.example.cards" || a.TeamID != "ABCDE12345" || string(a.Certificate) != "cert" || string(a.Key) != "key" || string(a.WWDR) != "wwdr" {
+		t.Fatalf("Apple Wallet = %+v", a)
+	}
+	env["APPLE_TEAM_ID"], env["APPLE_WWDR_CERT_FILE"] = "", ""
+	set(t, env)
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID and APPLE_WWDR_CERT_FILE must be set too") {
+		t.Fatalf("err = %v", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/wallet/apple"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/wallet/google"
 )
 
@@ -24,8 +25,11 @@ const (
 	maxWalletBackoff = time.Hour
 )
 
-// googleKinds are the jobs for Google Wallet.
-var googleKinds = []string{models.JobGoogleClass, models.JobGoogleObject}
+// The jobs for each wallet.
+var (
+	googleKinds = []string{models.JobGoogleClass, models.JobGoogleObject}
+	appleKinds  = []string{models.JobApplePush}
+)
 
 // refusedError is a wallet's final no, with the reason it gave.
 type refusedError struct {
@@ -50,8 +54,11 @@ type WalletWorker struct {
 // that is slow or down does not hold up the other.
 func (s *WalletService) Workers() []*WalletWorker {
 	var workers []*WalletWorker
-	if s.google != nil {
+	if s.Google != nil {
 		workers = append(workers, &WalletWorker{wallets: s, store: s.store, kinds: googleKinds, now: utcNow})
+	}
+	if s.Apple != nil {
+		workers = append(workers, &WalletWorker{wallets: s, store: s.store, kinds: appleKinds, now: utcNow})
 	}
 	return workers
 }
@@ -134,6 +141,8 @@ func (w *WalletWorker) tell(ctx context.Context, job *models.WalletJob) error {
 		err = googleErr(w.tellGoogleProgram(ctx, job))
 	case models.JobGoogleObject:
 		err = googleErr(w.tellGoogleCard(ctx, job))
+	case models.JobApplePush:
+		err = appleErr(w.tellApple(ctx, job))
 	default:
 		err = fmt.Errorf("unknown kind of wallet job %q", job.Kind)
 	}
@@ -162,7 +171,7 @@ func (w *WalletWorker) tellGoogleCard(ctx context.Context, job *models.WalletJob
 		return err
 	}
 	if card.card.DeletedAt != nil {
-		return w.wallets.google.DeleteCard(ctx, card.card.ID.String(), card.program.ID.String())
+		return w.wallets.Google.DeleteCard(ctx, card.card.ID.String(), card.program.ID.String())
 	}
 	notify := job.Notify
 	if notify {
@@ -170,7 +179,7 @@ func (w *WalletWorker) tellGoogleCard(ctx context.Context, job *models.WalletJob
 			return err
 		}
 	}
-	return w.wallets.google.PutCard(ctx, w.wallets.addresses.googleCard(card), notify)
+	return w.wallets.Google.PutCard(ctx, w.wallets.addresses.googleCard(card), notify)
 }
 
 // googleErr tells Google's final refusals from what may pass.
@@ -178,6 +187,35 @@ func googleErr(err error) error {
 	var refused *google.Error
 	if errors.As(err, &refused) && !google.Temporary(err) {
 		return &refusedError{reason: refused.Message, err: err}
+	}
+	return err
+}
+
+// tellApple asks the devices that hold a card to fetch it again.
+func (w *WalletWorker) tellApple(ctx context.Context, job *models.WalletJob) error {
+	devices, err := w.store.Apple.Devices(ctx, job.TargetID)
+	if err != nil {
+		return err
+	}
+	// One device that cannot be reached is no reason to leave out the rest.
+	var last error
+	for _, device := range devices {
+		err := w.wallets.Apple.Push(ctx, device.PushToken)
+		if errors.Is(err, apple.ErrGone) {
+			err = w.store.Apple.Forget(ctx, &device)
+		}
+		if err != nil {
+			last = err
+		}
+	}
+	return last
+}
+
+// appleErr tells Apple's final refusals from what may pass.
+func appleErr(err error) error {
+	var refused *apple.PushError
+	if errors.As(err, &refused) && !apple.Temporary(err) {
+		return &refusedError{reason: refused.Reason, err: err}
 	}
 	return err
 }

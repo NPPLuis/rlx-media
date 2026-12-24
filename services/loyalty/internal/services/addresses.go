@@ -15,6 +15,10 @@ func NewAddresses(public string) Addresses { return Addresses{public: public} }
 // Join is where customers get a card. It is printed on posters.
 func (a Addresses) Join(slug string) string { return a.public + "/join/" + slug }
 
+// AppleService is what the requests of Apple Wallet for a card start with. It
+// is written into every card there and cannot change later.
+func (a Addresses) AppleService() string { return a.public + "/wallet/apple" }
+
 // Picture is a picture of a program's cards as they look in a design version.
 func (a Addresses) Picture(slug string, designVersion int, name string) string {
 	return a.Join(slug) + "/images/" + strconv.Itoa(designVersion) + "/" + name

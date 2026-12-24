@@ -55,9 +55,14 @@ func codeCharacters(s string) bool {
 	return strings.Trim(s, codeAlphabet) == ""
 }
 
-// viewPrefix separates the tokens of the customer's page from any other use
-// of the same secret.
-const viewPrefix = "view"
+// The prefixes keep the uses of the one secret apart, so a token made for one
+// is worth nothing for another.
+const (
+	// viewPrefix is for the tokens of the customer's page.
+	viewPrefix = "view"
+	// applePrefix is for the tokens a card in Apple Wallet proves itself with.
+	applePrefix = "apple"
+)
 
 // CardTokens makes and checks the tokens that open a customer's own card.
 // Whoever has one can see and delete the card, so a token must never be put
@@ -88,6 +93,17 @@ func (t *CardTokens) ParseView(token string) (uuid.UUID, error) {
 		return uuid.Nil, ErrCardNotFound
 	}
 	return id, nil
+}
+
+// Apple returns the token a card in Apple Wallet proves itself with. The card
+// is named next to it, so it holds only the signature.
+func (t *CardTokens) Apple(cardID uuid.UUID) string {
+	return base64.RawURLEncoding.EncodeToString(t.sign(applePrefix, cardID))
+}
+
+// CheckApple reports whether token is the one of the card.
+func (t *CardTokens) CheckApple(cardID uuid.UUID, token string) bool {
+	return hmac.Equal([]byte(token), []byte(t.Apple(cardID)))
 }
 
 func (t *CardTokens) sign(prefix string, cardID uuid.UUID) []byte {

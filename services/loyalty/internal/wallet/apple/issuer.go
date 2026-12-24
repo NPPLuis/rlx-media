@@ -64,6 +64,9 @@ func New(passType, team string, certificate, key, wwdr []byte) (*Issuer, error) 
 	return &Issuer{passType: passType, team: team, certificate: own, key: signer, wwdr: above}, nil
 }
 
+// PassType is the type of the passes, which phones name in every request.
+func (i *Issuer) PassType() string { return i.passType }
+
 // Expires is when the pass certificate stops working. Cards already on phones
 // stay there, but new cards and updates need a new certificate by then.
 func (i *Issuer) Expires() time.Time { return i.certificate.NotAfter }

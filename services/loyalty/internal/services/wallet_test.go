@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/models"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/wallet/apple"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/wallet/google"
 )
 
@@ -124,5 +125,75 @@ func TestBackoff(t *testing.T) {
 		if got := backoff(attempts); got != want {
 			t.Errorf("after %d attempts: %s, want %s", attempts, got, want)
 		}
+	}
+}
+
+// fakeApple is an Apple Wallet that keeps the cards it signs and the
+// notifications it sends.
+type fakeApple struct {
+	mu     sync.Mutex
+	last   apple.Card
+	pushed []string
+	refuse func(pushToken string) error
+}
+
+const testPassType = "pass.com.example.cards"
+
+func newFakeApple() *fakeApple { return &fakeApple{} }
+
+func (f *fakeApple) PassType() string   { return testPassType }
+func (f *fakeApple) Expires() time.Time { return time.Date(2027, 11, 4, 0, 0, 0, 0, time.UTC) }
+
+func (f *fakeApple) Pass(card apple.Card) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.last = card
+	return []byte("pass " + card.Serial), nil
+}
+
+func (f *fakeApple) Push(_ context.Context, pushToken string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pushed = append(f.pushed, pushToken)
+	if f.refuse != nil {
+		return f.refuse(pushToken)
+	}
+	return nil
+}
+
+func (f *fakeApple) took() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pushed := f.pushed
+	f.pushed = nil
+	return pushed
+}
+
+func TestRewardList(t *testing.T) {
+	list := func(titles ...string) string {
+		rewards := make([]models.CardReward, len(titles))
+		for i, title := range titles {
+			rewards[i].Title = title
+		}
+		return rewardList(rewards)
+	}
+	for want, got := range map[string]string{
+		"":                     list(),
+		"O cafea":              list("O cafea"),
+		"O cafea × 2, Un ceai": list("O cafea", "Un ceai", "O cafea"),
+		"Un ceai, O cafea":     list("Un ceai", "O cafea"),
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+// The text of a brand becomes part of a format that Apple fills in.
+func TestPercentSignsInTheRewardMessage(t *testing.T) {
+	p := models.Program{Locale: "ro", Texts: models.Texts{RewardMessage: "Ai 10% reducere, 100%"}}
+	card := NewAddresses("").appleCard(&walletCard{card: models.Card{Code: "K7P4QX2M"}, program: p}, true)
+	if got := card.Back[0].Change; got != "Ai 10％ reducere, 100％: %@" {
+		t.Fatalf("change = %q", got)
 	}
 }

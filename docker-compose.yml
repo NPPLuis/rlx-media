@@ -276,6 +276,11 @@ services:
       # A wallet without its variables is off. Its files are in /keys.
       GOOGLE_WALLET_ISSUER_ID: ${GOOGLE_WALLET_ISSUER_ID:-}
       GOOGLE_WALLET_CREDENTIALS_FILE: ${GOOGLE_WALLET_CREDENTIALS_FILE:-}
+      APPLE_PASS_TYPE_ID: ${APPLE_PASS_TYPE_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_PASS_CERT_FILE: ${APPLE_PASS_CERT_FILE:-}
+      APPLE_PASS_KEY_FILE: ${APPLE_PASS_KEY_FILE:-}
+      APPLE_WWDR_CERT_FILE: ${APPLE_WWDR_CERT_FILE:-}
     ports:
       - "8088:8088"
     volumes:

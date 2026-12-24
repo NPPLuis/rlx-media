@@ -47,7 +47,7 @@ func (h *Handler) newPublicProgramView(p *services.PublicProgram) publicProgramV
 		Style:          p.Program.Style,
 		Texts:          p.Program.Texts,
 		HasLogo:        p.Program.LogoKey != nil,
-		Wallets:        walletsView(h.wallets.Configured()),
+		Wallets:        walletsView(h.wallets.Queue()),
 		DesignVersion:  p.Program.DesignVersion,
 	}
 }

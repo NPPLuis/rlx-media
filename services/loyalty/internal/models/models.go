@@ -218,6 +218,21 @@ type WalletProblem struct {
 	Error string
 }
 
+// AppleDevice is a phone, watch or computer that holds cards in Apple Wallet.
+type AppleDevice struct {
+	// ID is the device library identifier Apple Wallet sends. Whoever knows it
+	// can ask which cards of the device have changed.
+	ID        string `gorm:"primaryKey"`
+	PushToken string
+	UpdatedAt time.Time
+}
+
+// AppleRegistration says that a device holds a card.
+type AppleRegistration struct {
+	DeviceID string    `gorm:"primaryKey"`
+	CardID   uuid.UUID `gorm:"type:uuid;primaryKey"`
+}
+
 // Brand is the local copy of a brand's name from the brands service.
 type Brand struct {
 	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`

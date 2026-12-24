@@ -25,6 +25,8 @@ type Config struct {
 	PublicURL string
 	// GoogleWallet is nil when it is not configured.
 	GoogleWallet *GoogleWallet
+	// AppleWallet is nil when it is not configured.
+	AppleWallet *AppleWallet
 }
 
 // GoogleWallet is what the service needs to put cards into Google Wallet.
@@ -32,6 +34,14 @@ type GoogleWallet struct {
 	IssuerID string
 	// Credentials is the JSON key file of a service account.
 	Credentials []byte
+}
+
+// AppleWallet is what the service needs to sign cards for Apple Wallet.
+type AppleWallet struct {
+	PassTypeID, TeamID string
+	// Certificate and WWDR are PEM or .cer files, and Key is PEM without a
+	// password.
+	Certificate, Key, WWDR []byte
 }
 
 // Load reads the configuration and fails when a required value is missing.
@@ -80,8 +90,18 @@ func (cfg *Config) loadWallets() error {
 	if google != nil {
 		cfg.GoogleWallet = &GoogleWallet{IssuerID: os.Getenv("GOOGLE_WALLET_ISSUER_ID"), Credentials: google["GOOGLE_WALLET_CREDENTIALS_FILE"]}
 	}
-	if cfg.GoogleWallet != nil && !strings.HasPrefix(cfg.PublicURL, "https://") {
-		return errors.New("PUBLIC_URL must start with https:// when a wallet is configured: the wallets load the cards' pictures from there")
+	apple, err := readFiles([]string{"APPLE_PASS_TYPE_ID", "APPLE_TEAM_ID"}, []string{"APPLE_PASS_CERT_FILE", "APPLE_PASS_KEY_FILE", "APPLE_WWDR_CERT_FILE"})
+	if err != nil {
+		return err
+	}
+	if apple != nil {
+		cfg.AppleWallet = &AppleWallet{
+			PassTypeID: os.Getenv("APPLE_PASS_TYPE_ID"), TeamID: os.Getenv("APPLE_TEAM_ID"),
+			Certificate: apple["APPLE_PASS_CERT_FILE"], Key: apple["APPLE_PASS_KEY_FILE"], WWDR: apple["APPLE_WWDR_CERT_FILE"],
+		}
+	}
+	if (cfg.GoogleWallet != nil || cfg.AppleWallet != nil) && !strings.HasPrefix(cfg.PublicURL, "https://") {
+		return errors.New("PUBLIC_URL must start with https:// when a wallet is configured: the wallets load pictures and changes from there")
 	}
 	return nil
 }

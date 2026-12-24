@@ -54,6 +54,7 @@ type fixture struct {
 	sync      *BrandSync
 	retention *Retention
 	google    *fakeGoogle
+	apple     *fakeApple
 	wallets   *WalletService
 	clock     *clock
 	joined    int
@@ -69,20 +70,22 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	tokens := NewCardTokens("card-secret-0123456789abcdef0123456789")
-	google := newFakeGoogle()
-	wallets := NewWalletService(store, tokens, NewAddresses("https://cards.example.com"), google)
+	connected := Wallets{Google: newFakeGoogle(), Apple: newFakeApple()}
+	queue := connected.Queue()
+	pictures := NewPictureService(store, files, queue)
 	f := &fixture{
 		db:        db,
 		store:     store,
 		files:     files,
 		dir:       dir,
-		google:    google,
-		wallets:   wallets,
-		programs:  NewProgramService(store, wallets.Queue()),
-		pictures:  NewPictureService(store, files, wallets.Queue()),
-		cards:     NewCardService(store, tokens, wallets.Queue()),
-		sync:      NewBrandSync(store, wallets.Queue()),
-		retention: NewRetention(store, files, wallets.Queue()),
+		google:    connected.Google.(*fakeGoogle),
+		apple:     connected.Apple.(*fakeApple),
+		wallets:   NewWalletService(store, tokens, NewAddresses("https://cards.example.com"), pictures, connected),
+		programs:  NewProgramService(store, queue),
+		pictures:  pictures,
+		cards:     NewCardService(store, tokens, queue),
+		sync:      NewBrandSync(store, queue),
+		retention: NewRetention(store, files, queue),
 		clock:     &clock{at: time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC)},
 	}
 	f.programs.now, f.pictures.now, f.cards.now, f.sync.now, f.retention.now, f.wallets.now =

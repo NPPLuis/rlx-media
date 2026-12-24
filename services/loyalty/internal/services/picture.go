@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -230,6 +231,50 @@ func (s *PictureService) picture(program *models.Program, name string) ([]byte, 
 		}
 		return toPNG(func() (image.Image, error) { return l.draw(name) })
 	})
+}
+
+// Sizes of the images in an Apple pass, in points: pixels at the lowest of the
+// three densities.
+const (
+	passIconSide   = 38
+	passLogoWidth  = 160
+	passLogoHeight = 50
+)
+
+// passImages draws the images of a card for Apple Wallet, under the names Apple
+// gives them, with so many of its places stamped.
+func (s *PictureService) passImages(program *models.Program, filled, required int) (map[string][]byte, error) {
+	// Only read when something is not drawn yet.
+	open := sync.OnceValues(func() (*look, error) { return s.look(program) })
+	images := map[string][]byte{}
+	for i, strip := range []band.Size{band.Apple1x, band.Apple2x, band.Apple3x} {
+		scale := i + 1
+		density := []string{"", "@2x", "@3x"}[i]
+		for _, part := range []struct {
+			name, key string
+			draw      func(l *look) (image.Image, error)
+		}{
+			{"icon", "icon", func(l *look) (image.Image, error) { return band.Logo(passIconSide*scale, l.style, l.behind, l.logo) }},
+			{"logo", "logo", func(l *look) (image.Image, error) {
+				return band.WideLogo(passLogoWidth*scale, passLogoHeight*scale, l.style, l.behind, l.logo)
+			}},
+			{"strip", fmt.Sprintf("strip-%d-of-%d", filled, required), func(l *look) (image.Image, error) { return l.band(strip, filled, required) }},
+		} {
+			key := fmt.Sprintf("%s/%d/pass/%s%s", program.ID, program.DesignVersion, part.key, density)
+			data, err := s.drawn.get(key, func() ([]byte, error) {
+				l, err := open()
+				if err != nil {
+					return nil, err
+				}
+				return toPNG(func() (image.Image, error) { return part.draw(l) })
+			})
+			if err != nil {
+				return nil, err
+			}
+			images[part.name+density+".png"] = data
+		}
+	}
+	return images, nil
 }
 
 // look is how the program's cards look now.

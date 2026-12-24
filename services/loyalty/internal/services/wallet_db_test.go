@@ -41,6 +41,20 @@ func (f *fixture) work(t *testing.T) []string {
 
 func (f *fixture) jobs(t *testing.T) int64 { return f.count(t, &models.WalletJob{}, "true") }
 
+// workApple is work for Apple Wallet. It returns the push tokens that were
+// used.
+func (f *fixture) workApple(t *testing.T) []string {
+	t.Helper()
+	w := f.wallets.Workers()[1]
+	w.now = f.clock.now
+	for n := 0; w.RunNext(context.Background()); n++ {
+		if n > 1000 {
+			t.Fatal("the worker never gets done")
+		}
+	}
+	return f.apple.took()
+}
+
 // saved is a shop whose customer Maria has her card in Google Wallet, with
 // nothing left to tell.
 func (f *fixture) saved(t *testing.T, edit func(*ProgramInput)) (Caller, *models.Program, *models.Card) {
@@ -109,7 +123,7 @@ func TestSaveToGoogle(t *testing.T) {
 	}
 	_, err = f.wallets.SaveToGoogle(ctx, token)
 	wantErr(t, err, ErrCardNotFound)
-	_, err = NewWalletService(f.store, f.cards.tokens, NewAddresses(""), nil).SaveToGoogle(ctx, token)
+	_, err = NewWalletService(f.store, f.cards.tokens, NewAddresses(""), f.pictures, Wallets{}).SaveToGoogle(ctx, token)
 	wantErr(t, err, ErrWalletNotConfigured)
 }
 
@@ -302,7 +316,7 @@ func TestGoogleRefuses(t *testing.T) {
 	problems := func() []models.WalletProblem {
 		t.Helper()
 		state, err := f.wallets.State(ctx, ana, p.BrandID)
-		if err != nil || !state.Configured {
+		if err != nil || !state.Configured.Google {
 			t.Fatalf("state = %+v, %v", state, err)
 		}
 		return state.Problems

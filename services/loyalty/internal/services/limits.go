@@ -15,6 +15,10 @@ const (
 	// lookupsPeriod.
 	maxLookups    = 20
 	lookupsPeriod = 15 * time.Minute
+	// maxAppleLogs is how many messages from Apple Wallet are logged in
+	// appleLogsPeriod. Anyone can send them.
+	maxAppleLogs    = 60
+	appleLogsPeriod = time.Hour
 )
 
 // limiter counts hits per key over a sliding period. The counts are in this

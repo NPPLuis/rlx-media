@@ -32,8 +32,8 @@ func New(programs *services.ProgramService, pictures *services.PictureService, c
 	return &Handler{programs: programs, pictures: pictures, cards: cards, wallets: wallets, tokens: tokens, addresses: addresses}
 }
 
-// Router returns the routes. Everything but the health check and the
-// customers' routes under /public needs a token.
+// Router returns the routes. Everything but the health check, the customers'
+// routes under /public and Apple Wallet's needs a token.
 func (h *Handler) Router() *gin.Engine {
 	r := gin.New()
 	r.Use(logRequest, recoverPanic)
@@ -75,6 +75,15 @@ func (h *Handler) Router() *gin.Engine {
 	public.GET("/cards/:token", h.getCustomerCard)
 	public.DELETE("/cards/:token", h.deleteCustomerCard)
 	public.POST("/cards/:token/google", h.saveToGoogle)
+	public.GET("/cards/:token/apple", h.getApplePass)
+
+	// Devices with a card in Apple Wallet, which picks these paths itself.
+	devices := r.Group("/apple/v1", limitBody(maxBodyBytes))
+	devices.POST("/devices/:device/registrations/:passType/:serial", h.registerDevice)
+	devices.DELETE("/devices/:device/registrations/:passType/:serial", h.unregisterDevice)
+	devices.GET("/devices/:device/registrations/:passType", h.listChangedPasses)
+	devices.GET("/passes/:passType/:serial", h.getUpdatedPass)
+	devices.POST("/log", h.logApple)
 
 	return r
 }

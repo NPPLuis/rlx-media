@@ -43,18 +43,25 @@ func (r *WalletJobRepository) Add(ctx context.Context, jobs ...models.WalletJob)
 	return translate(r.db.WithContext(ctx).Clauses(join).CreateInBatches(jobs, 500).Error)
 }
 
-// AddForCards adds a google_object job for every card of the program that is
-// in Google Wallet, perSecond of them each second from the given time on, so
-// a new design does not hold up the cards that are being stamped.
-func (r *WalletJobRepository) AddForCards(ctx context.Context, programID uuid.UUID, from time.Time, perSecond int) error {
+// inWallet picks the cards that are in the wallet of a kind of job.
+var inWallet = map[string]string{
+	models.JobGoogleObject: "google_saved",
+	models.JobApplePush:    "EXISTS (SELECT 1 FROM apple_registrations a WHERE a.card_id = cards.id)",
+}
+
+// AddForCards adds a job of the kind, google_object or apple_push, for every
+// card of the program that is in that wallet, perSecond of them each second
+// from the given time on. A new design then does not hold up the cards that
+// are being stamped.
+func (r *WalletJobRepository) AddForCards(ctx context.Context, kind string, programID uuid.UUID, from time.Time, perSecond int) error {
 	return translate(r.db.WithContext(ctx).Exec(`
 		INSERT INTO wallet_jobs (kind, target_id, revision, run_after)
 		SELECT ?, id, 1, ?::timestamptz + (row_number() OVER (ORDER BY updated_at DESC, id) - 1) / ? * interval '1 second'
-		FROM cards WHERE program_id = ? AND google_saved AND deleted_at IS NULL
+		FROM cards WHERE program_id = ? AND deleted_at IS NULL AND `+inWallet[kind]+`
 		ON CONFLICT (kind, target_id) DO UPDATE SET
 			revision = wallet_jobs.revision + 1, run_after = LEAST(wallet_jobs.run_after, excluded.run_after),
 			attempts = 0, failed_at = NULL`,
-		models.JobGoogleObject, from, perSecond, programID).Error)
+		kind, from, perSecond, programID).Error)
 }
 
 // Claim takes the job that has waited longest for a worker, until the given

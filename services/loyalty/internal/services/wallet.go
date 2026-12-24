@@ -42,42 +42,62 @@ type GoogleWallet interface {
 // for a wallet. WalletWorker does the telling. A wallet that is not configured
 // gets nothing.
 type WalletQueue struct {
-	Google bool
+	Google, Apple bool
 }
 
 // programChanged asks for the program and all its cards to be sent again.
 func (q WalletQueue) programChanged(ctx context.Context, tx *repositories.Store, program *models.Program, now time.Time) error {
-	if program.Status == models.StatusDraft || !q.Google {
+	if program.Status == models.StatusDraft {
 		return nil
 	}
 	from := now.Add(settleTime)
-	if err := tx.Wallet.Add(ctx, models.WalletJob{Kind: models.JobGoogleClass, TargetID: program.ID, RunAfter: from}); err != nil {
-		return err
+	if q.Google {
+		if err := tx.Wallet.Add(ctx, models.WalletJob{Kind: models.JobGoogleClass, TargetID: program.ID, RunAfter: from}); err != nil {
+			return err
+		}
+		if err := tx.Wallet.AddForCards(ctx, models.JobGoogleObject, program.ID, from, cardsPerSecond); err != nil {
+			return err
+		}
 	}
-	return tx.Wallet.AddForCards(ctx, program.ID, from, cardsPerSecond)
+	if q.Apple {
+		return tx.Wallet.AddForCards(ctx, models.JobApplePush, program.ID, from, cardsPerSecond)
+	}
+	return nil
 }
 
 // cardsChanged asks for cards to be sent again, deleted ones too. earned is
 // true when the change earned a reward, which the customer should hear about.
 func (q WalletQueue) cardsChanged(ctx context.Context, tx *repositories.Store, cards []models.Card, earned bool, now time.Time) error {
 	var jobs []models.WalletJob
+	var ids []uuid.UUID
 	for _, card := range cards {
 		if q.Google && card.GoogleSaved {
 			jobs = append(jobs, models.WalletJob{Kind: models.JobGoogleObject, TargetID: card.ID, Notify: earned, RunAfter: now})
 		}
+		if q.Apple {
+			ids = append(ids, card.ID)
+		}
+	}
+	held, err := tx.Apple.Hold(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for id := range held {
+		jobs = append(jobs, models.WalletJob{Kind: models.JobApplePush, TargetID: id, RunAfter: now})
 	}
 	return tx.Wallet.Add(ctx, jobs...)
 }
 
 // walletWords are what the service itself writes on the cards in the wallets.
 type walletWords struct {
-	customer, terms, contact string
-	stamps                   func(filled, required int) string
+	customer, terms, contact, fullCard, noRewards string
+	// stamps says how far a round is: so many of so many stamps.
+	stamps string
 }
 
 var walletTexts = map[string]walletWords{
-	"ro": {"Nume", "Condiții", "Contact", func(filled, required int) string { return fmt.Sprintf("%d din %d ștampile", filled, required) }},
-	"en": {"Name", "Terms", "Contact", func(filled, required int) string { return fmt.Sprintf("%d of %d stamps", filled, required) }},
+	"ro": {"Nume", "Condiții", "Contact", "La un card plin", "Niciunul", "%d din %d ștampile"},
+	"en": {"Name", "Terms", "Contact", "A full card earns", "None yet", "%d of %d stamps"},
 }
 
 // scanPrefix tells the QR code of a card from any other. The web app reads and
@@ -126,7 +146,7 @@ func (a Addresses) googleCard(w *walletCard) google.Card {
 		Stamps:      google.Count{Label: w.program.Texts.StampsLabel, Value: fmt.Sprintf("%d/%d", filled, required)},
 		Rewards:     google.Count{Label: w.program.Texts.RewardsLabel, Value: strconv.Itoa(len(w.rewards))},
 		PictureURL:  a.Picture(w.program.Slug, w.program.DesignVersion, HeroPicture(filled, required)),
-		PictureText: walletTexts[w.program.Locale].stamps(filled, required),
+		PictureText: fmt.Sprintf(walletTexts[w.program.Locale].stamps, filled, required),
 		Language:    w.program.Locale,
 	}
 }
@@ -141,9 +161,9 @@ func loadWalletCard(ctx context.Context, store *repositories.Store, id uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	w := &walletCard{card: *card, program: *program}
+	w := &walletCard{card: *card, program: *program, brand: program.Name}
 	if card.DeletedAt != nil {
-		return w, nil
+		return w, nil // its brand may be gone as well
 	}
 	if w.brand, err = brandName(ctx, store, program); err != nil {
 		return nil, err
@@ -152,16 +172,26 @@ func loadWalletCard(ctx context.Context, store *repositories.Store, id uuid.UUID
 	return w, err
 }
 
-// Wallets says which wallets customers can add their cards to.
+// Wallets are the phones' wallets that cards can be added to. One that is not
+// configured is nil.
 type Wallets struct {
-	Google bool
+	Google GoogleWallet
+	Apple  AppleWallet
 }
 
-// WalletState is how one wallet does with the cards of a program.
+// Queue is what the other services write their changes down with.
+func (w Wallets) Queue() WalletQueue {
+	return WalletQueue{Google: w.Google != nil, Apple: w.Apple != nil}
+}
+
+// WalletState is how the wallets do with the cards of a program.
 type WalletState struct {
-	Configured bool
+	Configured WalletQueue
 	// Problems are why some of the last changes did not get through.
 	Problems []models.WalletProblem
+	// AppleExpires is when the certificate for Apple Wallet stops working. It
+	// is zero without one.
+	AppleExpires time.Time
 }
 
 // WalletService adds cards to the phones' wallets and says how the wallets do.
@@ -169,9 +199,10 @@ type WalletService struct {
 	store     *repositories.Store
 	tokens    *CardTokens
 	addresses Addresses
-	queue     WalletQueue
-	google    GoogleWallet // nil when it is not configured
-	now       func() time.Time
+	pictures  *PictureService
+	Wallets
+	logged *limiter // messages from Apple Wallet
+	now    func() time.Time
 
 	// sent holds what Google was last sent of each program by this process, so
 	// that a customer does not wait for it to be sent again.
@@ -179,24 +210,20 @@ type WalletService struct {
 	sent map[uuid.UUID]string
 }
 
-// NewWalletService builds the service. googleWallet is nil when Google Wallet
-// is not configured.
-func NewWalletService(store *repositories.Store, tokens *CardTokens, addresses Addresses, googleWallet GoogleWallet) *WalletService {
+// NewWalletService builds the service.
+func NewWalletService(store *repositories.Store, tokens *CardTokens, addresses Addresses, pictures *PictureService, wallets Wallets) *WalletService {
 	return &WalletService{
-		store: store, tokens: tokens, addresses: addresses, queue: WalletQueue{Google: googleWallet != nil},
-		google: googleWallet, now: utcNow, sent: map[uuid.UUID]string{},
+		store: store, tokens: tokens, addresses: addresses, pictures: pictures, Wallets: wallets,
+		logged: newLimiter(maxAppleLogs, appleLogsPeriod), now: utcNow, sent: map[uuid.UUID]string{},
 	}
 }
 
-// Queue is what the other services write their changes down with.
-func (s *WalletService) Queue() WalletQueue { return s.queue }
-
-// Configured says which wallets are set up.
-func (s *WalletService) Configured() Wallets { return Wallets{Google: s.google != nil} }
-
 // State says how the wallets do with the brand's cards. Any member may see it.
 func (s *WalletService) State(ctx context.Context, caller Caller, brandID uuid.UUID) (WalletState, error) {
-	state := WalletState{Configured: s.google != nil}
+	state := WalletState{Configured: s.Queue()}
+	if s.Apple != nil {
+		state.AppleExpires = s.Apple.Expires()
+	}
 	if _, err := access(ctx, s.store, caller, brandID, models.RoleViewer, ErrBrandNotFound); err != nil {
 		return state, err
 	}
@@ -204,16 +231,14 @@ func (s *WalletService) State(ctx context.Context, caller Caller, brandID uuid.U
 	if err != nil {
 		return state, programErr(err)
 	}
-	if state.Configured {
-		state.Problems, err = s.store.Wallet.Problems(ctx, program.ID)
-	}
+	state.Problems, err = s.store.Wallet.Problems(ctx, program.ID)
 	return state, err
 }
 
 // SaveToGoogle puts the card a token opens into Google Wallet and returns the
 // address where the customer saves it to their phone.
 func (s *WalletService) SaveToGoogle(ctx context.Context, token string) (string, error) {
-	if s.google == nil {
+	if s.Google == nil {
 		return "", ErrWalletNotConfigured
 	}
 	id, err := s.tokens.ParseView(token)
@@ -236,7 +261,7 @@ func (s *WalletService) SaveToGoogle(ctx context.Context, token string) (string,
 		}
 		return "", walletErr("google", err, google.Temporary(err))
 	}
-	if err := s.google.PutCard(ctx, s.addresses.googleCard(w), false); err != nil {
+	if err := s.Google.PutCard(ctx, s.addresses.googleCard(w), false); err != nil {
 		return "", walletErr("google", err, google.Temporary(err))
 	}
 	now, err := loadWalletCard(ctx, s.store, id)
@@ -245,11 +270,11 @@ func (s *WalletService) SaveToGoogle(ctx context.Context, token string) (string,
 	}
 	if now.card.Revision != w.card.Revision || now.program.DesignVersion != w.program.DesignVersion {
 		// The worker may have sent the newer state before ours arrived.
-		if err := s.queue.cardsChanged(ctx, s.store, []models.Card{now.card}, false, s.now()); err != nil {
+		if err := s.Queue().cardsChanged(ctx, s.store, []models.Card{now.card}, false, s.now()); err != nil {
 			return "", err
 		}
 	}
-	return s.google.SaveURL(w.card.ID.String(), w.program.ID.String())
+	return s.Google.SaveURL(w.card.ID.String(), w.program.ID.String())
 }
 
 // putProgram sends the program to Google unless this process has already sent
@@ -262,7 +287,7 @@ func (s *WalletService) putProgram(ctx context.Context, program *models.Program,
 	if sent {
 		return nil
 	}
-	if err := s.google.PutProgram(ctx, s.addresses.googleProgram(program, brand)); err != nil {
+	if err := s.Google.PutProgram(ctx, s.addresses.googleProgram(program, brand)); err != nil {
 		return err
 	}
 	s.mu.Lock()

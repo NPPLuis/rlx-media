@@ -38,9 +38,8 @@ type api struct {
 
 func newAPI(t *testing.T) *api { return newAPIWith(t, false) }
 
-// newAPIWith makes an API with or without a Google Wallet that takes
-// everything.
-func newAPIWith(t *testing.T, withGoogle bool) *api {
+// newAPIWith makes an API with or without wallets that take everything.
+func newAPIWith(t *testing.T, withWallets bool) *api {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	store := repositories.NewStore(databasetest.Open(t))
@@ -50,14 +49,15 @@ func newAPIWith(t *testing.T, withGoogle bool) *api {
 	}
 	addresses, cardTokens := services.NewAddresses("https://cards.example.com"), services.NewCardTokens("card-secret-0123456789abcdef0123456789")
 	google := &fakeGoogle{}
-	var wallet services.GoogleWallet
-	if withGoogle {
-		wallet = google
+	var connected services.Wallets
+	if withWallets {
+		connected = services.Wallets{Google: google, Apple: fakeApple{}}
 	}
-	wallets := services.NewWalletService(store, cardTokens, addresses, wallet)
-	queue := wallets.Queue()
-	h := New(services.NewProgramService(store, queue), services.NewPictureService(store, files, queue), services.NewCardService(store, cardTokens, queue),
-		wallets, services.NewTokenVerifier(testSecret), addresses)
+	queue := connected.Queue()
+	pictures := services.NewPictureService(store, files, queue)
+	wallets := services.NewWalletService(store, cardTokens, addresses, pictures, connected)
+	h := New(services.NewProgramService(store, queue), pictures, services.NewCardService(store, cardTokens, queue), wallets,
+		services.NewTokenVerifier(testSecret), addresses)
 	return &api{t: t, router: h.Router(), sync: services.NewBrandSync(store, queue), wallets: wallets, google: google}
 }
 

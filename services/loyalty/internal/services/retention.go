@@ -80,6 +80,9 @@ func (r *Retention) Sweep(ctx context.Context) error {
 	for _, program := range programs {
 		r.files.Remove(program.ImageKeys()...)
 	}
+	if err := r.store.Apple.ForgetIdle(ctx); err != nil {
+		return err
+	}
 	if len(unstamped)+len(unused)+int(cards)+len(programs) > 0 {
 		slog.Info("applied card retention", "unstamped", len(unstamped), "unused", len(unused), "purged_cards", cards, "purged_programs", len(programs))
 	}
