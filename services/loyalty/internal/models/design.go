@@ -61,7 +61,10 @@ type Texts struct {
 	RewardMessage string `json:"reward_message" binding:"required,notblank,oneline,max=120"`
 	Terms         string `json:"terms" binding:"max=2000,plaintext"`
 	Contact       string `json:"contact" binding:"max=300,plaintext"`
-	Links         []Link `json:"links" binding:"max=5,dive"`
+	// Operator is who answers for the customers' data and how to reach them,
+	// for the page that says what is kept.
+	Operator string `json:"operator" binding:"max=300,plaintext"`
+	Links    []Link `json:"links" binding:"max=5,dive"`
 }
 
 // Link is an address shown on the card, for example the brand's website.

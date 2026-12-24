@@ -145,6 +145,7 @@ func TestDesignValidation(t *testing.T) {
 		{"long label", `"Ștampile"`, `"` + strings.Repeat("ș", 21) + `"`, map[string]string{"texts.stamps_label": "must be at most 20 characters"}},
 		{"blank message", `"Ai câștigat un premiu"`, `" "`, map[string]string{"texts.reward_message": "must not be blank"}},
 		{"long terms", `Nu se cumulează.`, strings.Repeat("a", 2000), map[string]string{"texts.terms": "must be at most 2000 characters"}},
+		{"long operator", `"contact":""`, `"contact":"","operator":"` + strings.Repeat("a", 301) + `"`, map[string]string{"texts.operator": "must be at most 300 characters"}},
 		{"zero byte in the terms", `Nu se cumulează.`, `\u0000`, map[string]string{"texts.terms": "must be plain text"}},
 		{"link without a scheme", `https://northwind.example/ro`, `northwind.example`, map[string]string{"texts.links[0].url": "must be an address that starts with http:// or https://"}},
 		{"link that runs code", `https://northwind.example/ro`, `javascript:alert(1)`, map[string]string{"texts.links[0].url": "must be an address that starts with http:// or https://"}},

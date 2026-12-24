@@ -114,6 +114,7 @@ A brand has at most one program. `PUT` sends all of it, every time:
     "reward_message": "Ai câștigat un premiu",
     "terms": "",
     "contact": "",
+    "operator": "",
     "links": [{ "label": "Site", "url": "https://northwind.example" }]
   }
 }
@@ -144,6 +145,7 @@ A brand has at most one program. `PUT` sends all of it, every time:
 | `texts.stamps_label`, `texts.rewards_label` | One line, 1 to 20 characters. |
 | `texts.reward_message` | One line, 1 to 120 characters. |
 | `texts.terms`, `texts.contact` | At most 2000 and 300 characters. |
+| `texts.operator` | Who answers for the customers' data and how to reach them, at most 300 characters. The web app shows it where it says what is kept. |
 | `texts.links` | At most 5, each with a `label` of 1 to 40 characters and an `http` or `https` `url` of at most 500. |
 
 `style` and `texts` have a `version` of their own, always 1 for now, so their shape can change later. Surrounding spaces are trimmed and colors are stored in lower case.

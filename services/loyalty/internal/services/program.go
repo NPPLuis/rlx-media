@@ -184,7 +184,7 @@ func sameCard(before, after models.Program) bool {
 func (in *ProgramInput) clean() {
 	for _, text := range []*string{
 		&in.Name, &in.Reward,
-		&in.Texts.StampsLabel, &in.Texts.RewardsLabel, &in.Texts.RewardMessage, &in.Texts.Terms, &in.Texts.Contact,
+		&in.Texts.StampsLabel, &in.Texts.RewardsLabel, &in.Texts.RewardMessage, &in.Texts.Terms, &in.Texts.Contact, &in.Texts.Operator,
 	} {
 		*text = strings.TrimSpace(*text)
 	}
