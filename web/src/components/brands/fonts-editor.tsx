@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { PlusIcon, XIcon } from "@/components/icons";
 
 import { saveFonts, uploadFont, type FontsState } from "@/app/dashboard/brands/actions";
+import { PageSection } from "@/components/brands/page-section";
 import { useBrandFonts } from "@/components/fonts/use-brand-fonts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,30 +42,10 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
   if (!editing) {
     const families = fontFamilies(fonts);
     return (
-      <div className="flex flex-col gap-6">
-        {families.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No fonts yet{editable ? ". Upload the brand's TTF, OTF, WOFF or WOFF2 files and the Design app offers them for text" : ""}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-6">
-            {families.map((family) => (
-              <li key={family.name} className="flex min-w-0 flex-col gap-1">
-                <span
-                  className="truncate text-3xl"
-                  style={{ fontFamily: `"${fontKey(family.name)}", var(--font-sans)`, fontWeight: family.faces[0].weight || 400 }}
-                >
-                  {family.name}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {family.faces.map((f) => weightLabel(f.weight)).join(", ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {editable && (
-          <div>
+      <PageSection
+        title="Fonts"
+        action={
+          editable && (
             <Button
               variant="outline"
               onClick={() => {
@@ -75,9 +56,29 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
             >
               Edit fonts
             </Button>
-          </div>
+          )
+        }
+      >
+        {families.length === 0 ? (
+          <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+            No fonts yet{editable ? ". Upload the brand's TTF, OTF, WOFF or WOFF2 files and the Design app offers them for text" : ""}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-6">
+            {families.map((family) => (
+              <li key={family.name} className="flex min-w-0 flex-col gap-1">
+                <span
+                  className="truncate text-4xl"
+                  style={{ fontFamily: `"${fontKey(family.name)}", var(--font-sans)`, fontWeight: family.faces[0].weight || 400 }}
+                >
+                  {family.name}
+                </span>
+                <span className="text-xs text-muted-foreground">{family.faces.map((f) => weightLabel(f.weight)).join(", ")}</span>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </PageSection>
     );
   }
 
@@ -117,8 +118,9 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
   };
 
   return (
+    <PageSection title="Fonts">
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
@@ -132,7 +134,7 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
       }}
     >
       {rows.length === 0 && <p className="text-sm text-muted-foreground">No fonts. Upload a font file below</p>}
-      <ul className="flex flex-col gap-3">
+      <ul className="surface flex flex-col gap-3 p-4 empty:hidden">
         {rows.map((row, i) => {
           const error = state.errors?.[i];
           return (
@@ -222,5 +224,6 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
         </Button>
       </div>
     </form>
+    </PageSection>
   );
 }

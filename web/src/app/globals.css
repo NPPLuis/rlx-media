@@ -175,6 +175,32 @@
   box-shadow: var(--surface-shadow);
 }
 
+/* The browser's own color picker, as a round well of the color it holds. */
+@utility color-well {
+  appearance: none;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  cursor: pointer;
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  &::-webkit-color-swatch {
+    border: 0;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  &::-moz-color-swatch {
+    border: 0;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+}
+
 /* The bars that content passes under. Nothing else is see-through. */
 @utility bar {
   background-color: color-mix(in srgb, var(--background) 76%, transparent);

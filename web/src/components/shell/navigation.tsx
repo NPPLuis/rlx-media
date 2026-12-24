@@ -4,23 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
-import {
-  BrandsIcon,
-  CheckIcon,
-  FileTextIcon,
-  FilmIcon,
-  FolderIcon,
-  GalleryIcon,
-  OverviewIcon,
-  PenToolIcon,
-  SelectorIcon,
-  SettingsIcon,
-  SparklesIcon,
-  StampIcon,
-  UserIcon,
-  UsersIcon,
-  type Icon,
-} from "@/components/icons";
+import { BrandsIcon, CheckIcon, SelectorIcon } from "@/components/icons";
 import { AccountMenu } from "@/components/site/account-menu";
 import { Wordmark } from "@/components/site/wordmark";
 import {
@@ -34,27 +18,12 @@ import type { Role } from "@/lib/auth/api";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
 import { cn } from "@/lib/utils";
 
+import { placeIcons } from "./place-icons";
 import { appsOf, brandIn, isAt, sameFor, sectionsOf, type NavBrand, type Place } from "./places";
 
 type NavigationProps = {
   brands: NavBrand[];
   account: { id: string; name: string; email: string; role: Role };
-};
-
-/** The icon of every section and app, by its id. */
-export const placeIcons: Record<string, Icon> = {
-  overview: OverviewIcon,
-  description: FileTextIcon,
-  files: FolderIcon,
-  people: UsersIcon,
-  settings: SettingsIcon,
-  design: PenToolIcon,
-  video: FilmIcon,
-  ai: SparklesIcon,
-  loyalty: StampIcon,
-  brands: BrandsIcon,
-  gallery: GalleryIcon,
-  account: UserIcon,
 };
 
 const everywhere: Place[] = [

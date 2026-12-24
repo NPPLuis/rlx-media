@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { PlusIcon, XIcon } from "@/components/icons";
 
 import { saveColors, type ColorsState } from "@/app/dashboard/brands/actions";
+import { PageSection } from "@/components/brands/page-section";
+import { Palette } from "@/components/brands/palette";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HEX_COLOR, MAX_COLORS, type BrandColor } from "@/lib/brands/api";
@@ -22,26 +24,10 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
 
   if (!editing) {
     return (
-      <div className="flex flex-col gap-6">
-        {colors.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No colors yet</p>
-        ) : (
-          <ul className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {colors.map((color, i) => (
-              <li key={`${color.hex}-${i}`} className="flex flex-col gap-2">
-                <span
-                  aria-hidden="true"
-                  className="h-20 w-full rounded-xl ring-1 ring-foreground/10 ring-inset"
-                  style={{ backgroundColor: color.hex }}
-                />
-                <span className="truncate text-sm">{color.name}</span>
-                <span className="-mt-1 font-mono text-xs text-muted-foreground uppercase">{color.hex}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {editable && (
-          <div>
+      <PageSection
+        title="Colors"
+        action={
+          editable && (
             <Button
               variant="outline"
               onClick={() => {
@@ -52,9 +38,11 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
             >
               Edit colors
             </Button>
-          </div>
-        )}
-      </div>
+          )
+        }
+      >
+        {colors.length === 0 ? <p className="text-sm text-muted-foreground">No colors yet</p> : <Palette colors={colors} />}
+      </PageSection>
     );
   }
 
@@ -62,8 +50,9 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   return (
+    <PageSection title="Colors">
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
@@ -77,7 +66,7 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
       }}
     >
       {rows.length === 0 && <p className="text-sm text-muted-foreground">No colors. Add one below</p>}
-      <ul className="flex flex-col gap-3">
+      <ul className="surface flex flex-col gap-3 p-4 empty:hidden">
         {rows.map((row, i) => {
           const error = state.errors?.[i];
           const valid = HEX_COLOR.test(row.hex);
@@ -93,7 +82,7 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                   aria-label={`Pick color ${i + 1}`}
                   value={valid ? row.hex : "#000000"}
                   onChange={(e) => update(row.key, { hex: e.target.value })}
-                  className="size-8 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-0.5"
+                  className="color-well"
                 />
                 <Input
                   aria-label={`Name of color ${i + 1}`}
@@ -112,7 +101,7 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                   aria-invalid={badHex || undefined}
                   aria-describedby={badHex ? `color-error-${row.key}` : undefined}
                   onChange={(e) => update(row.key, { hex: e.target.value })}
-                  className="w-28 shrink-0 font-mono"
+                  className="w-28 shrink-0 tabular-nums"
                 />
                 <Button
                   type="button"
@@ -125,7 +114,7 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
                 </Button>
               </div>
               {error && (
-                <p id={`color-error-${row.key}`} className="text-sm text-destructive">
+                <p id={`color-error-${row.key}`} className="text-xs text-destructive">
                   {error}
                 </p>
               )}
@@ -157,5 +146,6 @@ export function ColorsEditor({ brandId, colors, editable }: { brandId: string; c
         </Button>
       </div>
     </form>
+    </PageSection>
   );
 }

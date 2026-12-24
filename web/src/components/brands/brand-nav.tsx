@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-/** The sections of one brand. Shared by every page under the brand. */
+/** The sections of one brand on a phone. Wide screens have them in the sidebar. */
 export function BrandNav({ brandId, settings }: { brandId: string; settings: boolean }) {
   const pathname = usePathname();
   const base = `/dashboard/brands/${brandId}`;
@@ -17,7 +17,7 @@ export function BrandNav({ brandId, settings }: { brandId: string; settings: boo
     ...(settings ? [{ href: `${base}/settings`, label: "Settings" }] : []),
   ];
   return (
-    <nav aria-label="Brand" className="-mb-px flex gap-6 overflow-x-auto">
+    <nav aria-label="Brand sections" className="-mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none]">
       {sections.map((section) => {
         const active = pathname === section.href;
         return (
@@ -26,10 +26,8 @@ export function BrandNav({ brandId, settings }: { brandId: string; settings: boo
             href={section.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors",
-              active
-                ? "border-foreground text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+              "flex h-11 shrink-0 items-center rounded-lg px-3.5 text-sm font-medium transition-colors",
+              active ? "bg-muted" : "text-muted-foreground",
             )}
           >
             {section.label}
