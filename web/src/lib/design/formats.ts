@@ -22,12 +22,12 @@ export const formats: Format[] = [
     id: "loyalty",
     name: "Loyalty card",
     width: 1125,
-    height: 432,
-    // Apple Wallet shows all of it. Google Wallet's picture is 1032 by 336, so it keeps the middle 366 rows.
+    height: 885,
+    // Google Wallet's picture, 1032 by 812, has these proportions. Apple Wallet's is a strip of 1125 by 432 from the middle.
     safeZone: {
-      top: 33,
-      bottom: 399,
-      note: "The picture behind the stamps. Google Wallet cuts off the top and bottom, so keep what matters between the dashed lines",
+      top: 227,
+      bottom: 658,
+      note: "The picture behind the stamps. Google Wallet shows all of it, Apple Wallet only what is between the dashed lines",
     },
   },
 ];

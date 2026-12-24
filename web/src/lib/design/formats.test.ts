@@ -10,15 +10,15 @@ describe("formats", () => {
 
   it("are found by the artboard's size", () => {
     assert.equal(formatOf(1080, 1920)?.id, "story");
-    assert.equal(formatOf(1125, 432)?.id, "loyalty");
-    assert.equal(formatOf(432, 1125), undefined);
+    assert.equal(formatOf(1125, 885)?.id, "loyalty");
+    assert.equal(formatOf(885, 1125), undefined);
   });
 
-  it("keep what Google Wallet shows of a loyalty card inside the safe zone", () => {
-    const { width, height, safeZone } = formatOf(1125, 432)!;
-    // Google's picture is 1032 by 336: as wide as the artboard, it is this high.
-    const shown = (width * 336) / 1032;
-    assert.equal(safeZone!.top, Math.ceil((height - shown) / 2));
-    assert.equal(safeZone!.bottom, Math.floor((height + shown) / 2));
+  it("fit a loyalty card to Google's picture and mark what Apple's strip shows of it", () => {
+    const { width, height, safeZone } = formatOf(1125, 885)!;
+    // Google's picture is 1032 by 812, and Apple's 1125 by 432.
+    assert.equal(height, Math.round((width * 812) / 1032));
+    assert.equal(safeZone!.top, Math.ceil((height - 432) / 2));
+    assert.equal(safeZone!.bottom, Math.floor((height + 432) / 2));
   });
 });
