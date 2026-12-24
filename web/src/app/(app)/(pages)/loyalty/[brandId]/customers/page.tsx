@@ -1,22 +1,33 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRightIcon } from "@/components/icons";
 
+import { ChevronRightIcon } from "@/components/icons";
 import { CustomerFilters } from "@/components/loyalty/customer-filters";
-import { Trail } from "@/components/loyalty/trail";
-import { buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { StampDots } from "@/components/loyalty/stamp-dots";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { List, ListItem } from "@/components/ui/list";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Page } from "@/lib/http";
 import { loyaltyRequest } from "@/lib/loyalty/api";
-import { cardsHref, cardsPath, formatWhen, parseCardQuery, type CardQuery, type CardRow } from "@/lib/loyalty/cards";
+import { cardsHref, cardsPath, formatWhen, parseCardQuery, type CardRow } from "@/lib/loyalty/cards";
 import { writtenCode } from "@/lib/loyalty/codes";
 import { getLoyalty } from "@/lib/loyalty/data";
 
 export default function CustomersPage({ params, searchParams }: PageProps<"/loyalty/[brandId]/customers">) {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-8">
+          <HeaderPlaceholder />
+          <Skeleton aria-hidden="true" className="h-9 w-full pointer-coarse:h-11" />
+          <ListPlaceholder rows={6} />
+        </div>
+      }
+    >
       <Customers params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -34,73 +45,52 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
   const result = await loyaltyRequest<Page<CardRow>>(cardsPath(brand.id, query), { token });
   if (!result.ok) throw new Error("The customers could not be loaded");
   const { data: cards, meta } = result.data;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
 
   return (
     <div className="flex flex-col gap-8">
       <title>{`Customers, ${brand.name}, rlx media`}</title>
-      <Trail brand={brand} page="Customers" />
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Customers
-        <span className="ml-2 text-base font-normal text-muted-foreground tabular-nums">{meta.total.toLocaleString("en-GB")}</span>
-      </h1>
+      <PageHeader title="Customers" count={meta.total} back={{ href: `/loyalty/${brand.id}`, label: program.name }} />
       {/* The key resets the search box when the address changes, for example on back. */}
       <CustomerFilters key={`${query.q}|${query.sort}`} brandId={brand.id} query={query} />
 
       {cards.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">
-          {query.q ? "No customers match this search" : query.page > 1 ? "No customers on this page" : "Nobody has the card yet. Customers get it from its poster"}
-        </p>
+        <Empty className="py-16">
+          <EmptyHeader>
+            <EmptyTitle>{query.q ? "No customers match" : query.page > 1 ? "No customers on this page" : "Nobody has the card yet"}</EmptyTitle>
+            <EmptyDescription>{query.q ? "Try another name, or the code on the customer's card" : "Customers get it from its poster"}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ul aria-label="Customers">
-          {cards.map((card, i) => (
-            <li key={card.code}>
-              {i > 0 && <Separator />}
+        <List aria-label="Customers">
+          {cards.map((card) => (
+            <ListItem key={card.code}>
               <Link
                 href={`/loyalty/${brand.id}/customers/${card.code}`}
-                className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-muted/50"
+                className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-offset-[-2px] active:bg-muted"
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-4">
-                  <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                    <span className="truncate font-medium">{card.first_name}</span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{writtenCode(card.code)}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm">{card.first_name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {writtenCode(card.code)}
+                    <span className="sm:hidden">, {formatWhen(card.updated_at, program.timezone)}</span>
                   </span>
-                  <span className="text-sm text-muted-foreground tabular-nums sm:w-56">
-                    {card.stamps} of {card.stamps_required} stamps
-                    {card.unused_rewards > 0 && (
-                      <span className="text-foreground">, {card.unused_rewards === 1 ? "1 reward" : `${card.unused_rewards} rewards`}</span>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground tabular-nums sm:w-40 sm:text-right">{formatWhen(card.updated_at, program.timezone)}</span>
                 </span>
-                <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                <span className="flex shrink-0 flex-col items-end gap-1.5 sm:w-48 sm:items-start">
+                  <StampDots small stamps={card.stamps} required={card.stamps_required} />
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {card.stamps} of {card.stamps_required} stamps
+                    {card.unused_rewards > 0 && <span className="text-link">, {card.unused_rewards === 1 ? "1 reward" : `${card.unused_rewards} rewards`}</span>}
+                  </span>
+                </span>
+                <span className="hidden w-40 shrink-0 text-right text-sm text-muted-foreground tabular-nums sm:block">{formatWhen(card.updated_at, program.timezone)}</span>
+                <ChevronRightIcon className="-mr-1 text-muted-foreground" />
               </Link>
-            </li>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       )}
 
-      {pages > 1 && <Pagination brandId={brand.id} query={query} pages={pages} />}
+      <Pagination label="Customer pages" page={query.page} pages={Math.ceil(meta.total / meta.per_page)} href={(page) => cardsHref(brand.id, { ...query, page })} />
     </div>
-  );
-}
-
-function Pagination({ brandId, query, pages }: { brandId: string; query: CardQuery; pages: number }) {
-  return (
-    <nav aria-label="Customer pages" className="flex items-center justify-center gap-4 text-sm">
-      {query.page > 1 && (
-        <Link href={cardsHref(brandId, { ...query, page: query.page - 1 })} className={buttonVariants({ variant: "outline" })}>
-          Previous
-        </Link>
-      )}
-      <span className="text-muted-foreground tabular-nums">
-        Page {query.page} of {pages}
-      </span>
-      {query.page < pages && (
-        <Link href={cardsHref(brandId, { ...query, page: query.page + 1 })} className={buttonVariants({ variant: "outline" })}>
-          Next
-        </Link>
-      )}
-    </nav>
   );
 }

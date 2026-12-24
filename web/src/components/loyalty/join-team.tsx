@@ -15,7 +15,7 @@ export function JoinTeam({ action }: { action: () => Promise<FormState> }) {
   return (
     <form action={submit} className="flex flex-col gap-4">
       <FormMessage>{state.message}</FormMessage>
-      <Button type="submit" size="lg" className="h-14 w-full text-base" disabled={pending} aria-busy={pending}>
+      <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base" disabled={pending} aria-busy={pending}>
         Use this phone
       </Button>
     </form>

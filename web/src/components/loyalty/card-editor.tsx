@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ChevronLeftIcon, PlusIcon, XIcon } from "@/components/icons";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, PlusIcon, XIcon } from "@/components/icons";
 
 import type { SaveResult } from "@/app/loyalty/actions";
 import { TextField } from "@/components/forms/text-field";
+import { TaskBar } from "@/components/shell/task-bar";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -306,12 +307,10 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
       }}
       className="flex flex-col lg:h-[calc(100dvh-1.5rem)]"
     >
-      <header className="bar sticky top-0 z-30 -mx-5 flex h-16 shrink-0 items-center gap-3 px-3 lg:static lg:mx-0 lg:pr-1">
-        <Link href={`/loyalty/${brand.id}`} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Back to the loyalty card">
-          <ChevronLeftIcon />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
+      <TaskBar
+        back={{ href: `/loyalty/${brand.id}`, label: "Back to the loyalty card" }}
+        title={title}
+        status={
           <p
             aria-live="polite"
             className={cn(
@@ -321,7 +320,8 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
           >
             {status}
           </p>
-        </div>
+        }
+      >
         {kept.card && !dirty ? (
           <Link href={`/loyalty/${brand.id}`} className={buttonVariants({ variant: "outline" })}>
             Done
@@ -331,7 +331,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
             Save card
           </Button>
         )}
-      </header>
+      </TaskBar>
 
       <div className="flex min-h-0 flex-col gap-3 lg:grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* The card on its own ground. On a phone it stays in sight while the settings pass under it. */}

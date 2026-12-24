@@ -11,9 +11,9 @@ import type { TeamPhone } from "@/lib/loyalty/team";
 
 export default function PhonePage() {
   return (
-    <main className="mx-auto w-full max-w-sm flex-1 px-6 py-8">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pt-12">
       <title>Scan loyalty cards</title>
-      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+      <Suspense fallback={<Skeleton aria-hidden="true" className="mt-12 aspect-square w-full rounded-3xl" />}>
         <Phone />
       </Suspense>
     </main>
@@ -36,13 +36,13 @@ async function Phone() {
     );
   }
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col gap-8">
-      <header className="flex items-baseline justify-between gap-4 text-sm">
-        <h1 className="truncate font-medium">{phone.data.brand_name}</h1>
-        <p className="truncate text-muted-foreground">{phone.data.name}</p>
+    <div className="flex flex-1 flex-col gap-6">
+      <header className="flex items-baseline justify-between gap-4">
+        <h1 className="truncate text-base font-semibold">{phone.data.brand_name}</h1>
+        <p className="truncate text-sm text-muted-foreground">{phone.data.name}</p>
       </header>
       <Desk actions={{ find: findCard, stamp: stampCard, give: giveReward, undo: undoEvent }} />
-      <div className="mt-auto pt-8 text-center">
+      <div className="text-center text-muted-foreground">
         <ConfirmButton
           variant="ghost"
           size="sm"

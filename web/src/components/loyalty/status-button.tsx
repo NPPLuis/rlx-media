@@ -13,8 +13,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { listButton } from "@/components/ui/list";
 import { UNREACHABLE, type FormState } from "@/lib/forms";
 import type { ProgramStatus } from "@/lib/loyalty/program";
+import { cn } from "@/lib/utils";
 
 /** What the button does in each state of the card, and what it says before it does. */
 const steps: Record<ProgramStatus, { to: ProgramStatus; label: string; title: string; description: string }> = {
@@ -39,7 +41,16 @@ const steps: Record<ProgramStatus, { to: ProgramStatus; label: string; title: st
 };
 
 /** Takes the card to its next state, after asking. */
-export function StatusButton({ status, action }: { status: ProgramStatus; action: (status: ProgramStatus) => Promise<FormState> }) {
+export function StatusButton({
+  status,
+  action,
+  row = false,
+}: {
+  status: ProgramStatus;
+  action: (status: ProgramStatus) => Promise<FormState>;
+  /** As a row of a list. */
+  row?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string>();
   const [pending, start] = useTransition();
@@ -60,7 +71,11 @@ export function StatusButton({ status, action }: { status: ProgramStatus; action
         setMessage(undefined);
       }}
     >
-      <AlertDialogTrigger render={<Button variant={status === "draft" ? "default" : "outline"} />}>{step.label}</AlertDialogTrigger>
+      {row ? (
+        <AlertDialogTrigger className={cn(listButton, "text-link")}>{step.label}</AlertDialogTrigger>
+      ) : (
+        <AlertDialogTrigger render={<Button variant={status === "draft" ? "default" : "outline"} />}>{step.label}</AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{step.title}</AlertDialogTitle>

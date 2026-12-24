@@ -4,12 +4,15 @@ import Link from "next/link";
 import { setStatus } from "@/app/loyalty/actions";
 import { Poster } from "@/components/loyalty/poster";
 import { StatusButton } from "@/components/loyalty/status-button";
-import { Trail } from "@/components/loyalty/trail";
 import { WalletStatus } from "@/components/loyalty/wallet-status";
 import { BAND_RATIO, WebCard } from "@/components/loyalty/web-card";
 import { PageSection } from "@/components/brands/page-section";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
+import { ScanQrCodeIcon, UsersIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { List, ListItem, ListRow } from "@/components/ui/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LoyaltyStats } from "@/lib/loyalty/api";
 import { appleBadge } from "@/lib/loyalty/apple-badge";
@@ -25,7 +28,17 @@ const states: Record<ProgramStatus, { label: string; description: string }> = {
 
 export default function LoyaltyPage({ params }: PageProps<"/loyalty/[brandId]">) {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-12">
+          <HeaderPlaceholder action />
+          <div aria-hidden="true" className="grid items-start gap-x-16 gap-y-12 md:grid-cols-[300px_minmax(0,1fr)]">
+            <Skeleton className="aspect-[300/335] w-full max-w-[300px] justify-self-center rounded-3xl" />
+            <ListPlaceholder rows={3} />
+          </div>
+        </div>
+      }
+    >
       <Loyalty params={params} />
     </Suspense>
   );
@@ -38,10 +51,9 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
 
   if (!program) {
     return (
-      <div className="flex flex-col gap-10">
+      <>
         {title}
-        <Trail brand={brand} />
-        <Empty className="py-20">
+        <Empty className="py-24">
           <EmptyHeader>
             <EmptyTitle>{known ? "No loyalty card yet" : "This brand is not ready for a loyalty card yet"}</EmptyTitle>
             <EmptyDescription>
@@ -66,55 +78,64 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
             </EmptyContent>
           )}
         </Empty>
-      </div>
+      </>
     );
   }
 
   const state = states[program.status];
+  const draft = program.status === "draft";
   const brandName = program.display_name ?? brand.name;
+  const change = <StatusButton key={program.status} row={!draft} status={program.status} action={setStatus.bind(null, brand.id, program.version)} />;
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-12">
       {title}
-      <header className="flex flex-col gap-6">
-        <Trail brand={brand} />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{program.name}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              <span className="text-foreground">{state.label}.</span> {state.description}
-            </p>
-          </div>
-          {allowed.edit && (
-            <div className="flex flex-wrap gap-2">
-              {program.status !== "draft" && (
-                <>
-                  <Link href={`/loyalty/${brand.id}/scan`} className={buttonVariants()}>
-                    Scan a card
-                  </Link>
-                  <Link href={`/loyalty/${brand.id}/customers`} className={buttonVariants({ variant: "outline" })}>
-                    Customers
-                  </Link>
-                </>
-              )}
-              {program.status !== "draft" && allowed.manage && (
-                <Link href={`/loyalty/${brand.id}/team`} className={buttonVariants({ variant: "outline" })}>
-                  Team phones
-                </Link>
-              )}
-              <Link href={`/loyalty/${brand.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-                Edit card
+      <PageHeader
+        title={program.name}
+        description={
+          <>
+            <span className="text-foreground">{state.label}.</span> {state.description}
+          </>
+        }
+      >
+        {allowed.edit && (
+          <>
+            <Link href={`/loyalty/${brand.id}/edit`} className={buttonVariants({ variant: "outline" })}>
+              Edit card
+            </Link>
+            {draft ? (
+              change
+            ) : (
+              <Link href={`/loyalty/${brand.id}/scan`} className={buttonVariants()}>
+                <ScanQrCodeIcon data-icon="inline-start" />
+                Scan a card
               </Link>
-              <StatusButton key={program.status} status={program.status} action={setStatus.bind(null, brand.id, program.version)} />
-            </div>
-          )}
-        </div>
-      </header>
+            )}
+          </>
+        )}
+      </PageHeader>
 
-      <div className="grid gap-x-16 gap-y-14 md:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid items-start gap-x-16 gap-y-12 md:grid-cols-[300px_minmax(0,1fr)]">
         <Example brandId={brand.id} brandName={brandName} program={program} />
-        <div className="flex min-w-0 flex-col gap-14">
-          {program.status !== "draft" && <Stats stats={stats} />}
-          {allowed.edit && program.status !== "draft" && (
+        <div className="flex min-w-0 flex-col gap-12">
+          {draft ? (
+            <PageSection title="Not available yet">
+              <p className="max-w-prose text-pretty text-muted-foreground">
+                {allowed.edit
+                  ? "Look the card over, change what you like and activate it when it is ready. Its poster and the address where customers get it are here from then on"
+                  : "Its editors can make it available to customers"}
+              </p>
+            </PageSection>
+          ) : (
+            <Stats stats={stats} />
+          )}
+          {allowed.edit && !draft && (
+            <List>
+              <ListRow icon={UsersIcon} title="Customers" value={stats.cards.toLocaleString("en-GB")} href={`/loyalty/${brand.id}/customers`} />
+              {allowed.manage && <ListRow icon={ScanQrCodeIcon} title="Team phones" detail="Phones that can scan without an account" href={`/loyalty/${brand.id}/team`} />}
+              <ListItem>{change}</ListItem>
+            </List>
+          )}
+          {allowed.edit && !draft && (
             <PageSection title="Poster" description="Customers scan it to get a card">
               <Poster
                 card={toCard(program)}
@@ -124,23 +145,16 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
               />
             </PageSection>
           )}
-          {allowed.edit && program.status !== "draft" && wallets && (
+          {allowed.edit && !draft && wallets && (
             <PageSection title="Wallets" description="Customers can keep the card in their phone's wallet, where it follows every change">
-              <WalletStatus name="Google Wallet" state={wallets.google} />
-              <WalletStatus
-                name="Apple Wallet"
-                state={wallets.apple}
-                missing={appleBadge(program.locale) ? undefined : "Customers do not see it yet: Apple's badge is not in the web app. Its README says where to get it"}
-              />
-            </PageSection>
-          )}
-          {program.status === "draft" && (
-            <PageSection title="Not available yet">
-              <p className="text-pretty text-muted-foreground">
-                {allowed.edit
-                  ? "Look the card over, change what you like and activate it when it is ready. Its poster and the address where customers get it are here from then on"
-                  : "Its editors can make it available to customers"}
-              </p>
+              <List>
+                <WalletStatus name="Google Wallet" state={wallets.google} />
+                <WalletStatus
+                  name="Apple Wallet"
+                  state={wallets.apple}
+                  missing={appleBadge(program.locale) ? undefined : "Customers do not see it yet: Apple's badge is not in the web app. Its README says where to get it"}
+                />
+              </List>
             </PageSection>
           )}
         </div>
@@ -156,17 +170,19 @@ function Example({ brandId, brandName, program }: { brandId: string; brandName: 
   const picture = (name: string) => `/dashboard/loyalty/${brandId}/pictures/${name}?v=${program.design_version}`;
   return (
     <figure className="w-full max-w-[300px] justify-self-center">
-      <WebCard
-        colors={card.style.colors}
-        brand={brandName}
-        name={card.name}
-        /* eslint-disable @next/next/no-img-element -- the service draws these at the size they are shown */
-        logo={<img src={picture("wide-logo.png")} alt="" className="h-10 w-auto max-w-28 shrink-0 object-contain object-left" />}
-        band={<img src={picture(`strip-${stamps}-of-${card.stampsRequired}.png`)} alt="" className="w-full" style={{ aspectRatio: BAND_RATIO }} />}
-        /* eslint-enable @next/next/no-img-element */
-        words={cardWords(card, stamps, [])}
-      />
-      <figcaption className="mt-3 text-center text-sm text-muted-foreground">
+      <div className="drop-shadow-object">
+        <WebCard
+          colors={card.style.colors}
+          brand={brandName}
+          name={card.name}
+          /* eslint-disable @next/next/no-img-element -- the service draws these at the size they are shown */
+          logo={<img src={picture("wide-logo.png")} alt="" className="h-10 w-auto max-w-28 shrink-0 object-contain object-left" />}
+          band={<img src={picture(`strip-${stamps}-of-${card.stampsRequired}.png`)} alt="" className="w-full" style={{ aspectRatio: BAND_RATIO }} />}
+          /* eslint-enable @next/next/no-img-element */
+          words={cardWords(card, stamps, [])}
+        />
+      </div>
+      <figcaption className="mt-4 text-center text-sm text-muted-foreground">
         With {stamps} of {card.stampsRequired} stamps
       </figcaption>
     </figure>
@@ -185,7 +201,7 @@ function Stats({ stats }: { stats: LoyaltyStats }) {
       {numbers.map(({ label, value }) => (
         <div key={label} className="flex flex-col-reverse gap-1">
           <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="text-3xl font-semibold tracking-tight tabular-nums">{value.toLocaleString("en-GB")}</dd>
+          <dd className="text-3xl font-semibold tabular-nums">{value.toLocaleString("en-GB")}</dd>
         </div>
       ))}
     </dl>

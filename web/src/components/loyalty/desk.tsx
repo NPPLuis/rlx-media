@@ -14,6 +14,9 @@ import { StampDots } from "./stamp-dots";
 type Asked = { send: () => Promise<DeskAnswer>; said: (card: DeskCard) => string; undoable: boolean };
 type Done = { text: string; /** The event that Undo takes back, while it can. */ undo: string | null };
 
+/** The buttons of the counter are pressed in a hurry. */
+const large = "h-14 w-full rounded-xl text-base";
+
 const stampsText = (n: number) => (n === 1 ? "1 stamp" : `${n} stamps`);
 
 /**
@@ -82,9 +85,9 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
 
   if (connection === "lost" && asked) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-1 flex-col gap-8">
         <div>
-          <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+          <h2 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
             No connection
           </h2>
           <p className="mt-2 text-pretty text-muted-foreground">
@@ -93,26 +96,28 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
               : "Check the connection and try again"}
           </p>
         </div>
-        <Button type="button" size="lg" className="h-14 w-full text-base" onClick={() => void ask(asked)}>
-          Try again
-        </Button>
-        <Button type="button" variant="ghost" size="lg" className="h-12 w-full" onClick={next}>
-          Leave it and scan another card
-        </Button>
+        <div className="mt-auto flex flex-col gap-3 sm:mt-0">
+          <Button type="button" size="lg" className={large} onClick={() => void ask(asked)}>
+            Try again
+          </Button>
+          <Button type="button" variant="ghost" size="lg" className={large} onClick={next}>
+            Leave it and scan another card
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (!card) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-1 flex-col gap-4">
         {problem && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-center text-sm text-pretty text-destructive">
             {problem}
           </p>
         )}
         {busy ? (
-          <p role="status" className="py-10 text-center text-muted-foreground">
+          <p role="status" className="surface flex aspect-square w-full items-center justify-center rounded-3xl text-muted-foreground">
             {waiting}
           </p>
         ) : (
@@ -145,17 +150,17 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
   const undo = (event: string) => void ask({ send: undoing(actions, event, code), said: () => `Undone for ${firstName}`, undoable: false });
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
-        <h2 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight text-balance outline-none">
+    <div className="flex flex-1 flex-col gap-8">
+      <div className="flex flex-col gap-6">
+        <h2 ref={heading} tabIndex={-1} className="text-4xl font-semibold text-balance break-words outline-none">
           {done?.text ?? firstName}
         </h2>
-        <div>
+        <div className="flex flex-col gap-3">
           <StampDots stamps={card.stamps} required={card.stampsRequired} />
-          <p className="mt-2 tabular-nums">
+          <p className="tabular-nums">
             {card.stamps} of {card.stampsRequired} stamps
+            <span className="block text-sm text-muted-foreground">A full card earns {card.reward}</span>
           </p>
-          <p className="text-sm text-muted-foreground">A full card earns {card.reward}</p>
         </div>
       </div>
 
@@ -165,9 +170,10 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
         </p>
       )}
 
-      <div className="flex flex-col gap-3">
+      {/* At the bottom of a phone, under the thumb. */}
+      <div className="mt-auto flex flex-col gap-3 sm:mt-0">
         {done && (
-          <Button type="button" size="lg" className="h-14 w-full text-base" disabled={busy} onClick={next}>
+          <Button type="button" size="lg" className={large} disabled={busy} onClick={next}>
             Scan the next card
           </Button>
         )}
@@ -177,7 +183,7 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
             type="button"
             size="lg"
             variant={done ? "outline" : "default"}
-            className="h-14 w-full text-base"
+            className={large}
             disabled={busy}
             onClick={() => give(reward)}
           >
@@ -188,12 +194,12 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
         {!done && (
           <>
             {most > 1 && (
-              <div role="group" aria-label="How many stamps" className="flex items-center justify-between gap-4 py-1">
-                <Button type="button" variant="outline" className="size-12" aria-label="One less" disabled={busy || amount <= 1} onClick={() => setCount(amount - 1)}>
+              <div role="group" aria-label="How many stamps" className="surface flex items-center justify-between gap-4 p-1.5">
+                <Button type="button" variant="outline" className="size-12 rounded-xl" aria-label="One less" disabled={busy || amount <= 1} onClick={() => setCount(amount - 1)}>
                   <MinusIcon />
                 </Button>
-                <output className="text-2xl font-semibold tabular-nums">{amount}</output>
-                <Button type="button" variant="outline" className="size-12" aria-label="One more" disabled={busy || amount >= most} onClick={() => setCount(amount + 1)}>
+                <output className="text-2xl font-semibold tabular-nums" aria-live="polite">{amount}</output>
+                <Button type="button" variant="outline" className="size-12 rounded-xl" aria-label="One more" disabled={busy || amount >= most} onClick={() => setCount(amount + 1)}>
                   <PlusIcon />
                 </Button>
               </div>
@@ -202,7 +208,7 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
               type="button"
               size="lg"
               variant={rewardsBefore > 0 ? "outline" : "default"}
-              className="h-14 w-full text-base"
+              className={large}
               disabled={busy || most === 0}
               onClick={stamp}
             >
@@ -213,13 +219,13 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
           </>
         )}
         {done?.undo && (
-          <Button type="button" variant="ghost" size="lg" className="h-12 w-full" disabled={busy} onClick={() => undo(done.undo!)}>
+          <Button type="button" variant="ghost" size="lg" className={large} disabled={busy} onClick={() => undo(done.undo!)}>
             <UndoIcon data-icon="inline-start" />
             Undo
           </Button>
         )}
         {!done && (
-          <Button type="button" variant="ghost" size="lg" className="h-12 w-full" disabled={busy} onClick={next}>
+          <Button type="button" variant="ghost" size="lg" className={large} disabled={busy} onClick={next}>
             Scan another card
           </Button>
         )}

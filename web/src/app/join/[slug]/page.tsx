@@ -11,8 +11,8 @@ import { findCustomerCard, getPublicProgram } from "@/lib/loyalty/customer-data"
 
 export default function JoinPage({ params, searchParams }: PageProps<"/join/[slug]">) {
   return (
-    <main className="mx-auto w-full max-w-sm flex-1 px-6 py-8">
-      <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>
+    <main className="mx-auto w-full max-w-md flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-12 sm:pt-12">
+      <Suspense fallback={<Skeleton aria-hidden="true" className="h-[25rem] w-full rounded-3xl" />}>
         <Join params={params} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -32,14 +32,16 @@ async function Join({ params, searchParams }: Pick<PageProps<"/join/[slug]">, "p
     <div lang={program.locale} className="flex flex-col gap-8">
       <title>{`${program.name}, ${program.brand_name}`}</title>
       {deleted && (
-        <p role="status" className="text-center">
+        <p role="status" className="surface px-4 py-3.5 text-center text-sm">
           {words.deleted}
         </p>
       )}
-      <CustomerWebCard program={program} />
-      <div className="text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-balance">{words.rule(program.stamps_required, program.reward)}</h1>
-        <p className="mt-2 text-sm text-pretty text-muted-foreground">
+      <div className="drop-shadow-object">
+        <CustomerWebCard program={program} />
+      </div>
+      <div className="px-2 text-center">
+        <h1 className="text-2xl font-semibold text-balance">{words.rule(program.stamps_required, program.reward)}</h1>
+        <p className="mt-2 text-pretty text-muted-foreground">
           {program.daily_limit !== null && `${words.limit(program.daily_limit)}. `}
           {words.noApp}
         </p>

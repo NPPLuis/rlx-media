@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { CameraIcon, ScanQrCodeIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { RowInput, rowFocus } from "@/components/ui/list";
 import { scannedCode, typedCode } from "@/lib/loyalty/codes";
+import { cn } from "@/lib/utils";
 
 /** How long the camera rests between two looks, in milliseconds. */
 const EVERY = 160;
@@ -135,43 +135,47 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
     }
   };
 
+  const open = () => {
+    setNotice(undefined);
+    setCamera(true);
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      {camera ? (
-        <div className="flex flex-col gap-3">
-          <video ref={video} muted playsInline aria-label="Camera" className="aspect-square w-full rounded-xl bg-muted object-cover" />
-          <p role="status" className="text-center text-sm text-muted-foreground">
-            {notice ?? (showing ? "Hold the QR code of the customer's card in front of the camera" : "Starting the camera")}
-          </p>
-          <Button type="button" variant="outline" size="lg" className="h-12 w-full" onClick={() => setCamera(false)}>
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        {camera ? (
+          <div className="relative overflow-hidden rounded-3xl bg-muted">
+            <video ref={video} muted playsInline aria-label="Camera" className="aspect-square w-full object-cover" />
+            {/* Where the code goes. */}
+            <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" className="absolute inset-[17%] stroke-white" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M1 18V11A10 10 0 0 1 11 1H18M82 1H89A10 10 0 0 1 99 11V18M99 82V89A10 10 0 0 1 89 99H82M18 99H11A10 10 0 0 1 1 89V82" />
+            </svg>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={open}
+            className="surface flex aspect-square w-full flex-col items-center justify-center gap-5 rounded-3xl transition-colors hover:bg-secondary active:bg-secondary"
+          >
+            <ScanQrCodeIcon className="size-20 text-link" />
+            <span className="text-lg font-semibold">Scan a card</span>
+          </button>
+        )}
+        <p role="status" className="text-center text-sm text-pretty text-muted-foreground empty:hidden">
+          {notice ?? (camera ? (showing ? "Hold the QR code of the customer's card in front of the camera" : "Starting the camera") : null)}
+        </p>
+        {camera && (
+          <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setCamera(false)}>
             Close the camera
           </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <Button
-            type="button"
-            size="lg"
-            className="h-14 w-full text-base"
-            onClick={() => {
-              setNotice(undefined);
-              setCamera(true);
-            }}
-          >
-            <ScanQrCodeIcon data-icon="inline-start" />
-            Scan a card
+        )}
+        {!camera && noCamera && (
+          <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => photo.current?.click()}>
+            <CameraIcon data-icon="inline-start" />
+            Take a photo of the code
           </Button>
-          <p role="status" className="text-sm text-muted-foreground empty:hidden">
-            {notice}
-          </p>
-          {noCamera && (
-            <Button type="button" variant="outline" size="lg" className="h-12 w-full" onClick={() => photo.current?.click()}>
-              <CameraIcon data-icon="inline-start" />
-              Take a photo of the code
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       <form
         noValidate
         onSubmit={(event) => {
@@ -183,28 +187,32 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
           onCode(code);
         }}
       >
-        <Field data-invalid={typedProblem ? true : undefined}>
-          <FieldLabel htmlFor="card-code">Or type the code under it</FieldLabel>
-          <div className="flex gap-2">
-            <Input
-              id="card-code"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder="K7MP 3XQA"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={20}
-              aria-invalid={typedProblem ? true : undefined}
-              aria-describedby={typedProblem ? "card-code-error" : undefined}
-              className="h-11 font-mono uppercase"
-            />
-            <Button type="submit" variant="outline" className="h-11 px-4">
-              Find card
-            </Button>
-          </div>
-          {typedProblem && <FieldError id="card-code-error">{typedProblem}</FieldError>}
-        </Field>
+        <label htmlFor="card-code" className="block px-4 pb-2 text-xs text-muted-foreground">
+          Or type the code under it
+        </label>
+        <div className={cn("surface flex items-center gap-2 py-2 pr-2 pl-4", rowFocus)}>
+          <RowInput
+            id="card-code"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder="K7MP 3XQA"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={20}
+            aria-invalid={typedProblem ? true : undefined}
+            aria-describedby={typedProblem ? "card-code-error" : undefined}
+            className="flex-1 tracking-wider uppercase tabular-nums"
+          />
+          <Button type="submit" variant="outline">
+            Find card
+          </Button>
+        </div>
+        {typedProblem && (
+          <p id="card-code-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+            {typedProblem}
+          </p>
+        )}
       </form>
       <input
         ref={photo}

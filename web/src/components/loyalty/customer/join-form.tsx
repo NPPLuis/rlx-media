@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
 
 import { takeCard } from "@/app/join/actions";
-import { FormMessage, TextField } from "@/components/forms/text-field";
+import { TextRow } from "@/components/forms/rows";
+import { FormMessage } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { List, ListItem, ListRow } from "@/components/ui/list";
 import type { FormState } from "@/lib/forms";
 import type { Locale } from "@/lib/loyalty/card";
 import { MAX_FIRST_NAME, customerWords, joinPath } from "@/lib/loyalty/customer";
@@ -18,45 +18,50 @@ export function JoinForm({ slug, locale }: { slug: string; locale: Locale }) {
   const words = customerWords[locale];
   const [state, action, pending] = useActionState(takeCard.bind(null, slug, locale), empty);
   return (
-    <form action={action} noValidate>
-      <FieldGroup>
-        <FormMessage>{state.message}</FormMessage>
-        <TextField
-          name="firstName"
-          label={words.firstName}
-          hint={words.firstNameHint}
-          autoComplete="given-name"
-          autoCapitalize="words"
-          required
-          maxLength={MAX_FIRST_NAME}
-          defaultValue={state.values?.firstName}
-          error={state.fields?.firstName}
-          className="h-11"
-        />
-        <Field data-invalid={state.fields?.accept ? true : undefined}>
-          <FieldLabel htmlFor="accept" className="items-start gap-3 font-normal">
-            <input
-              id="accept"
-              name="accept"
-              type="checkbox"
-              value="yes"
-              required
-              defaultChecked={!!state.values?.accept}
-              aria-invalid={state.fields?.accept ? true : undefined}
-              aria-describedby={state.fields?.accept ? "accept-error" : undefined}
-              className="mt-0.5 size-5 shrink-0 accent-primary"
-            />
-            {words.accept}
-          </FieldLabel>
-          {state.fields?.accept && <FieldError id="accept-error">{state.fields.accept}</FieldError>}
-          <Link href={`${joinPath(slug)}/privacy`} className="w-fit pl-8 text-sm underline underline-offset-4">
-            {words.privacy}
-          </Link>
-        </Field>
-        <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="h-12 w-full text-base">
-          {words.get}
-        </Button>
-      </FieldGroup>
+    <form action={action} noValidate className="flex flex-col gap-5">
+      <FormMessage className="px-4">{state.message}</FormMessage>
+      <div>
+        <List>
+          <TextRow
+            name="firstName"
+            label={words.firstName}
+            hint={words.firstNameHint}
+            placeholder={words.firstNameExample}
+            autoComplete="given-name"
+            autoCapitalize="words"
+            enterKeyHint="done"
+            required
+            maxLength={MAX_FIRST_NAME}
+            defaultValue={state.values?.firstName}
+            error={state.fields?.firstName}
+          />
+          <ListItem>
+            <label htmlFor="accept" className="flex items-start gap-3 px-4 py-3.5 text-sm text-pretty">
+              <input
+                id="accept"
+                name="accept"
+                type="checkbox"
+                value="yes"
+                required
+                defaultChecked={!!state.values?.accept}
+                aria-invalid={state.fields?.accept ? true : undefined}
+                aria-describedby={state.fields?.accept ? "accept-error" : undefined}
+                className="size-[22px] shrink-0 accent-primary"
+              />
+              {words.accept}
+            </label>
+          </ListItem>
+          <ListRow href={`${joinPath(slug)}/privacy`} title={words.privacy} />
+        </List>
+        {state.fields?.accept && (
+          <p id="accept-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+            {state.fields.accept}
+          </p>
+        )}
+      </div>
+      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="h-14 w-full rounded-xl text-base">
+        {words.get}
+      </Button>
     </form>
   );
 }

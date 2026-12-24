@@ -55,12 +55,12 @@ export function Poster({ card, brandName, logo, address }: { card: Card; brandNa
   };
 
   return (
-    <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10">
-      <div className="aspect-[210/297] w-full max-w-64 shrink-0 overflow-hidden rounded-lg bg-muted">
+    <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
+      <div className="aspect-[210/297] w-full max-w-52 shrink-0 overflow-hidden rounded-sm bg-muted shadow-art">
         {poster && <BlobImage blob={poster.image} className="size-full" />}
       </div>
       <div className="flex flex-col items-start gap-4">
-        <p className="max-w-sm text-sm text-pretty text-muted-foreground">
+        <p className="max-w-xs text-sm text-pretty text-muted-foreground">
           An A4 page for the counter or the window. The QR code opens <span className="break-all text-foreground">{address}</span>
         </p>
         <div className="flex flex-wrap gap-2">
