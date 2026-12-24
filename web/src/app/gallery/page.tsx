@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { XIcon } from "lucide-react";
+import { XIcon } from "@/components/icons";
 
 import { GalleryFilters } from "@/components/gallery/gallery-filters";
 import { TemplateGrid } from "@/components/gallery/template-card";

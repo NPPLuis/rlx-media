@@ -82,7 +82,7 @@ export function ColorPicker({
                 aria-pressed={value?.toLowerCase() === c.hex.toLowerCase()}
                 onClick={() => onChange(c.hex.toLowerCase())}
                 className={cn(
-                  "size-6 rounded-md ring-1 ring-foreground/15 ring-inset outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "size-6 rounded-md ring-1 ring-foreground/15 ring-inset",
                   value?.toLowerCase() === c.hex.toLowerCase() && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                 )}
                 style={{ backgroundColor: c.hex }}

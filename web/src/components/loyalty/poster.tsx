@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DownloadIcon, PrinterIcon } from "lucide-react";
+import { DownloadIcon, PrinterIcon } from "@/components/icons";
 
 import { FONT_URL, buildPng, download, fileName, toDataUrl } from "@/components/design/editor/export";
 import { measure } from "@/components/design/editor/state";

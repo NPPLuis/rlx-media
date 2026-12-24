@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { MoreHorizontalIcon, XIcon } from "lucide-react";
+import { MoreIcon, XIcon } from "@/components/icons";
 
 import {
   addTag,
@@ -37,7 +37,7 @@ export function FileActions({ brandId, file, targets }: { brandId: string; file:
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${file.name}`} />}>
-          <MoreHorizontalIcon />
+          <MoreIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
           <DropdownMenuItem onClick={() => setOpen("rename")}>Rename</DropdownMenuItem>

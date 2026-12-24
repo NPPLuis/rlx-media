@@ -11,16 +11,16 @@ import {
   PauseIcon,
   PlayIcon,
   PlusIcon,
-  Redo2Icon,
+  RedoIcon,
   ScissorsIcon,
   SkipBackIcon,
   SparklesIcon,
-  Trash2Icon,
+  TrashIcon,
   TypeIcon,
-  Undo2Icon,
+  UndoIcon,
   ZoomInIcon,
   ZoomOutIcon,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { listMedia, saveProject, type SaveResult } from "@/app/video/actions";
 import { startExport } from "@/app/video/export-actions";
@@ -606,7 +606,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
           title="All videos"
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <ArrowLeftIcon className="size-4" />
+          <ArrowLeftIcon />
         </Link>
         <div className="flex min-w-0 items-center gap-2">
           <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
@@ -643,10 +643,10 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
                 <span className="hidden sm:inline">Assistant</span>
               </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
-                <Undo2Icon />
+                <UndoIcon />
               </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
-                <Redo2Icon />
+                <RedoIcon />
               </Button>
             </>
           )}
@@ -860,7 +860,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               </span>
               {!readOnly && (
                 <Button variant="ghost" size="icon-sm" aria-label="Delete the selected item" title="Delete (⌫)" onClick={remove}>
-                  <Trash2Icon />
+                  <TrashIcon />
                 </Button>
               )}
             </div>

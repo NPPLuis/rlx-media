@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRightIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, TrashIcon } from "@/components/icons";
 
 import { copyProjectAtSize, deleteProject } from "@/app/video/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
@@ -46,12 +46,12 @@ async function Projects({ params }: Pick<PageProps<"/video/[brandId]">, "params"
           <Link href="/dashboard" className="text-muted-foreground transition-colors hover:text-foreground">
             Brands
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">
             <BrandLogo brand={brand} size="xs" />
             <span className="truncate">{brand.name}</span>
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="font-medium">Video</span>
         </nav>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -83,7 +83,7 @@ async function Projects({ params }: Pick<PageProps<"/video/[brandId]">, "params"
         <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
           {projects.map((project) => (
             <li key={project.id} className="group relative flex flex-col gap-3">
-              <Link href={`/video/${brand.id}/${project.id}`} className="flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Link href={`/video/${brand.id}/${project.id}`} className="flex flex-col gap-3 rounded-xl">
                 <span className="flex aspect-square items-center justify-center rounded-xl bg-muted/50 p-6 transition-colors group-hover:bg-muted">
                   <span
                     aria-hidden="true"
@@ -120,7 +120,7 @@ async function Projects({ params }: Pick<PageProps<"/video/[brandId]">, "params"
                     confirm="Delete video"
                     action={deleteProject.bind(null, brand.id, project.id)}
                   >
-                    <Trash2Icon />
+                    <TrashIcon />
                   </ConfirmButton>
                 </div>
               )}

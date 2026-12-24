@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "@/components/icons";
 
 import { Shell } from "@/components/dashboard/shell";
 import { CustomerFilters } from "@/components/loyalty/customer-filters";
@@ -61,7 +61,7 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
               {i > 0 && <Separator />}
               <Link
                 href={`/loyalty/${brand.id}/customers/${card.code}`}
-                className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-3 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-muted/50"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-4">
                   <span className="flex min-w-0 flex-1 items-baseline gap-2">
@@ -76,7 +76,7 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
                   </span>
                   <span className="text-sm text-muted-foreground tabular-nums sm:w-40 sm:text-right">{formatWhen(card.updated_at, program.timezone)}</span>
                 </span>
-                <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
               </Link>
             </li>
           ))}

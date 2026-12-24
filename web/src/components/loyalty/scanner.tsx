@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CameraIcon, ScanQrCodeIcon } from "lucide-react";
+import { CameraIcon, ScanQrCodeIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";

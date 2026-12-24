@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AudioLinesIcon, ImageIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { AudioLinesIcon, ImageIcon, PlusIcon, RefreshCwIcon } from "@/components/icons";
 
 import { listMedia } from "@/app/video/actions";
 import { Button } from "@/components/ui/button";
@@ -79,9 +79,9 @@ export function MediaPanel({
                   // eslint-disable-next-line @next/next/no-img-element -- a brand image through the web server
                   <img src={fileUrl(brandId, m.id)} alt="" className="size-full object-cover" />
                 ) : m.kind === "audio" ? (
-                  <AudioLinesIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                  <AudioLinesIcon aria-hidden="true" className="text-muted-foreground" />
                 ) : (
-                  <ImageIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                  <ImageIcon aria-hidden="true" className="text-muted-foreground" />
                 )}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">

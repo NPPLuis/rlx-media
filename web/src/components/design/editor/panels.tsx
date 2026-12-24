@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  AlignCenterHorizontalIcon,
-  AlignCenterVerticalIcon,
-  AlignEndHorizontalIcon,
-  AlignEndVerticalIcon,
-  AlignStartHorizontalIcon,
-  AlignStartVerticalIcon,
+  AlignMiddleIcon,
+  AlignCenterIcon,
+  AlignBottomIcon,
+  AlignRightIcon,
+  AlignTopIcon,
+  AlignLeftIcon,
   CircleIcon,
   EyeIcon,
   EyeOffIcon,
@@ -20,8 +20,8 @@ import {
   TextAlignStartIcon,
   TypeIcon,
   UnlockIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
 
 import { ColorPicker } from "@/components/forms/color-picker";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,7 @@ function IconToggle({
   onClick,
 }: {
   label: string;
-  icon: LucideIcon;
+  icon: Icon;
   pressed?: boolean;
   onClick: () => void;
 }) {
@@ -145,7 +145,7 @@ function IconToggle({
 
 // Tools ---------------------------------------------------------------------------
 
-export const typeIcons: Record<DesignNode["type"], LucideIcon> = {
+export const typeIcons: Record<DesignNode["type"], Icon> = {
   rect: SquareIcon,
   ellipse: CircleIcon,
   path: PenToolIcon,
@@ -226,7 +226,7 @@ export function LayersPanel({
               !node.visible && "opacity-60",
             )}
           >
-            <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+            <Icon aria-hidden="true" className="shrink-0" />
             {renaming === node.id ? (
               <Input
                 autoFocus
@@ -306,16 +306,16 @@ function align(scene: Scene, ids: string[], how: Align): Scene {
   });
 }
 
-const alignments: { how: Align; label: string; icon: LucideIcon }[] = [
-  { how: "left", label: "Align left", icon: AlignStartVerticalIcon },
-  { how: "hcenter", label: "Align centers horizontally", icon: AlignCenterVerticalIcon },
-  { how: "right", label: "Align right", icon: AlignEndVerticalIcon },
-  { how: "top", label: "Align top", icon: AlignStartHorizontalIcon },
-  { how: "vcenter", label: "Align centers vertically", icon: AlignCenterHorizontalIcon },
-  { how: "bottom", label: "Align bottom", icon: AlignEndHorizontalIcon },
+const alignments: { how: Align; label: string; icon: Icon }[] = [
+  { how: "left", label: "Align left", icon: AlignLeftIcon },
+  { how: "hcenter", label: "Align centers horizontally", icon: AlignCenterIcon },
+  { how: "right", label: "Align right", icon: AlignRightIcon },
+  { how: "top", label: "Align top", icon: AlignTopIcon },
+  { how: "vcenter", label: "Align centers vertically", icon: AlignMiddleIcon },
+  { how: "bottom", label: "Align bottom", icon: AlignBottomIcon },
 ];
 
-const textAligns: { value: TextAlign; label: string; icon: LucideIcon }[] = [
+const textAligns: { value: TextAlign; label: string; icon: Icon }[] = [
   { value: "left", label: "Align text left", icon: TextAlignStartIcon },
   { value: "center", label: "Center text", icon: TextAlignCenterIcon },
   { value: "right", label: "Align text right", icon: TextAlignEndIcon },

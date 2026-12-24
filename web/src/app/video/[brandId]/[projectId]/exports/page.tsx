@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "@/components/icons";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { Shell } from "@/components/dashboard/shell";
@@ -56,15 +56,15 @@ async function Exports({ params, searchParams }: Pick<PageProps<"/video/[brandId
             <BrandLogo brand={brand} size="xs" />
             <span className="truncate">{brand.name}</span>
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={`/video/${brand.id}`} className="text-muted-foreground transition-colors hover:text-foreground">
             Video
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={editor} className="min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground">
             {project.name}
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="font-medium">Exports</span>
         </nav>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

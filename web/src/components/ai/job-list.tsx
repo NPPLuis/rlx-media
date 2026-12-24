@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DownloadIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, TrashIcon } from "@/components/icons";
 
 import { deleteJob, saveJob } from "@/app/ai/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -212,7 +212,7 @@ function DeleteJob({ id, running }: { id: string; running: boolean }) {
       confirm={running ? "Cancel job" : "Delete job"}
       action={() => deleteJob(id)}
     >
-      <Trash2Icon />
+      <TrashIcon />
     </ConfirmButton>
   );
 }

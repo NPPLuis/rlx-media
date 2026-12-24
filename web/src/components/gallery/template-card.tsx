@@ -13,7 +13,7 @@ export function TemplateCard({ template }: { template: CardTemplate }) {
   return (
     <Link
       href={templatePath(template.id)}
-      className="group flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group flex flex-col gap-3 rounded-xl"
     >
       <TemplatePreview
         scene={template.scene}

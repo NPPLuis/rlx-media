@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@/components/icons";
 
 import { createBrand } from "@/app/dashboard/brands/actions";
 import { ShortDescriptionField } from "@/components/brands/short-description-field";

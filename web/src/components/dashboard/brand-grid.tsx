@@ -10,7 +10,7 @@ export function BrandGrid({ brands }: { brands: BrandSummary[] }) {
         <li key={brand.id}>
           <Link
             href={`/dashboard/brands/${brand.id}`}
-            className="group flex flex-col items-center gap-3 rounded-xl text-center outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="group flex flex-col items-center gap-3 rounded-xl text-center"
           >
             <BrandLogo brand={brand} size="lg" className="transition-opacity group-hover:opacity-80" />
             <span className="max-w-full truncate text-sm font-medium group-hover:underline group-hover:underline-offset-4">

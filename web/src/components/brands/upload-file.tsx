@@ -1,6 +1,6 @@
 "use client";
 
-import { UploadIcon } from "lucide-react";
+import { UploadIcon } from "@/components/icons";
 
 import { uploadResource } from "@/app/dashboard/brands/library-actions";
 import { Button } from "@/components/ui/button";

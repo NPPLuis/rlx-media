@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { QrCodeIcon } from "lucide-react";
+import { QrCodeIcon } from "@/components/icons";
 
 import { cardWords, type Card, type StampIcon } from "@/lib/loyalty/card";
 import { iconOn, readableOn } from "@/lib/loyalty/looks";

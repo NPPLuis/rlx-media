@@ -78,7 +78,7 @@ export function DesignPicker({
                     onPick(design);
                     onOpenChange(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center">
                     <span

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { PencilIcon } from "lucide-react";
+import { PencilIcon } from "@/components/icons";
 
 import { publishDesign, updateTemplateDetails } from "@/app/gallery/actions";
 import { FormDialog } from "@/components/brands/form-dialog";

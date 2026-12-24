@@ -10,19 +10,19 @@ import {
   HandIcon,
   ImageIcon,
   MinusIcon,
-  MousePointer2Icon,
+  PointerIcon,
   PenToolIcon,
   PlusIcon,
-  Redo2Icon,
+  RedoIcon,
   SlashIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
   SquareIcon,
   TypeIcon,
-  Undo2Icon,
+  UndoIcon,
   XIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
 
 import { listBrandImages, saveDesign, type BrandImage, type SaveResult } from "@/app/design/actions";
 import { AssistantPanel } from "@/components/ai/assistant-panel";
@@ -64,8 +64,8 @@ type Props = {
 
 type SaveState = { status: "saved" | "saving" | "unsaved" | "error"; message?: string; blocked?: boolean };
 
-const tools: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
-  { id: "select", label: "Select", key: "V", icon: MousePointer2Icon },
+const tools: { id: Tool; label: string; key: string; icon: Icon }[] = [
+  { id: "select", label: "Select", key: "V", icon: PointerIcon },
   { id: "hand", label: "Hand", key: "H", icon: HandIcon },
   { id: "rect", label: "Rectangle", key: "R", icon: SquareIcon },
   { id: "ellipse", label: "Ellipse", key: "O", icon: CircleIcon },
@@ -499,7 +499,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
           title="All designs"
           className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <ArrowLeftIcon className="size-4" />
+          <ArrowLeftIcon />
         </Link>
         <div className="flex min-w-0 items-center gap-2">
           <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
@@ -543,10 +543,10 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
                 <span className="hidden sm:inline">Assistant</span>
               </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
-                <Undo2Icon />
+                <UndoIcon />
               </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
-                <Redo2Icon />
+                <RedoIcon />
               </Button>
             </>
           )}

@@ -75,7 +75,7 @@ export function ImagePicker({
                 <button
                   type="button"
                   onClick={() => pick(image)}
-                  className="flex w-full flex-col gap-1.5 rounded-lg p-1 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full flex-col gap-1.5 rounded-lg p-1 text-left transition-colors hover:bg-muted"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- brand files come through our own route, not the image optimizer */}
                   <img

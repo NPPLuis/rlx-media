@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "@/components/icons";
 
 import { saveFonts, uploadFont, type FontsState } from "@/app/dashboard/brands/actions";
 import { useBrandFonts } from "@/components/fonts/use-brand-fonts";

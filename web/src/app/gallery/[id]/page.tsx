@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyIcon, HeartIcon } from "lucide-react";
+import { CopyIcon, HeartIcon } from "@/components/icons";
 
 import { unpublishTemplate } from "@/app/gallery/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -119,12 +119,12 @@ async function Content({ params }: Pick<PageProps<"/gallery/[id]">, "params">) {
           </dd>
           <dt className="text-muted-foreground">Likes</dt>
           <dd className="flex items-center gap-1.5 tabular-nums">
-            <HeartIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <HeartIcon aria-hidden="true" className="text-muted-foreground" />
             {template.likes_count.toLocaleString("en-GB")}
           </dd>
           <dt className="text-muted-foreground">Copies</dt>
           <dd className="flex items-center gap-1.5 tabular-nums">
-            <CopyIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <CopyIcon aria-hidden="true" className="text-muted-foreground" />
             {template.copies_count.toLocaleString("en-GB")}
           </dd>
           {template.tags.length > 0 && (

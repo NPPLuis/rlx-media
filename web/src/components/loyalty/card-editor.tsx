@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, PlusIcon, XIcon } from "lucide-react";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, PlusIcon, XIcon } from "@/components/icons";
 
 import type { SaveResult } from "@/app/loyalty/actions";
 import { PageSection } from "@/components/brands/page-section";
@@ -336,7 +336,7 @@ export function CardEditor({ brand, saved, version, savedPictures, design, custo
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStyle({ colors: look.colors })}
-                  className="flex w-24 flex-col gap-1.5 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-24 flex-col gap-1.5 rounded-lg text-left"
                 >
                   <span
                     aria-hidden="true"
@@ -486,7 +486,7 @@ export function CardEditor({ brand, saved, version, savedPictures, design, custo
                       title={label}
                       onClick={() => setStyle({ icon: name })}
                     >
-                      <Icon className="size-5" />
+                      <Icon />
                     </Button>
                   );
                 })}

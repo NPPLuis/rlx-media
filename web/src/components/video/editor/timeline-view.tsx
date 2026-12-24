@@ -247,7 +247,7 @@ const TimelineItem = memo(function TimelineItem({
         onPress(e, item.id, "move");
       }}
       className={cn(
-        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent",
         editable && "cursor-grab active:cursor-grabbing",
         editable && selected ? "touch-none" : "touch-pan-x touch-pan-y",
         selected && "ring-2 ring-foreground",

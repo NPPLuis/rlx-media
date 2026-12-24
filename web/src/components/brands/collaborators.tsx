@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { XIcon } from "@/components/icons";
 
 import { removeCollaborator } from "@/app/dashboard/brands/actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";

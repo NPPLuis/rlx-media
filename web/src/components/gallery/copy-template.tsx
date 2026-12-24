@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CopyIcon } from "lucide-react";
+import { CopyIcon } from "@/components/icons";
 
 import { copyTemplate } from "@/app/gallery/actions";
 import { FormDialog } from "@/components/brands/form-dialog";

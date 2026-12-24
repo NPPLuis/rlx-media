@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "@/components/icons";
 
 import { restoreProjectVersion } from "@/app/video/actions";
 import { BrandLogo } from "@/components/brands/brand-logo";
@@ -80,15 +80,15 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
             <BrandLogo brand={brand} size="xs" />
             <span className="truncate">{brand.name}</span>
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={`/video/${brand.id}`} className="text-muted-foreground transition-colors hover:text-foreground">
             Video
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={editor} className="min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground">
             {project.name}
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="font-medium">History</span>
         </nav>
         <div>

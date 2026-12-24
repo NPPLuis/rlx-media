@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { Trash2Icon } from "lucide-react";
+import { TrashIcon } from "@/components/icons";
 
 import { invitePhone, removePhone } from "@/app/loyalty/team-actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -73,7 +73,7 @@ async function TeamPhones({ params }: Pick<PageProps<"/loyalty/[brandId]/team">,
                   confirm="Remove phone"
                   action={removePhone.bind(null, brand.id, device.id)}
                 >
-                  <Trash2Icon />
+                  <TrashIcon />
                 </ConfirmButton>
               </div>
             </li>

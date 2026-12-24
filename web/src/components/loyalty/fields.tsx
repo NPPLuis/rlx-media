@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ImageIcon, TriangleAlertIcon, UploadIcon } from "lucide-react";
+import { ImageIcon, TriangleAlertIcon, UploadIcon } from "@/components/icons";
 
 import { imageUrl } from "@/components/design/editor/node-view";
 import { ImagePicker } from "@/components/design/editor/image-picker";
@@ -95,7 +95,7 @@ export function Slider({
         value={value}
         aria-valuetext={shown}
         onChange={(e) => onChange(e.target.valueAsNumber)}
-        className="h-6 w-full cursor-pointer rounded-md accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="h-6 w-full cursor-pointer rounded-md accent-primary"
       />
     </Field>
   );
@@ -135,7 +135,7 @@ export function ColorField({
         {check && !check.enough && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <span className="flex items-center gap-1.5">
-              <TriangleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
+              <TriangleAlertIcon aria-hidden="true" className="shrink-0" />
               Hard to see. The contrast is {check.ratio} to 1, and {least} is enough
             </span>
             {check.suggestion ? (
@@ -212,7 +212,7 @@ export function PictureField({
           {picture ? (
             <BlobImage blob={picture.png} className={kind === "background" ? "size-full object-cover" : cn("size-full object-contain", picture.cutout.length > 0 && "p-2")} />
           ) : (
-            <ImageIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+            <ImageIcon aria-hidden="true" className="text-muted-foreground" />
           )}
         </span>
         <div className="flex flex-wrap gap-2">

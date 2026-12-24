@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CheckIcon, CircleDashedIcon, HistoryIcon, PlusIcon, SendIcon, Trash2Icon, WrenchIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleDashedIcon, HistoryIcon, PlusIcon, SendIcon, TrashIcon, WrenchIcon, XIcon } from "@/components/icons";
 
 import {
   deleteConversation,
@@ -285,7 +285,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             confirm="Delete"
             action={remove}
           >
-            <Trash2Icon />
+            <TrashIcon />
           </ConfirmButton>
         )}
         <Button variant="ghost" size="icon-sm" aria-label="Close the assistant" title="Close" onClick={onClose}>
@@ -318,11 +318,11 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
               item.kind === "tool" ? (
                 <li key={item.id} className="flex items-center gap-2 text-xs text-muted-foreground">
                   {item.state === "done" ? (
-                    <CheckIcon className="size-3.5" aria-hidden="true" />
+                    <CheckIcon aria-hidden="true" />
                   ) : item.state === "failed" ? (
-                    <XIcon className="size-3.5 text-destructive" aria-hidden="true" />
+                    <XIcon className="text-destructive" aria-hidden="true" />
                   ) : (
-                    <CircleDashedIcon className="size-3.5" aria-hidden="true" />
+                    <CircleDashedIcon aria-hidden="true" />
                   )}
                   <span>
                     {item.label}

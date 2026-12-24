@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { ScalingIcon } from "lucide-react";
+import { ScalingIcon } from "@/components/icons";
 
 import { FormMessage, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";

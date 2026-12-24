@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "@/components/icons";
 
 import { createDesign } from "@/app/design/actions";
 import { FormMessage, TextField } from "@/components/forms/text-field";

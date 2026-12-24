@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "@/components/icons";
 
 import { GenerateForms, type SourceOption } from "@/components/ai/generate-forms";
 import { JobList } from "@/components/ai/job-list";
@@ -69,12 +69,12 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
           <Link href="/dashboard" className="text-muted-foreground transition-colors hover:text-foreground">
             Brands
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">
             <BrandLogo brand={brand} size="xs" />
             <span className="truncate">{brand.name}</span>
           </Link>
-          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="font-medium">Generate</span>
         </nav>
         <div>

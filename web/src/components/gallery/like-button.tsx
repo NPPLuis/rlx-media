@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { HeartIcon } from "lucide-react";
+import { HeartIcon } from "@/components/icons";
 
 import { setTemplateLike } from "@/app/gallery/actions";
 import { Button } from "@/components/ui/button";

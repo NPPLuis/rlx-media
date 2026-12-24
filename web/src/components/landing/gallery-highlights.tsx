@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "@/components/icons";
 
 import { TemplateGrid } from "@/components/gallery/template-card";
 import { buttonVariants } from "@/components/ui/button";
@@ -84,7 +84,7 @@ function Categories({ counts }: { counts: CategoryCount[] }) {
           <li key={category.value} className="border-b">
             <Link
               href={category.href}
-              className="flex items-center justify-between gap-4 rounded-md py-3 text-sm outline-none transition-colors hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex items-center justify-between gap-4 rounded-md py-3 text-sm transition-colors hover:text-muted-foreground"
             >
               <span className="font-medium">{category.label}</span>
               <span className="text-muted-foreground tabular-nums">{category.count.toLocaleString("en-GB")}</span>

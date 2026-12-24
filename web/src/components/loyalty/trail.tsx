@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "@/components/icons";
 
 import { BrandLogo } from "@/components/brands/brand-logo";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ const link = "text-muted-foreground transition-colors hover:text-foreground";
 export function Trail({ brand, page }: { brand: Brand; page?: string | { name: string; under: { name: string; href: string } } }) {
   const name = typeof page === "string" ? page : page?.name;
   const under = typeof page === "string" ? undefined : page?.under;
-  const separator = <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />;
+  const separator = <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />;
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <Link href="/dashboard" className={link}>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { Icon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** An icon button that stays pressed while its option is on. */
-export function Toggle({ label, icon: Icon, pressed, onClick }: { label: string; icon: LucideIcon; pressed: boolean; onClick: () => void }) {
+export function Toggle({ label, icon: Icon, pressed, onClick }: { label: string; icon: Icon; pressed: boolean; onClick: () => void }) {
   return (
     <Button
       type="button"

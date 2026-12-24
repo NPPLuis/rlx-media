@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Trash2Icon } from "lucide-react";
+import { TrashIcon } from "@/components/icons";
 
 import { UserFilters } from "@/components/admin/user-filters";
 import { UserRole } from "@/components/admin/user-role";
@@ -109,7 +109,7 @@ async function Users({ searchParams }: Pick<PageProps<"/dashboard/admin">, "sear
                         confirm="Delete account"
                         action={deleteUser.bind(null, user.id)}
                       >
-                        <Trash2Icon />
+                        <TrashIcon />
                       </ConfirmButton>
                     </>
                   )}

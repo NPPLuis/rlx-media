@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DownloadIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, TrashIcon } from "@/components/icons";
 
 import { deleteExport, saveExport } from "@/app/video/export-actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -166,7 +166,7 @@ function DeleteExport({ id, running }: { id: string; running: boolean }) {
       confirm={running ? "Cancel export" : "Delete export"}
       action={() => deleteExport(id)}
     >
-      <Trash2Icon />
+      <TrashIcon />
     </ConfirmButton>
   );
 }

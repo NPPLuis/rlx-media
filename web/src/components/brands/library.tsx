@@ -8,8 +8,8 @@ import {
   FileTextIcon,
   FileVideoIcon,
   FolderIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -53,7 +53,7 @@ async function readAll<T>(path: string, token: string): Promise<T[] | null> {
   return items;
 }
 
-const kindIcons: Record<Resource["kind"], LucideIcon> = {
+const kindIcons: Record<Resource["kind"], Icon> = {
   image: FileImageIcon,
   video: FileVideoIcon,
   audio: FileAudioIcon,
@@ -166,7 +166,7 @@ export async function Library({
               <TableRow key={folder.id}>
                 <TableCell className="w-full max-w-0">
                   <div className="flex items-center gap-3">
-                    <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    <FolderIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
                       <Link
                         href={libraryHref(brandId, { folder: folder.id, sort: query.sort })}
@@ -227,7 +227,7 @@ export async function Library({
                           className="h-9 w-16 shrink-0 rounded-sm bg-muted object-cover"
                         />
                       ) : (
-                        <Icon aria-label={kindNames[file.kind] ?? "File"} className="size-4 shrink-0 text-muted-foreground" />
+                        <Icon aria-label={kindNames[file.kind] ?? "File"} className="shrink-0 text-muted-foreground" />
                       )}
                       <div className="min-w-0">
                         <span className="block truncate font-medium">{file.name}</span>
@@ -329,7 +329,7 @@ function Breadcrumbs({ brandId, path, sort }: { brandId: string; path: Folder[];
           const last = i === crumbs.length - 1;
           return (
             <li key={crumb.id ?? "root"} className="flex min-w-0 items-center gap-1">
-              {i > 0 && <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
+              {i > 0 && <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />}
               {last ? (
                 <span aria-current="page" className="truncate font-medium">
                   {crumb.name}

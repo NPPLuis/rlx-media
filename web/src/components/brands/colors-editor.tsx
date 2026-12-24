@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "@/components/icons";
 
 import { saveColors, type ColorsState } from "@/app/dashboard/brands/actions";
 import { Button } from "@/components/ui/button";

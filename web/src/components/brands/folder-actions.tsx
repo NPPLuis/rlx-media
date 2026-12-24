@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontalIcon } from "lucide-react";
+import { MoreIcon } from "@/components/icons";
 
 import { deleteFolder, moveFolder, renameFolder } from "@/app/dashboard/brands/library-actions";
 import { TextField } from "@/components/forms/text-field";
@@ -29,7 +29,7 @@ export function FolderActions({ brandId, folder, targets }: { brandId: string; f
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`More for the folder ${folder.name}`} />}>
-          <MoreHorizontalIcon />
+          <MoreIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onClick={() => setOpen("rename")}>Rename</DropdownMenuItem>

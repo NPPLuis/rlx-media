@@ -1,11 +1,11 @@
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
-import { FileTextIcon, FilmIcon, FolderIcon, PenToolIcon, SettingsIcon, SparklesIcon, StampIcon, UsersIcon } from "lucide-react";
+import type { Icon } from "@/components/icons";
+import { FileTextIcon, FilmIcon, FolderIcon, PenToolIcon, SettingsIcon, SparklesIcon, StampIcon, UsersIcon } from "@/components/icons";
 
 import { apps } from "@/lib/apps";
 import { formatBytes, type Brand } from "@/lib/brands/api";
 
-type Item = { href: string; title: string; meta: string; icon: LucideIcon };
+type Item = { href: string; title: string; meta: string; icon: Icon };
 
 function plural(n: number, one: string, many: string) {
   return `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
@@ -22,7 +22,7 @@ function LinkGrid({ items, label }: { items: Item[]; label: string }) {
             className="flex h-full flex-col gap-3 rounded-xl p-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
           >
             <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
-              <item.icon aria-hidden="true" className="size-5 text-muted-foreground" />
+              <item.icon aria-hidden="true" className="text-muted-foreground" />
             </span>
             <span className="flex flex-col gap-1">
               <span className="font-medium">{item.title}</span>
@@ -67,7 +67,7 @@ export function SectionLinks({ brand, settings }: { brand: Brand; settings: bool
   return <LinkGrid items={items} label="Brand sections" />;
 }
 
-const appIcons: Record<string, LucideIcon> = { design: PenToolIcon, video: FilmIcon, ai: SparklesIcon, loyalty: StampIcon };
+const appIcons: Record<string, Icon> = { design: PenToolIcon, video: FilmIcon, ai: SparklesIcon, loyalty: StampIcon };
 
 export function AppLinks({ brandId }: { brandId: string }) {
   return (

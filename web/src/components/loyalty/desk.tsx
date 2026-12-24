@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GiftIcon, MinusIcon, PlusIcon, StampIcon, Undo2Icon } from "lucide-react";
+import { GiftIcon, MinusIcon, PlusIcon, StampIcon, UndoIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { UNDO_MS, mostStamps, problemTexts, undoing, untilAnswered, type DeskActions, type DeskAnswer, type DeskCard } from "@/lib/loyalty/desk";
@@ -214,7 +214,7 @@ export function Desk({ actions, open = null }: { actions: DeskActions; /** A car
         )}
         {done?.undo && (
           <Button type="button" variant="ghost" size="lg" className="h-12 w-full" disabled={busy} onClick={() => undo(done.undo!)}>
-            <Undo2Icon data-icon="inline-start" />
+            <UndoIcon data-icon="inline-start" />
             Undo
           </Button>
         )}

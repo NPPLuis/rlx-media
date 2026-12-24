@@ -39,7 +39,7 @@ export function WalletButtons({
     <div className="flex flex-col items-center gap-3">
       {/* eslint-disable @next/next/no-img-element -- small drawings with a size of their own */}
       {apple && (
-        <a href={apple.card} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <a href={apple.card} className="rounded-lg">
           <img src={apple.badge} alt={words.apple} height={50} className="h-[50px] w-auto" />
         </a>
       )}
@@ -49,7 +49,7 @@ export function WalletButtons({
           disabled={pending}
           aria-busy={pending}
           onClick={add}
-          className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="rounded-full"
         >
           <img src={`/wallet/google-${locale}.svg`} alt={words.google} height={55} className="h-[55px] w-auto" />
         </button>

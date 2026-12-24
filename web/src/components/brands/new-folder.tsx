@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlusIcon } from "lucide-react";
+import { FolderPlusIcon } from "@/components/icons";
 
 import { createFolder } from "@/app/dashboard/brands/library-actions";
 import { TextField } from "@/components/forms/text-field";

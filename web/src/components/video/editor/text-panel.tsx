@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BoldIcon, TextAlignCenterIcon, TextAlignEndIcon, TextAlignStartIcon, type LucideIcon } from "lucide-react";
+import { BoldIcon, TextAlignCenterIcon, TextAlignEndIcon, TextAlignStartIcon, type Icon } from "@/components/icons";
 
 import { ColorPicker } from "@/components/forms/color-picker";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ type Props = {
   onClose: () => void;
 };
 
-const aligns: { value: NonNullable<TextItem["align"]>; label: string; icon: LucideIcon }[] = [
+const aligns: { value: NonNullable<TextItem["align"]>; label: string; icon: Icon }[] = [
   { value: "left", label: "Align text left", icon: TextAlignStartIcon },
   { value: "center", label: "Center text", icon: TextAlignCenterIcon },
   { value: "right", label: "Align text right", icon: TextAlignEndIcon },
