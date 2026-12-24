@@ -4,9 +4,9 @@ import { familyKey, fontFamilies, fontFormat, fontKey, weightDescriptor, type Br
 import type { Scene } from "@/lib/design/scene";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const FONT_URL = "/fonts/Geist-Variable.woff2";
+export const FONT_URL = "/fonts/Geist-Variable.woff2";
 
-async function toDataUrl(url: string) {
+export async function toDataUrl(url: string) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url}`);
   const blob = await response.blob();
@@ -75,7 +75,7 @@ export async function buildSvg(content: SVGGElement, scene: Scene, brand: { bran
 }
 
 /** Draws the SVG onto a canvas at `scale` and returns a PNG. */
-export async function buildPng(svg: string, scene: Scene, scale: number) {
+export async function buildPng(svg: string, scene: Pick<Scene, "width" | "height">, scale: number) {
   const limit = 16384;
   const factor = Math.min(scale, limit / scene.width, limit / scene.height);
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
