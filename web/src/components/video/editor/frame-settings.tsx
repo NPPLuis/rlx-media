@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { CUSTOM, SizePicker } from "@/components/forms/size-picker";
 import { TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,10 +10,6 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { checkFrame, formatFor, frameRates, videoFormats, type Frame } from "@/lib/video/projects";
 
-const formatItems = [
-  ...videoFormats.map((f) => ({ value: f.id, label: `${f.name}, ${f.width} × ${f.height}` })),
-  { value: "custom", label: "Custom size" },
-];
 const fpsItems = frameRates.map((r) => ({ value: String(r), label: `${r} frames per second` }));
 
 /** A dialog that changes the project's frame size and frame rate. */
@@ -44,7 +41,7 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
 
   return (
     <Dialog open={open} onOpenChange={openChange}>
-      <DialogTrigger render={<Button variant="outline" size="xs" />}>Change</DialogTrigger>
+      <DialogTrigger render={<Button variant="ghost" size="xs" className="-mr-2 text-link" />}>Change</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} noValidate>
           <DialogHeader>
@@ -54,31 +51,18 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="py-6">
-            <Field>
-              <FieldLabel htmlFor="frame-format">Format</FieldLabel>
-              <Select
-                items={formatItems}
-                value={formatId}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setFormatId(value);
-                  const f = videoFormats.find((x) => x.id === value);
-                  if (f) setSize({ width: String(f.width), height: String(f.height) });
-                }}
-              >
-                <SelectTrigger id="frame-format" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {formatItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <SizePicker
+              label="Format"
+              sizes={videoFormats}
+              custom
+              value={formatId}
+              onChange={(id) => {
+                setFormatId(id);
+                const f = videoFormats.find((x) => x.id === id);
+                if (f) setSize({ width: String(f.width), height: String(f.height) });
+              }}
+            />
+            <div className={formatId === CUSTOM || fields.width || fields.height ? "grid grid-cols-2 gap-4" : "hidden"}>
               <TextField
                 name="width"
                 id="frame-width"
@@ -87,7 +71,7 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
                 value={size.width}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, width: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={fields.width}
               />
@@ -99,7 +83,7 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
                 value={size.height}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, height: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={fields.height}
               />

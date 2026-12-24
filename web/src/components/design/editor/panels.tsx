@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   AlignMiddleIcon,
   AlignCenterIcon,
@@ -23,11 +23,12 @@ import {
   type Icon,
 } from "@/components/icons";
 
+import { IconToggle } from "@/components/editor/icon-toggle";
+import { NumberField, quietBox, quietSelect } from "@/components/editor/number-field";
+import { PanelSection } from "@/components/editor/panel-section";
 import { ColorPicker } from "@/components/forms/color-picker";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import type { BrandColor } from "@/lib/brands/api";
 import { familyKey, fontFamilies, fontKey, type BrandFont } from "@/lib/brands/fonts";
 import { formatOf, formats } from "@/lib/design/formats";
@@ -45,103 +46,6 @@ import {
 import { cn } from "@/lib/utils";
 
 import { layoutText, updateNodes, type SceneHistory } from "./state";
-
-// Small building blocks ---------------------------------------------------------------
-
-function PanelSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 p-4">
-      <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-/** A number input that applies its value on Enter or when it loses focus. */
-function NumberField({
-  label,
-  value,
-  onCommit,
-  min,
-  max,
-  step = 1,
-  suffix,
-  disabled,
-}: {
-  label: string;
-  value: number;
-  onCommit: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  suffix?: string;
-  disabled?: boolean;
-}) {
-  const shown = String(round(value, 2));
-  const [draft, setDraft] = useState<string | null>(null);
-  const apply = () => {
-    if (draft === null) return;
-    const n = Number(draft);
-    setDraft(null);
-    if (!Number.isFinite(n)) return;
-    onCommit(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)));
-  };
-  return (
-    <label className="flex items-center gap-2 text-xs text-muted-foreground">
-      <span className="w-4 shrink-0">{label}</span>
-      <span className="relative flex-1">
-        <Input
-          type="number"
-          inputMode="decimal"
-          value={draft ?? shown}
-          step={step}
-          min={min}
-          max={max}
-          disabled={disabled}
-          aria-label={labelNames[label] ?? label}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={apply}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") apply();
-            if (e.key === "Escape") setDraft(null);
-            e.stopPropagation();
-          }}
-          className={cn("h-7 px-2 text-xs tabular-nums", suffix && "pr-6")}
-        />
-        {suffix && <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">{suffix}</span>}
-      </span>
-    </label>
-  );
-}
-
-const labelNames: Record<string, string> = { X: "X position", Y: "Y position", W: "Width", H: "Height", "↻": "Rotation" };
-
-function IconToggle({
-  label,
-  icon: Icon,
-  pressed,
-  onClick,
-}: {
-  label: string;
-  icon: Icon;
-  pressed?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(pressed && "bg-muted text-foreground")}
-    >
-      <Icon />
-    </Button>
-  );
-}
 
 // Tools ---------------------------------------------------------------------------
 
@@ -187,11 +91,11 @@ export function LayersPanel({
   };
 
   if (ordered.length === 0) {
-    return <p className="px-4 text-sm text-muted-foreground">Nothing on the artboard yet. Pick a tool on the left and draw</p>;
+    return <p className="px-4 pb-2 text-xs text-muted-foreground">Nothing on the artboard yet. Pick a tool and draw</p>;
   }
 
   return (
-    <ul className="flex flex-col px-2" aria-label="Layers, front first">
+    <ul className="flex flex-col gap-px px-2" aria-label="Layers, front first">
       {ordered.map((node) => {
         const Icon = typeIcons[node.type];
         const active = selection.includes(node.id);
@@ -220,20 +124,20 @@ export function LayersPanel({
               setOver(null);
             }}
             className={cn(
-              "group flex h-8 items-center gap-2 rounded-md pr-1 pl-2 text-sm",
-              active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-              over === node.id && dragged !== node.id && "ring-1 ring-primary",
+              "group flex h-8 items-center gap-2.5 rounded-md pr-0.5 pl-2 text-xs pointer-coarse:h-11 pointer-coarse:text-sm",
+              active ? "bg-primary/14 font-medium" : "hover:bg-muted",
+              over === node.id && dragged !== node.id && "inset-ring-2 inset-ring-primary",
               !node.visible && "opacity-60",
             )}
           >
-            <Icon aria-hidden="true" className="shrink-0" />
+            <Icon className={active ? "text-link" : "text-muted-foreground"} />
             {renaming === node.id ? (
               <Input
                 autoFocus
                 aria-label="Layer name"
                 defaultValue={node.name}
                 maxLength={60}
-                className="h-6 px-1 text-sm"
+                className="h-6 rounded-sm px-1.5 text-xs pointer-coarse:h-8"
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === "Enter") (e.target as HTMLInputElement).blur();
@@ -248,7 +152,7 @@ export function LayersPanel({
             ) : (
               <button
                 type="button"
-                className="min-w-0 flex-1 truncate text-left outline-none focus-visible:underline"
+                className="h-full min-w-0 flex-1 truncate rounded-sm text-left"
                 onClick={(e) =>
                   onSelect(
                     e.shiftKey
@@ -371,7 +275,7 @@ export function PropertiesPanel({
   if (readOnly) {
     return (
       <PanelSection title="Selection">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {selected.length === 1 ? selected[0].name : `${selected.length} layers`}. You can look but not change this design
         </p>
       </PanelSection>
@@ -384,95 +288,88 @@ export function PropertiesPanel({
   const strokable = selected.filter((n) => n.type === "rect" || n.type === "ellipse" || n.type === "path");
   const texts = selected.filter((n): n is TextNode => n.type === "text");
 
+  const rect = single?.type === "rect" ? single : null;
   return (
     <div className="flex flex-col">
       <PanelSection title={single ? single.name : `${selected.length} layers`}>
-        <div className="flex flex-wrap gap-0.5">
+        <div className="-mx-1.5 flex justify-between">
           {alignments.map((a) => (
             <IconToggle key={a.how} label={a.label} icon={a.icon} onClick={() => history.commit((s) => align(s, selection, a.how))} />
           ))}
         </div>
-      </PanelSection>
-      <Separator />
-      {single && (
-        <>
-          <PanelSection title="Position and size">
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField label="X" value={single.x} onCommit={(x) => change((n) => ({ ...n, x }))} />
-              <NumberField label="Y" value={single.y} onCommit={(y) => change((n) => ({ ...n, y }))} />
-              <NumberField label="W" value={single.width} min={1} onCommit={(width) => change((n) => ({ ...n, width }))} />
+        <div className="grid grid-cols-2 gap-2">
+          {single && (
+            <>
+              <NumberField label="X" name="X position" value={single.x} onCommit={(x) => change((n) => ({ ...n, x }))} />
+              <NumberField label="Y" name="Y position" value={single.y} onCommit={(y) => change((n) => ({ ...n, y }))} />
+              <NumberField label="W" name="Width" value={single.width} min={1} onCommit={(width) => change((n) => ({ ...n, width }))} />
               <NumberField
                 label="H"
+                name="Height"
                 value={single.height}
                 min={1}
                 disabled={single.type === "text"}
                 onCommit={(height) => change((n) => ({ ...n, height }))}
               />
-              <NumberField label="↻" value={single.rotation} suffix="°" onCommit={(r) => change((n) => ({ ...n, rotation: ((r % 360) + 360) % 360 }))} />
-            </div>
-          </PanelSection>
-          <Separator />
-        </>
-      )}
-      <PanelSection title="Opacity">
-        <NumberField
-          label=""
-          value={Math.round(first.opacity * 100)}
-          min={0}
-          max={100}
-          suffix="%"
-          onCommit={(v) => change((n) => ({ ...n, opacity: v / 100 }))}
-        />
-      </PanelSection>
-      {fillable.length > 0 && (
-        <>
-          <Separator />
-          <PanelSection title={texts.length === selected.length ? "Color" : "Fill"}>
-            <ColorPicker
-              label="Fill"
-              value={"fill" in fillable[0] ? fillable[0].fill : null}
-              colors={colors}
-              allowNone={texts.length !== selected.length}
-              onChange={(fill) => change((n) => ("fill" in n && (n.type !== "path" || n.closed) ? { ...n, fill } : n))}
+              <NumberField
+                label="Turn"
+                name="Rotation"
+                value={single.rotation}
+                suffix="°"
+                onCommit={(r) => change((n) => ({ ...n, rotation: ((r % 360) + 360) % 360 }))}
+              />
+            </>
+          )}
+          {rect && (
+            <NumberField
+              label="Corners"
+              name="Corner radius"
+              value={rect.radius}
+              min={0}
+              onCommit={(radius) => change((n) => (n.type === "rect" ? { ...n, radius } : n))}
             />
-          </PanelSection>
-        </>
+          )}
+          <NumberField
+            label="Opacity"
+            value={Math.round(first.opacity * 100)}
+            min={0}
+            max={100}
+            suffix="%"
+            onCommit={(v) => change((n) => ({ ...n, opacity: v / 100 }))}
+          />
+        </div>
+      </PanelSection>
+      {texts.length === selected.length && <TextProperties node={texts[0]} fonts={fonts} change={change} />}
+      {fillable.length > 0 && (
+        <PanelSection title={texts.length === selected.length ? "Color" : "Fill"}>
+          <ColorPicker
+            label="Fill"
+            value={"fill" in fillable[0] ? fillable[0].fill : null}
+            colors={colors}
+            allowNone={texts.length !== selected.length}
+            onChange={(fill) => change((n) => ("fill" in n && (n.type !== "path" || n.closed) ? { ...n, fill } : n))}
+          />
+        </PanelSection>
       )}
       {strokable.length > 0 && (
-        <>
-          <Separator />
-          <PanelSection title="Stroke">
-            <ColorPicker
-              label="Stroke"
-              value={"stroke" in strokable[0] ? strokable[0].stroke : null}
-              colors={colors}
-              allowNone
-              onChange={(stroke) => change((n) => ("stroke" in n ? { ...n, stroke } : n))}
-            />
-            <NumberField
-              label=""
-              value={"strokeWidth" in strokable[0] ? strokable[0].strokeWidth : 0}
-              min={0}
-              max={500}
-              suffix="px"
-              onCommit={(strokeWidth) => change((n) => ("strokeWidth" in n ? { ...n, strokeWidth } : n))}
-            />
-          </PanelSection>
-        </>
-      )}
-      {single?.type === "rect" && (
-        <>
-          <Separator />
-          <PanelSection title="Corner radius">
-            <NumberField label="" value={single.radius} min={0} suffix="px" onCommit={(radius) => change((n) => (n.type === "rect" ? { ...n, radius } : n))} />
-          </PanelSection>
-        </>
-      )}
-      {texts.length === selected.length && (
-        <>
-          <Separator />
-          <TextProperties node={texts[0]} fonts={fonts} change={change} />
-        </>
+        <PanelSection title="Stroke">
+          <ColorPicker
+            label="Stroke"
+            value={"stroke" in strokable[0] ? strokable[0].stroke : null}
+            colors={colors}
+            allowNone
+            onChange={(stroke) => change((n) => ("stroke" in n ? { ...n, stroke } : n))}
+          />
+          <NumberField
+            label="Width"
+            name="Stroke width"
+            value={"strokeWidth" in strokable[0] ? strokable[0].strokeWidth : 0}
+            min={0}
+            max={500}
+            suffix="px"
+            onCommit={(strokeWidth) => change((n) => ("strokeWidth" in n ? { ...n, strokeWidth } : n))}
+          />
+        </PanelSection>
       )}
     </div>
   );
@@ -507,7 +404,7 @@ function TextProperties({
   return (
     <PanelSection title="Text">
       <Select items={families} value={value} onValueChange={(v) => v && choose(v)}>
-        <SelectTrigger size="sm" aria-label="Font" className="w-full">
+        <SelectTrigger size="sm" aria-label="Font" className={quietSelect}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -520,7 +417,7 @@ function TextProperties({
       </Select>
       <div className="grid grid-cols-2 gap-2">
         <Select items={weights} value={String(node.fontWeight)} onValueChange={(v) => v && text((n) => ({ ...n, fontWeight: Number(v) as FontWeight }))}>
-          <SelectTrigger size="sm" aria-label="Weight" className="w-full">
+          <SelectTrigger size="sm" aria-label="Weight" className={quietSelect}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -531,17 +428,15 @@ function TextProperties({
             ))}
           </SelectContent>
         </Select>
-        <NumberField label="" value={node.fontSize} min={1} max={2000} suffix="px" onCommit={(fontSize) => text((n) => ({ ...n, fontSize }))} />
+        <NumberField label="Size" value={node.fontSize} min={1} max={2000} onCommit={(fontSize) => text((n) => ({ ...n, fontSize }))} />
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex gap-0.5">
+      <div className="grid grid-cols-2 items-center gap-2">
+        <div className="-ml-1.5 flex gap-0.5">
           {textAligns.map((a) => (
             <IconToggle key={a.value} label={a.label} icon={a.icon} pressed={node.align === a.value} onClick={() => text((n) => ({ ...n, align: a.value }))} />
           ))}
         </div>
-        <div className="w-24">
-          <NumberField label="" value={node.lineHeight} min={0.5} max={4} step={0.05} onCommit={(lineHeight) => text((n) => ({ ...n, lineHeight }))} />
-        </div>
+        <NumberField label="Lines" name="Line height" value={node.lineHeight} min={0.5} max={4} step={0.05} onCommit={(lineHeight) => text((n) => ({ ...n, lineHeight }))} />
       </div>
       <p className="text-xs text-muted-foreground">Double-click the text on the artboard to edit it</p>
     </PanelSection>
@@ -585,10 +480,9 @@ function ArtboardProperties({
             if (next && next !== name) onRename(next);
             else e.target.value = name;
           }}
-          className="h-8"
+          className={cn(quietBox, "px-2.5 inset-ring-0")}
         />
       </PanelSection>
-      <Separator />
       <PanelSection title="Artboard">
         <Select
           items={presetItems}
@@ -599,7 +493,7 @@ function ArtboardProperties({
             if (f) resize(f.width, f.height);
           }}
         >
-          <SelectTrigger size="sm" aria-label="Artboard format" className="w-full">
+          <SelectTrigger size="sm" aria-label="Artboard format" className={quietSelect}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -611,12 +505,11 @@ function ArtboardProperties({
           </SelectContent>
         </Select>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label="W" value={scene.width} min={1} max={10000} disabled={readOnly} onCommit={(w) => resize(Math.round(w), scene.height)} />
-          <NumberField label="H" value={scene.height} min={1} max={10000} disabled={readOnly} onCommit={(h) => resize(scene.width, Math.round(h))} />
+          <NumberField label="W" name="Width" value={scene.width} min={1} max={10000} disabled={readOnly} onCommit={(w) => resize(Math.round(w), scene.height)} />
+          <NumberField label="H" name="Height" value={scene.height} min={1} max={10000} disabled={readOnly} onCommit={(h) => resize(scene.width, Math.round(h))} />
         </div>
         {preset?.safeZone && !readOnly && <p className="text-xs text-muted-foreground">{preset.safeZone.note}</p>}
       </PanelSection>
-      <Separator />
       <PanelSection title="Background">
         {readOnly ? (
           <span className="flex items-center gap-2 font-mono text-xs uppercase">

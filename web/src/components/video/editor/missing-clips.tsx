@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelSection } from "@/components/editor/panel-section";
 import { Button } from "@/components/ui/button";
 import { formatTime, type Clip, type Track } from "@/lib/video/timeline";
 
@@ -17,38 +18,39 @@ export function MissingClips({
 }) {
   if (clips.length === 0) return null;
   return (
-    <section aria-labelledby="missing-heading" className="flex shrink-0 flex-col px-4 pt-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="missing-heading" className="text-xs font-medium text-destructive">
-          Missing files
-        </h2>
-        {!readOnly && (
-          <Button variant="ghost" size="xs" onClick={onRemoveAll}>
-            Remove {clips.length === 1 ? "the clip" : `all ${clips.length}`}
-          </Button>
-        )}
-      </div>
-      <p className="pt-1 text-xs text-muted-foreground">
-        {clips.length === 1
-          ? "A clip uses a file the brand no longer has. The preview leaves it out, and changes to the timeline are not saved until it is removed"
-          : `${clips.length} clips use files the brand no longer has. The preview leaves them out, and changes to the timeline are not saved until they are removed`}
-      </p>
-      <ul className="flex max-h-32 flex-col overflow-y-auto pt-1">
-        {clips.map(({ track, item }) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => onSelect(item)}
-              className="flex w-full items-center justify-between gap-2 rounded-md py-1.5 text-left text-sm transition-colors hover:text-foreground"
-            >
-              <span className="truncate">{track.name}</span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {formatTime(item.start, true)} to {formatTime(item.end, true)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="shrink-0 border-b">
+      <PanelSection
+        title="Missing files"
+        action={
+          !readOnly && (
+            <Button variant="ghost" size="xs" onClick={onRemoveAll} className="-my-1 -mr-2.5 text-destructive">
+              Remove {clips.length === 1 ? "the clip" : `all ${clips.length}`}
+            </Button>
+          )
+        }
+      >
+        <p className="text-xs text-pretty text-muted-foreground">
+          {clips.length === 1
+            ? "A clip uses a file the brand no longer has. The preview leaves it out, and changes to the timeline are not saved until it is removed"
+            : `${clips.length} clips use files the brand no longer has. The preview leaves them out, and changes to the timeline are not saved until they are removed`}
+        </p>
+        <ul className="-mx-2 flex max-h-32 flex-col overflow-y-auto">
+          {clips.map(({ track, item }) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(item)}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted pointer-coarse:min-h-11"
+              >
+                <span className="truncate">{track.name}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {formatTime(item.start, true)} to {formatTime(item.end, true)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PanelSection>
+    </div>
   );
 }

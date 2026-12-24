@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { BoldIcon, TextAlignCenterIcon, TextAlignEndIcon, TextAlignStartIcon, type Icon } from "@/components/icons";
 
+import { IconToggle } from "@/components/editor/icon-toggle";
+import { NumberField } from "@/components/editor/number-field";
+import { PanelSection } from "@/components/editor/panel-section";
 import { ColorPicker } from "@/components/forms/color-picker";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import type { BrandColor } from "@/lib/brands/api";
 import { MAX_TEXT, MAX_TEXT_SIZE, MIN_TEXT_SIZE, type TextChange, type TextItem } from "@/lib/video/timeline";
 
-import { NumberField, Toggle } from "./fields";
+import { BackToFiles, Fades } from "./fields";
 
 /** Typing previews the text and ends as one undo step when the field loses focus. */
 export type LiveEdit = { begin: () => void; preview: (change: TextChange) => void; end: () => void };
@@ -34,67 +35,34 @@ const aligns: { value: NonNullable<TextItem["align"]>; label: string; icon: Icon
 export function TextPanel({ item, colors, readOnly, onChange, live, onClose }: Props) {
   const length = item.end - item.start;
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex items-center justify-between gap-2 px-4 pt-3">
-        <h2 className="text-xs font-medium text-muted-foreground">Text</h2>
-        <Button variant="ghost" size="xs" onClick={onClose}>
-          Back to files
-        </Button>
-      </div>
-      {/* A disabled fieldset turns every control in it off for viewers. */}
-      <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4 p-4 pt-2">
+    // A disabled fieldset turns every control in it off for viewers.
+    <fieldset disabled={readOnly} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">
+      <PanelSection title="Text" action={<BackToFiles onClose={onClose} />}>
         <Words key={item.id} item={item} live={live} />
-
         <div className="grid grid-cols-2 gap-2">
           <NumberField label="Size" suffix="px" value={item.size} min={MIN_TEXT_SIZE} max={MAX_TEXT_SIZE} onCommit={(size) => onChange({ size })} />
-          <div className="flex items-end gap-0.5">
-            <Toggle label="Semibold" icon={BoldIcon} pressed={item.weight === 600} onClick={() => onChange({ weight: item.weight === 600 ? 400 : 600 })} />
+          <div className="-mr-1.5 flex items-center justify-between">
+            <IconToggle label="Semibold" icon={BoldIcon} pressed={item.weight === 600} onClick={() => onChange({ weight: item.weight === 600 ? 400 : 600 })} />
             {aligns.map((a) => (
-              <Toggle key={a.value} label={a.label} icon={a.icon} pressed={(item.align ?? "center") === a.value} onClick={() => onChange({ align: a.value })} />
+              <IconToggle key={a.value} label={a.label} icon={a.icon} pressed={(item.align ?? "center") === a.value} onClick={() => onChange({ align: a.value })} />
             ))}
           </div>
           <NumberField label="Across" suffix="%" value={item.x * 100} min={0} max={100} step={0.1} onCommit={(x) => onChange({ x: x / 100 })} />
           <NumberField label="Down" suffix="%" value={item.y * 100} min={0} max={100} step={0.1} onCommit={(y) => onChange({ y: y / 100 })} />
         </div>
-        <p className="text-xs text-muted-foreground">Drag the text in the preview to move it. The position is its centre.</p>
-
-        <Separator />
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-muted-foreground">Color</h3>
-          <ColorPicker label="Text" value={item.color} colors={colors} allowNone={false} onChange={(color) => color && onChange({ color })} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-muted-foreground">Background</h3>
-          <ColorPicker label="Background" value={item.background ?? null} colors={colors} allowNone onChange={(background) => onChange({ background })} />
-        </div>
-
-        <Separator />
-        <div className="grid grid-cols-2 gap-2">
-          <NumberField
-            label="Fade in"
-            suffix="s"
-            value={(item.fade_in ?? 0) / 1000}
-            min={0}
-            max={length / 1000}
-            step={0.1}
-            onCommit={(s) => onChange({ fade_in: s * 1000 })}
-          />
-          <NumberField
-            label="Fade out"
-            suffix="s"
-            value={(item.fade_out ?? 0) / 1000}
-            min={0}
-            max={(length - (item.fade_in ?? 0)) / 1000}
-            step={0.1}
-            onCommit={(s) => onChange({ fade_out: s * 1000 })}
-          />
-        </div>
-      </fieldset>
-    </div>
+        <p className="text-xs text-pretty text-muted-foreground">Drag the text in the preview to move it. The position is its center</p>
+        <Fades item={item} length={length} onChange={onChange} />
+      </PanelSection>
+      <PanelSection title="Color">
+        <ColorPicker label="Text" value={item.color} colors={colors} allowNone={false} onChange={(color) => color && onChange({ color })} />
+      </PanelSection>
+      <PanelSection title="Background">
+        <ColorPicker label="Background" value={item.background ?? null} colors={colors} allowNone onChange={(background) => onChange({ background })} />
+      </PanelSection>
+    </fieldset>
   );
 }
 
-/** The words, shown in the preview as they are typed. A blank text is not kept. */
 function Words({ item, live }: { item: TextItem; live: LiveEdit }) {
   const [draft, setDraft] = useState<string | null>(null);
   // The undo step starts with the first change rather than on focus, and
@@ -117,7 +85,7 @@ function Words({ item, live }: { item: TextItem; live: LiveEdit }) {
   const errorId = `text-${item.id}-error`;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`text-${item.id}`} className="text-xs text-muted-foreground">
+      <label htmlFor={`text-${item.id}`} className="sr-only">
         Words
       </label>
       <Textarea
@@ -140,7 +108,7 @@ function Words({ item, live }: { item: TextItem; live: LiveEdit }) {
           setDraft(null);
           finish();
         }}
-        className="max-h-40 resize-none"
+        className="max-h-40 min-h-16 resize-none rounded-md bg-muted px-2.5 inset-ring-0"
       />
       {blank && (
         <p id={errorId} className="text-xs text-destructive">

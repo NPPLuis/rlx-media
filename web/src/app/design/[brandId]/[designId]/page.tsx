@@ -2,13 +2,14 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { ClientEditor } from "@/components/design/editor/client-editor";
+import { EditorPlaceholder } from "@/components/editor/editor-placeholder";
 import { getBrand } from "@/lib/brands/data";
 import { designsRequest, type Design } from "@/lib/designs/api";
 import { galleryRequest } from "@/lib/gallery/api";
 
 export default function DesignEditorPage({ params }: PageProps<"/design/[brandId]/[designId]">) {
   return (
-    <Suspense fallback={<Placeholder />}>
+    <Suspense fallback={<EditorPlaceholder />}>
       <Editor params={params} />
     </Suspense>
   );
@@ -57,14 +58,5 @@ async function Editor({ params }: Pick<PageProps<"/design/[brandId]/[designId]">
         published={published}
       />
     </>
-  );
-}
-
-function Placeholder() {
-  return (
-    <div className="flex h-dvh flex-col" aria-hidden="true">
-      <div className="h-12 border-b" />
-      <div className="flex flex-1 bg-muted/30" />
-    </div>
   );
 }

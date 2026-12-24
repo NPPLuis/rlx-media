@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeftIcon,
   CombineIcon,
   HistoryIcon,
   KeyboardIcon,
@@ -25,12 +24,12 @@ import {
 import { listMedia, saveProject, type SaveResult } from "@/app/video/actions";
 import { startExport } from "@/app/video/export-actions";
 import { AssistantPanel } from "@/components/ai/assistant-panel";
-import { BrandLogo } from "@/components/brands/brand-logo";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { EditorBar } from "@/components/editor/editor-bar";
+import { quietBox } from "@/components/editor/number-field";
+import { useWholeWindow } from "@/components/editor/use-whole-window";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import type { ToolCall, ToolOutcome } from "@/lib/ai/assistant";
 import type { BrandColor } from "@/lib/brands/api";
 import type { Media } from "@/lib/video/api";
@@ -74,7 +73,7 @@ import { FrameSettings } from "./frame-settings";
 import { useHistory } from "./history";
 import { MediaPanel } from "./media-panel";
 import { MissingClips } from "./missing-clips";
-import { Preview, type TextMove } from "./preview";
+import { Preview, picturesOf, type TextMove } from "./preview";
 import { Shortcuts } from "./shortcuts";
 import { TextPanel, type LiveEdit } from "./text-panel";
 import { TimelineView, type Gesture } from "./timeline-view";
@@ -115,6 +114,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   const selectedItem = selectedId ? findItem(timeline, selectedId) : null;
   const selected = selectedItem ? selectedId : null;
   const names = useMemo(() => new Map((media ?? []).map((m) => [m.id, m.name])), [media]);
+  const pictures = useMemo(() => picturesOf(brand.id, media ?? []), [brand.id, media]);
   // Without the list, nothing can be called missing.
   const available = useMemo(() => {
     if (media) return new Set(media.map((m) => m.id));
@@ -494,6 +494,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
   // Exporting -----------------------------------------------------------------------
 
   const router = useRouter();
+  useWholeWindow();
   const [exporting, setExporting] = useState(false);
 
   // The export renders the saved version, so whatever is unsaved goes first.
@@ -595,124 +596,93 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
 
   // Layout ---------------------------------------------------------------------------
 
+  const labelled = "gap-2 max-sm:size-11 max-sm:px-0";
+
   return (
     // On a phone the page scrolls: the preview stays on top, the timeline comes
     // next and the panels last. From lg up everything fits the window.
-    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-        <Link
-          href={`/video/${brand.id}`}
-          aria-label="All videos"
-          title="All videos"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <ArrowLeftIcon />
-        </Link>
-        <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
-          <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
-          <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
-            /
-          </span>
-          <span className="truncate text-sm font-medium">{name.trim() || project.name}</span>
-        </div>
-        <span aria-live="polite" className={cn("hidden truncate text-xs sm:inline", save.status === "error" ? "text-destructive" : "text-muted-foreground")}>
-          {readOnly ? "View only" : saveText}
-        </span>
-        {save.blocked && (
-          <Button size="xs" variant="outline" onClick={() => window.location.reload()}>
-            Reload
+    <div className="flex min-h-dvh flex-col bg-card lg:h-dvh">
+      <EditorBar
+        back={{ href: `/video/${brand.id}`, label: "All videos" }}
+        name={name.trim() || project.name}
+        status={readOnly ? "View only" : saveText}
+        failed={save.status === "error"}
+        reload={save.blocked}
+      >
+        {!readOnly && (
+          <>
+            <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
+              <UndoIcon />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
+              <RedoIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label="Assistant"
+              title="Assistant"
+              aria-pressed={assistant}
+              onClick={() => {
+                setAssistantMounted(true);
+                setAssistant((open) => !open);
+              }}
+              className={cn("max-lg:w-9 max-lg:px-0 max-lg:pointer-coarse:w-11", assistant && "bg-secondary")}
+            >
+              <SparklesIcon />
+              <span className="hidden lg:inline">Assistant</span>
+            </Button>
+          </>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="History and exports" title="History and exports" disabled={leaving} />}>
+            <HistoryIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={() => void openHistory()}>Version history</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={exportsPath(brand.id, project.id)} />}>Exports</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {!readOnly && (
+          <Button
+            className="ml-1"
+            title="Save and render the video to an MP4 file"
+            disabled={total === 0 || exporting || save.blocked === true}
+            aria-busy={exporting}
+            onClick={() => void exportVideo()}
+          >
+            {exporting ? "Exporting" : "Export"}
           </Button>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {!readOnly && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Assistant"
-                title="Assistant"
-                aria-pressed={assistant}
-                onClick={() => {
-                  setAssistantMounted(true);
-                  setAssistant((open) => !open);
-                }}
-                className={cn(assistant && "bg-muted text-foreground")}
-              >
-                <SparklesIcon data-icon="inline-start" />
-                <span className="hidden sm:inline">Assistant</span>
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
-                <UndoIcon />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
-                <RedoIcon />
-              </Button>
-            </>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Version history"
-            title="Version history"
-            disabled={leaving}
-            onClick={() => void openHistory()}
-          >
-            <HistoryIcon data-icon="inline-start" />
-            <span className="hidden sm:inline">History</span>
-          </Button>
-          <Link href={exportsPath(brand.id, project.id)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            Exports
-          </Link>
-          {!readOnly && (
-            <Button
-              size="sm"
-              title="Save and render the video to an MP4 file"
-              disabled={total === 0 || exporting || save.blocked === true}
-              aria-busy={exporting}
-              onClick={() => void exportVideo()}
-            >
-              {exporting ? "Exporting" : "Export"}
-            </Button>
-          )}
-        </div>
-      </header>
-      {save.status === "error" && (
-        <p role="alert" className="border-b px-4 py-2 text-xs text-destructive sm:hidden">
-          {save.message}
-        </p>
-      )}
+      </EditorBar>
 
-      <div className="contents lg:order-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-row">
-        <div className="sticky top-0 z-30 order-1 h-[36dvh] min-h-40 shrink-0 bg-background lg:static lg:h-auto lg:min-w-0 lg:flex-1">
-          <div className="size-full bg-muted/30 p-4">
-            <Preview
-              brandId={brand.id}
-              timeline={timeline}
-              width={frameSize.width}
-              height={frameSize.height}
-              time={time}
-              playing={playing}
-              available={available}
-              selected={selected}
-              editable={!readOnly}
-              onSelect={setSelected}
-              onTextMove={moveText}
-            />
-          </div>
+      <div className="contents lg:order-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-3 lg:px-3">
+        <div className="sticky top-0 z-30 order-1 h-[36dvh] min-h-40 shrink-0 bg-card px-4 pb-4 lg:static lg:h-auto lg:min-w-0 lg:flex-1 lg:px-4 lg:pt-1 lg:pb-5">
+          <Preview
+            brandId={brand.id}
+            timeline={timeline}
+            width={frameSize.width}
+            height={frameSize.height}
+            time={time}
+            playing={playing}
+            available={available}
+            selected={selected}
+            editable={!readOnly}
+            onSelect={setSelected}
+            onTextMove={moveText}
+          />
         </div>
         <aside
           aria-label="Project and files"
           className={cn(
-            "order-3 flex flex-col border-t pb-4 lg:min-h-0 lg:w-80 lg:flex-none lg:border-t-0 lg:border-l lg:pb-0",
+            "panel order-3 mx-3 mb-3 flex flex-col overflow-hidden lg:mx-0 lg:mb-0 lg:min-h-0 lg:w-80 lg:flex-none",
             // Next to the assistant the preview would get too narrow; the panels come back on wide screens.
             assistant && "lg:hidden 2xl:flex",
           )}
         >
-          <div className="flex flex-col gap-2 px-4 pt-4">
-            <Label htmlFor="project-name" className="text-xs font-medium text-muted-foreground">
+          <div className="flex shrink-0 flex-col gap-1.5 border-b p-4">
+            <label htmlFor="project-name" className="sr-only">
               Name
-            </Label>
+            </label>
             <Input
               id="project-name"
               value={name}
@@ -720,15 +690,15 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
               readOnly={readOnly}
               aria-invalid={name.trim() === "" ? true : undefined}
               onChange={(e) => setName(e.target.value)}
+              className={cn(quietBox, "px-2.5 inset-ring-0")}
             />
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {frameSize.width} × {frameSize.height}, {frameSize.fps} frames per second
+            <div className="flex min-h-7 items-center justify-between gap-2">
+              <p className="pl-0.5 text-xs text-muted-foreground tabular-nums">
+                {frameSize.width} × {frameSize.height}, {frameSize.fps} fps
               </p>
               {!readOnly && <FrameSettings frame={frameSize} onApply={setFrame} />}
             </div>
           </div>
-          <Separator className="mt-4" />
           {selectedItem?.item.type === "text" ? (
             <TextPanel
               item={selectedItem.item}
@@ -762,7 +732,7 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
             hidden={!assistant}
             className={cn(
               // Over the editor on small screens, above the sticky preview; beside it from lg up.
-              "fixed inset-x-0 top-12 bottom-0 z-40 flex-col bg-background lg:static lg:z-auto lg:order-4 lg:w-80 lg:shrink-0 lg:border-l",
+              "fixed inset-x-0 top-14 bottom-0 z-40 flex-col overflow-hidden bg-popover lg:static lg:z-auto lg:order-4 lg:w-84 lg:shrink-0 lg:rounded-2xl lg:shadow-panel",
               assistant ? "flex" : "hidden",
             )}
           >
@@ -780,99 +750,105 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
         )}
       </div>
 
-      <section aria-label="Timeline" className="order-2 flex shrink-0 flex-col border-t lg:max-h-[45dvh]">
-        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={playing ? "Pause" : "Play"}
-            title={playing ? "Pause (space)" : "Play (space)"}
-            disabled={total === 0}
-            onClick={playing ? pause : play}
-          >
-            {playing ? <PauseIcon /> : <PlayIcon />}
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Back to the start" title="Back to the start (Home)" onClick={() => seek(0)}>
-            <SkipBackIcon />
-          </Button>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {formatTime(time, true)} / {formatTime(total, true)}
-          </span>
-          {!readOnly && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={selected ? "Cut the selected clip at the playhead" : "Cut at the playhead"}
-                title="Cut at the playhead (S)"
-                disabled={total === 0}
-                onClick={cut}
-              >
-                <ScissorsIcon />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Join with the next part of the same file"
-                title="Join (J)"
-                disabled={!selected || !joinPair(timeline, selected)}
-                onClick={join}
-              >
-                <CombineIcon />
-              </Button>
-              <Button variant="ghost" size="sm" title="Add a text at the playhead (T)" onClick={newText}>
-                <TypeIcon data-icon="inline-start" />
-                Text
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="sm" disabled={timeline.tracks.length >= 20} title="Add a track" />}
+      <section aria-label="Timeline" className="panel order-2 mx-3 mb-3 flex shrink-0 flex-col overflow-hidden lg:mt-3 lg:max-h-[44dvh]">
+        {/* What changes the timeline, what plays it, and how it is shown. */}
+        <div className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-y-1 border-b p-1.5 sm:grid-cols-[1fr_auto_1fr]">
+          <div className="order-2 flex min-w-0 items-center sm:order-1">
+            {!readOnly && (
+              <>
+                <Button variant="ghost" title="Add a text at the playhead (T)" aria-label="Text" onClick={newText} className={labelled}>
+                  <TypeIcon />
+                  <span className="hidden sm:inline">Text</span>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<Button variant="ghost" disabled={timeline.tracks.length >= 20} title="Add a track" aria-label="Track" className={labelled} />}
+                  >
+                    <PlusIcon />
+                    <span className="hidden sm:inline">Track</span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-44">
+                    <DropdownMenuItem onClick={() => newTrack("video")}>Video track</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => newTrack("audio")}>Audio track</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={selected ? "Cut the selected clip at the playhead" : "Cut at the playhead"}
+                  title="Cut at the playhead (S)"
+                  disabled={total === 0}
+                  onClick={cut}
                 >
-                  <PlusIcon data-icon="inline-start" />
-                  Track
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-40">
-                  <DropdownMenuItem onClick={() => newTrack("video")}>Video track</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => newTrack("audio")}>Audio track</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (-)" disabled={scale === ZOOM_LEVELS[0]} onClick={() => zoom(-1)}>
-            <ZoomOutIcon />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (+)" disabled={scale === ZOOM_LEVELS.at(-1)} onClick={() => zoom(1)}>
-            <ZoomInIcon />
-          </Button>
-          <Shortcuts readOnly={readOnly} trigger={<Button variant="ghost" size="icon-sm" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" />}>
-            <KeyboardIcon />
-          </Shortcuts>
-          {notice && (
-            <span role="alert" className="text-xs text-destructive">
-              {notice}
+                  <ScissorsIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Join with the next part of the same file"
+                  title="Join (J)"
+                  disabled={!selected || !joinPair(timeline, selected)}
+                  onClick={join}
+                >
+                  <CombineIcon />
+                </Button>
+                <Button variant="ghost" size="icon" aria-label="Delete the selected item" title="Delete (⌫)" disabled={!selectedItem} onClick={remove}>
+                  <TrashIcon />
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="order-1 col-span-2 flex items-center justify-center gap-1 sm:order-2 sm:col-span-1">
+            <Button variant="ghost" size="icon" aria-label="Back to the start" title="Back to the start (Home)" onClick={() => seek(0)}>
+              <SkipBackIcon />
+            </Button>
+            <Button
+              size="icon"
+              aria-label={playing ? "Pause" : "Play"}
+              title={playing ? "Pause (space)" : "Play (space)"}
+              disabled={total === 0}
+              onClick={playing ? pause : play}
+              className="rounded-full"
+            >
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </Button>
+            <span className="min-w-28 pl-2 text-xs tabular-nums">
+              {formatTime(time, true)} <span className="text-muted-foreground">/ {formatTime(total, true)}</span>
             </span>
-          )}
-          {selectedItem && (
-            <div className="ml-auto flex min-w-0 items-center gap-2">
-              <span className="truncate text-xs text-muted-foreground tabular-nums">
+          </div>
+
+          <div className="order-3 flex min-w-0 items-center justify-end">
+            {selectedItem && (
+              <span className="mr-2 hidden truncate text-xs text-muted-foreground tabular-nums lg:inline">
                 {selectedItem.item.type === "clip" ? (names.get(selectedItem.item.resource_id) ?? "Missing file") : selectedItem.item.text},{" "}
                 {formatTime(selectedItem.item.start, true)} to {formatTime(selectedItem.item.end, true)}
               </span>
-              {!readOnly && (
-                <Button variant="ghost" size="icon-sm" aria-label="Delete the selected item" title="Delete (⌫)" onClick={remove}>
-                  <TrashIcon />
-                </Button>
-              )}
-            </div>
-          )}
+            )}
+            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out (-)" disabled={scale === ZOOM_LEVELS[0]} onClick={() => zoom(-1)}>
+              <ZoomOutIcon />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in (+)" disabled={scale === ZOOM_LEVELS.at(-1)} onClick={() => zoom(1)}>
+              <ZoomInIcon />
+            </Button>
+            <Shortcuts readOnly={readOnly} trigger={<Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" className="max-sm:hidden" />}>
+              <KeyboardIcon />
+            </Shortcuts>
+          </div>
         </div>
-        <div className="min-h-0 overflow-y-auto border-t">
+        {notice && (
+          <p role="alert" className="shrink-0 border-b px-4 py-2 text-xs text-destructive">
+            {notice}
+          </p>
+        )}
+        <div className="min-h-0 overflow-y-auto">
           <TimelineView
             timeline={timeline}
             time={time}
             scale={scale}
             selected={selected}
             names={names}
+            pictures={pictures}
             available={available}
             editable={!readOnly}
             onSeek={seek}

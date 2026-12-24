@@ -51,7 +51,7 @@ export function TrackHeader({
   return (
     <>
       {/* A muted or hidden track shows that instead of its kind, to leave room for the name. */}
-      {!track.muted && !track.hidden && <Icon aria-hidden="true" className="shrink-0 text-muted-foreground" />}
+      {!track.muted && !track.hidden && <Icon className="text-muted-foreground max-sm:hidden" />}
       {track.hidden && <EyeOffIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />}
       {track.muted && <VolumeOffIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />}
       <span className="min-w-0 flex-1 truncate text-xs font-medium" title={`${kindNames[track.kind]}: ${track.name}`}>

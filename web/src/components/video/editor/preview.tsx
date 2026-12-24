@@ -14,11 +14,21 @@ import {
   type Timeline,
   type Track,
 } from "@/lib/video/timeline";
+import type { Media } from "@/lib/video/api";
 import { cn } from "@/lib/utils";
+import "@/components/design/editor/design.css";
 
 export const fileUrl = (brandId: string, resourceId: string) =>
   `/dashboard/brands/${encodeURIComponent(brandId)}/files/${encodeURIComponent(resourceId)}`;
 export const thumbnailUrl = (brandId: string, resourceId: string) => `${fileUrl(brandId, resourceId)}/thumbnail`;
+
+/** Where to find a picture of each file that has one: a frame of a video, or the image itself. */
+export const picturesOf = (brandId: string, media: Media[]): Map<string, string> =>
+  new Map(
+    media.flatMap((m): [string, string][] =>
+      m.kind === "video" && m.has_thumbnail ? [[m.id, thumbnailUrl(brandId, m.id)]] : m.kind === "image" ? [[m.id, fileUrl(brandId, m.id)]] : [],
+    ),
+  );
 
 // How far a playing element may drift from the clock before it is moved back, in seconds.
 const DRIFT = 0.25;
@@ -108,7 +118,7 @@ export function Preview({ brandId, timeline, width, height, time, playing, avail
     <div ref={box} className="flex size-full items-center justify-center">
       <div
         ref={frame}
-        className="relative overflow-hidden bg-black"
+        className="relative overflow-hidden rounded-sm bg-black shadow-art"
         style={{ width: width * scale, height: height * scale }}
         role="img"
         aria-label="Preview of the frame at the playhead"
@@ -282,6 +292,8 @@ function TextLayer({
         transform: "translate(-50%, -50%)",
         zIndex: z,
         opacity,
+        // The font of the exported file.
+        fontFamily: '"Geist Design", sans-serif',
         fontSize: item.size * scale,
         fontWeight: item.weight ?? 400,
         color: item.color,

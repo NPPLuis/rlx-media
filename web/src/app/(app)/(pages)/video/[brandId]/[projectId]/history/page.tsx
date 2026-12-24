@@ -102,7 +102,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
                   document={shown.document}
                   width={shown.width}
                   height={shown.height}
-                  files={media ? media.map((m): [string, string] => [m.id, m.name]) : null}
+                  files={media}
                 />
                 <div className="flex flex-col gap-1">
                   <h2 id="shown-version" className="text-lg font-semibold">

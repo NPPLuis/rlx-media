@@ -55,7 +55,7 @@ export function ColorPicker({
             }
             e.stopPropagation();
           }}
-          className="h-8 px-2.5 text-xs uppercase tabular-nums pointer-coarse:h-11"
+          className="h-8 rounded-md bg-muted px-2.5 text-xs uppercase tabular-nums inset-ring-0 pointer-coarse:h-11"
         />
         {allowNone && (
           <Button
@@ -71,7 +71,7 @@ export function ColorPicker({
         )}
       </div>
       {colors.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={`Brand colors for ${label.toLowerCase()}`}>
+        <ul className="-ml-1 flex flex-wrap gap-1" aria-label={`Brand colors for ${label.toLowerCase()}`}>
           {colors.map((c) => (
             <li key={`${c.name}-${c.hex}`}>
               <button
@@ -80,12 +80,10 @@ export function ColorPicker({
                 aria-label={`${c.name}, ${c.hex.toUpperCase()}`}
                 aria-pressed={value?.toLowerCase() === c.hex.toLowerCase()}
                 onClick={() => onChange(c.hex.toLowerCase())}
-                className={cn(
-                  "relative block size-7 rounded-full inset-ring inset-ring-border pointer-coarse:size-9",
-                  value?.toLowerCase() === c.hex.toLowerCase() && "ring-2 ring-primary ring-offset-2 ring-offset-card",
-                )}
-                style={{ backgroundColor: c.hex }}
-              />
+                className={cn("block size-8 rounded-full p-1 pointer-coarse:size-11", value?.toLowerCase() === c.hex.toLowerCase() && "inset-ring-2 inset-ring-primary")}
+              >
+                <span className="block size-full rounded-full inset-ring inset-ring-border" style={{ backgroundColor: c.hex }} />
+              </button>
             </li>
           ))}
         </ul>

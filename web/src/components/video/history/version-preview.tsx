@@ -4,8 +4,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
-import { Preview } from "@/components/video/editor/preview";
+import { Preview, picturesOf } from "@/components/video/editor/preview";
 import { TimelineView } from "@/components/video/editor/timeline-view";
+import type { Media } from "@/lib/video/api";
 import { fitZoom } from "@/lib/video/history";
 import { duration, formatTime, readTimeline } from "@/lib/video/timeline";
 
@@ -14,8 +15,8 @@ type Props = {
   document: Record<string, unknown>;
   width: number;
   height: number;
-  /** The brand's files by ID, with their names; clips using other files show as missing. Null when the list could not be read. */
-  files: [string, string][] | null;
+  /** The brand's files; clips using other files show as missing. Null when the list could not be read. */
+  files: Media[] | null;
 };
 
 // The timeline's track names take 7rem, or 9rem from the sm breakpoint on.
@@ -30,10 +31,11 @@ export function VersionPreview({ brandId, document, width, height, files }: Prop
   const timeline = useMemo(() => readTimeline(document), [document]);
   const total = duration(timeline);
   const [time, setTime] = useState(0);
-  const names = useMemo(() => new Map(files ?? []), [files]);
+  const names = useMemo(() => new Map((files ?? []).map((f) => [f.id, f.name])), [files]);
+  const pictures = useMemo(() => picturesOf(brandId, files ?? []), [brandId, files]);
   // Without the list, nothing can be called missing.
   const available = useMemo(() => {
-    if (files) return new Set(files.map(([id]) => id));
+    if (files) return new Set(files.map((f) => f.id));
     const ids = new Set<string>();
     for (const t of timeline.tracks) for (const i of t.items) if (i.type === "clip") ids.add(i.resource_id);
     return ids;
@@ -87,13 +89,14 @@ export function VersionPreview({ brandId, document, width, height, files }: Prop
           {formatTime(time, true)} of {formatTime(total, true)}
         </span>
       </div>
-      <div className="surface overflow-hidden">
+      <div className="surface overflow-hidden [--ground:var(--card)]">
         <TimelineView
           timeline={timeline}
           time={time}
           scale={scale}
           selected={null}
           names={names}
+          pictures={pictures}
           available={available}
           editable={false}
           onSeek={seek}

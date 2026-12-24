@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { TrackHeader, type TrackChange } from "./track-header";
 
 const HEADER = "w-(--header)";
+// The names of the tracks stand on the ground of what holds the timeline.
+const ground = "bg-(--ground,var(--popover))";
 // Room after the last item, so something can be added or moved past the end.
 const TAIL = 10000;
 // How far the pointer travels before a press on an item becomes a drag.
@@ -28,6 +30,8 @@ type Props = {
   scale: number;
   selected: string | null;
   names: Map<string, string>;
+  /** Where to find a picture of each file that has one. */
+  pictures: Map<string, string>;
   available: Set<string>;
   editable: boolean;
   onSeek: (time: number) => void;
@@ -37,7 +41,7 @@ type Props = {
 };
 
 /** The tracks and their items on a time ruler, with the playhead. */
-export function TimelineView({ timeline, time, scale, selected, names, available, editable, onSeek, onSelect, onGesture, onTrack }: Props) {
+export function TimelineView({ timeline, time, scale, selected, names, pictures, available, editable, onSeek, onSelect, onGesture, onTrack }: Props) {
   const end = timeline.tracks.reduce((m, t) => t.items.reduce((n, i) => Math.max(n, i.end), m), 0);
   const length = Math.max(end + Math.max(TAIL, (400 / scale) * 1000), 30000);
   const width = (length / 1000) * scale;
@@ -135,10 +139,10 @@ export function TimelineView({ timeline, time, scale, selected, names, available
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain [--header:7rem] sm:[--header:9rem]">
       <div className="relative" style={{ width: `calc(var(--header) + ${width}px)` }}>
         <div className="flex">
-          <div className={cn(HEADER, "sticky left-0 z-20 shrink-0 bg-background")} />
+          <div className={cn(HEADER, ground, "sticky left-0 z-20 shrink-0")} />
           <div
             ref={lane}
-            className="relative h-7 shrink-0 cursor-col-resize touch-none border-b select-none"
+            className="relative h-7 shrink-0 cursor-col-resize touch-none select-none pointer-coarse:h-9"
             style={{ width }}
             onPointerDown={(e) => {
               onSelect(null);
@@ -150,14 +154,14 @@ export function TimelineView({ timeline, time, scale, selected, names, available
         </div>
 
         {timeline.tracks.length === 0 && (
-          <p className="sticky left-0 px-4 py-6 text-sm text-muted-foreground">
+          <p className="sticky left-0 px-4 pt-3 pb-8 text-sm text-muted-foreground">
             Add a video, a sound or an image from the brand&apos;s files to start the timeline
           </p>
         )}
 
         {timeline.tracks.map((track) => (
-          <div key={track.id} className="flex border-b">
-            <div className={cn(HEADER, "sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r bg-background px-3")}>
+          <div key={track.id} className="flex border-t">
+            <div className={cn(HEADER, ground, "sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r px-3")}>
               <TrackHeader track={track} editable={editable} onChange={onTrack} />
             </div>
             <div
@@ -178,6 +182,7 @@ export function TimelineView({ timeline, time, scale, selected, names, available
                   item={item}
                   scale={scale}
                   label={label(item, names)}
+                  picture={item.type === "clip" ? pictures.get(item.resource_id) : undefined}
                   missing={item.type === "clip" && !available.has(item.resource_id)}
                   selected={item.id === selected}
                   editable={editable}
@@ -191,7 +196,7 @@ export function TimelineView({ timeline, time, scale, selected, names, available
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-foreground"
+          className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 -translate-x-px bg-primary before:absolute before:top-1 before:left-1/2 before:size-3 before:-translate-x-1/2 before:rounded-full before:bg-primary"
           style={{ left: `calc(var(--header) + ${(time / 1000) * scale}px)` }}
         />
       </div>
@@ -217,6 +222,7 @@ const TimelineItem = memo(function TimelineItem({
   item,
   scale,
   label,
+  picture,
   missing,
   selected,
   editable,
@@ -226,6 +232,8 @@ const TimelineItem = memo(function TimelineItem({
   item: Item;
   scale: number;
   label: string;
+  /** What the clip shows, repeated along it like a strip of film. */
+  picture?: string;
   missing: boolean;
   selected: boolean;
   editable: boolean;
@@ -247,51 +255,55 @@ const TimelineItem = memo(function TimelineItem({
         onPress(e, item.id, "move");
       }}
       className={cn(
-        "group/item absolute top-1.5 bottom-1.5 flex min-w-0 flex-col justify-center overflow-hidden rounded-md bg-muted px-2 text-left ring-1 ring-foreground/15 transition-colors outline-none select-none hover:bg-accent",
+        "group/item absolute inset-y-1 flex min-w-0 items-start overflow-hidden rounded-lg bg-secondary bg-repeat-x p-1 text-left select-none",
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:inset-ring after:inset-ring-border after:transition-shadow",
         editable && "cursor-grab active:cursor-grabbing",
         editable && selected ? "touch-none" : "touch-pan-x touch-pan-y",
-        selected && "ring-2 ring-foreground",
+        selected && "after:inset-ring-3 after:inset-ring-primary",
         missing && "text-destructive",
       )}
-      style={{ left, width }}
+      style={{ left, width, ...(picture && !missing && { backgroundImage: `url("${picture}")`, backgroundSize: "auto 100%" }) }}
     >
       {transition && (
-        // Marks how much of the clip its transition covers.
+        // Covers as much of the clip as its transition does.
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 border-r border-dashed border-foreground/40"
+          className="absolute inset-y-0 left-0 border-r border-dashed border-foreground/50 bg-background/50"
           style={{ width: Math.min(width, (transition.duration / 1000) * scale) }}
         />
       )}
-      <span className="truncate text-xs font-medium">{missing ? "Missing file" : label}</span>
-      <span className="truncate text-xs text-muted-foreground tabular-nums">{formatTime(item.end - item.start, true)}</span>
+      <span className={cn("relative flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm px-1.5 text-xs", picture && !missing && "bg-popover", selected && "ml-2.5")}>
+        <span className="truncate font-medium">{missing ? "Missing file" : label}</span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">{formatTime(item.end - item.start, true)}</span>
+      </span>
       {editable && width >= 24 && (
         <>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute inset-y-0 left-0 w-2 cursor-ew-resize pointer-coarse:w-4 bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
-              selected && "opacity-100",
-            )}
-            onPointerDown={(e) => {
-              if (e.pointerType !== "touch" || selected) onPress(e, item.id, "start");
-            }}
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute inset-y-0 right-0 w-2 cursor-ew-resize pointer-coarse:w-4 bg-foreground/40 opacity-0 transition-opacity group-hover/item:opacity-100",
-              selected && "opacity-100",
-            )}
-            onPointerDown={(e) => {
-              if (e.pointerType !== "touch" || selected) onPress(e, item.id, "end");
-            }}
-          />
+          <Handle side="start" selected={selected} onPress={(e) => onPress(e, item.id, "start")} />
+          <Handle side="end" selected={selected} onPress={(e) => onPress(e, item.id, "end")} />
         </>
       )}
     </button>
   );
 });
+
+/** Trims an item at one of its ends. */
+function Handle({ side, selected, onPress }: { side: "start" | "end"; selected: boolean; onPress: (event: ReactPointerEvent<HTMLElement>) => void }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute inset-y-0 z-10 flex w-2.5 cursor-ew-resize items-center justify-center bg-primary opacity-0 transition-opacity group-hover/item:opacity-100 pointer-coarse:w-4",
+        side === "start" ? "left-0" : "right-0",
+        selected && "opacity-100",
+      )}
+      onPointerDown={(e) => {
+        if (e.pointerType !== "touch" || selected) onPress(e);
+      }}
+    >
+      <span className="h-4 w-0.5 rounded-full bg-primary-foreground" />
+    </span>
+  );
+}
 
 function Ruler({ length, scale }: { length: number; scale: number }) {
   const step = rulerStep(scale) * 1000;

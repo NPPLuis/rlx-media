@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
-import { ClientVideoEditor, EditorPlaceholder } from "@/components/video/editor/client-editor";
+import { EditorPlaceholder } from "@/components/editor/editor-placeholder";
+import { ClientVideoEditor } from "@/components/video/editor/client-editor";
 import { getBrand } from "@/lib/brands/data";
 import { readMedia, videoRequest, type Project } from "@/lib/video/api";
 
 export default function VideoEditorPage({ params }: PageProps<"/video/[brandId]/[projectId]">) {
   return (
-    <Suspense fallback={<EditorPlaceholder />}>
+    <Suspense fallback={<EditorPlaceholder timeline />}>
       <Editor params={params} />
     </Suspense>
   );

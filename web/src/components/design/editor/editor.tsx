@@ -1,10 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeftIcon,
   CircleIcon,
   DownloadIcon,
   HandIcon,
@@ -26,7 +24,8 @@ import {
 
 import { listBrandImages, saveDesign, type BrandImage, type SaveResult } from "@/app/design/actions";
 import { AssistantPanel } from "@/components/ai/assistant-panel";
-import { BrandLogo } from "@/components/brands/brand-logo";
+import { EditorBar } from "@/components/editor/editor-bar";
+import { useWholeWindow } from "@/components/editor/use-whole-window";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -74,7 +73,8 @@ const tools: { id: Tool; label: string; key: string; icon: Icon }[] = [
   { id: "text", label: "Text", key: "T", icon: TypeIcon },
 ];
 
-const FIT_MARGIN = 48;
+/** What the tools at the bottom of the canvas take, which the artboard keeps clear of. */
+const TOOLS_ROOM = 64;
 const SAVE_DELAY = 800;
 
 /** Picks dark or light text for a background. */
@@ -104,6 +104,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   // Below the lg breakpoint the layers and properties sit in a sheet over the canvas instead of beside it.
   const [panels, setPanels] = useState(false);
   const router = useRouter();
+  useWholeWindow();
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
 
@@ -126,13 +127,12 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const fit = useCallback(() => {
     const element = stage.current;
     if (!element) return;
-    const { width, height } = element.getBoundingClientRect();
-    const zoom = Math.max(
-      MIN_ZOOM,
-      Math.min(4, (width - FIT_MARGIN * 2) / scene.width, (height - FIT_MARGIN * 2) / scene.height),
-    );
+    const { width, height: whole } = element.getBoundingClientRect();
+    const height = whole - (readOnly ? 0 : TOOLS_ROOM);
+    const margin = width < 640 ? 20 : 40;
+    const zoom = Math.max(MIN_ZOOM, Math.min(4, (width - margin * 2) / scene.width, (height - margin * 2) / scene.height));
     setViewport({ zoom, x: (width - scene.width * zoom) / 2, y: (height - scene.height * zoom) / 2 });
-  }, [scene.width, scene.height]);
+  }, [readOnly, scene.width, scene.height]);
 
   // Fit once on open and whenever the artboard changes size.
   useLayoutEffect(() => {
@@ -490,136 +490,54 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const saveText =
     save.status === "saved" ? "Saved" : save.status === "saving" ? "Saving" : save.status === "unsaved" ? "Unsaved changes" : save.message;
 
+  const properties = (
+    <PropertiesPanel
+      history={history}
+      selection={selection}
+      colors={brand.colors}
+      fonts={brand.fonts}
+      name={name}
+      onRename={setName}
+      readOnly={readOnly}
+    />
+  );
+  const layers = <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />;
+  const toolButton = "rounded-xl pointer-coarse:size-11";
+
   return (
-    <div className="flex h-dvh flex-col bg-background">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-        <Link
-          href={`/design/${brand.id}`}
-          aria-label="All designs"
-          title="All designs"
-          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <ArrowLeftIcon />
-        </Link>
-        <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo brand={brand} size="xs" className="hidden sm:flex" />
-          <span className="hidden truncate text-sm text-muted-foreground md:inline">{brand.name}</span>
-          <span className="hidden text-muted-foreground md:inline" aria-hidden="true">
-            /
-          </span>
-          <span className="truncate text-sm font-medium">{name}</span>
-        </div>
-        <span
-          aria-live="polite"
-          className={cn("hidden truncate text-xs sm:inline", save.status === "error" ? "text-destructive" : "text-muted-foreground")}
-        >
-          {readOnly ? "View only" : saveText}
-        </span>
-        {save.blocked && (
-          <Button size="xs" variant="outline" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        )}
-
-        <div className="ml-auto flex items-center gap-1">
-          {!readOnly && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Assistant"
-                title="Assistant"
-                aria-pressed={assistant}
-                onClick={() => {
-                  setAssistantMounted(true);
-                  setAssistant((open) => !open);
-                  setPanels(false);
-                  // The stage changes width with the panel; fit the artboard to it once laid out.
-                  requestAnimationFrame(() => fit());
-                }}
-                className={cn(assistant && "bg-muted text-foreground")}
-              >
-                <SparklesIcon data-icon="inline-start" />
-                <span className="hidden sm:inline">Assistant</span>
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
-                <UndoIcon />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
-                <RedoIcon />
-              </Button>
-            </>
-          )}
-          <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => step(-1)}>
-            <MinusIcon />
-          </Button>
-          <Button variant="ghost" size="sm" className="w-14 tabular-nums" aria-label="Fit the artboard to the window" title="Fit (⌘0)" onClick={fit}>
-            {Math.round(viewport.zoom * 100)}%
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => step(1)}>
-            <PlusIcon />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="sm" className="ml-1" disabled={exporting || leaving} aria-label={exportLabel} title={exportLabel} />}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              {/* On a phone the icon alone leaves room for the design's name. */}
-              <span className="hidden sm:inline">{exportLabel}</span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Download the artboard</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => runExport("png1")}>PNG</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => runExport("png2")}>PNG at 2x</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => runExport("svg")}>SVG</DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>History</DropdownMenuLabel>
-                <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("history")}>
-                  Version history
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              {!readOnly && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Gallery</DropdownMenuLabel>
-                    <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("publish")}>
-                      {published ? "Manage the template" : "Publish as a template"}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
+    <div className="flex h-dvh flex-col bg-card">
+      <EditorBar
+        back={{ href: `/design/${brand.id}`, label: "All designs" }}
+        name={name}
+        status={readOnly ? "View only" : saveText}
+        failed={save.status === "error"}
+        reload={save.blocked}
+      >
         {!readOnly && (
-          <nav aria-label="Tools" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2">
-            {tools.map((t) => (
-              <Button
-                key={t.id}
-                variant="ghost"
-                size="icon"
-                aria-label={`${t.label} (${t.key})`}
-                title={`${t.label} (${t.key})`}
-                aria-pressed={tool === t.id}
-                onClick={() => setTool(t.id)}
-                className={cn(tool === t.id && "bg-muted text-foreground")}
-              >
-                <t.icon />
-              </Button>
-            ))}
-            <span className="my-1 h-px w-6 bg-border" aria-hidden="true" />
-            <Button variant="ghost" size="icon" aria-label="Place an image (I)" title="Place an image (I)" onClick={() => setPicker(true)}>
-              <ImageIcon />
+          <>
+            <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.canUndo} onClick={history.undo}>
+              <UndoIcon />
             </Button>
-            <span className="my-1 h-px w-6 bg-border lg:hidden" aria-hidden="true" />
+            <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={history.redo}>
+              <RedoIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label="Assistant"
+              title="Assistant"
+              aria-pressed={assistant}
+              onClick={() => {
+                setAssistantMounted(true);
+                setAssistant((open) => !open);
+                setPanels(false);
+                // The stage changes width with the panel; fit the artboard to it once laid out.
+                requestAnimationFrame(() => fit());
+              }}
+              className={cn("max-lg:w-9 max-lg:px-0 max-lg:pointer-coarse:w-11", assistant && "bg-secondary")}
+            >
+              <SparklesIcon />
+              <span className="hidden lg:inline">Assistant</span>
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -631,75 +549,132 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
                 setPanels((open) => !open);
                 setAssistant(false);
               }}
-              className={cn("lg:hidden", panels && "bg-muted text-foreground")}
+              className={cn("lg:hidden", panels && "bg-secondary")}
             >
               <SlidersHorizontalIcon />
             </Button>
-          </nav>
+          </>
         )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                className="ml-1 max-sm:w-11 max-sm:px-0"
+                disabled={exporting || leaving}
+                aria-label={exportLabel}
+                title={exportLabel}
+              />
+            }
+          >
+            <DownloadIcon className="sm:hidden" />
+            {/* On a phone the icon alone leaves room for the design's name. */}
+            <span className="hidden sm:inline">{exportLabel}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Download the artboard</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => runExport("png1")}>PNG</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("png2")}>PNG at 2x</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runExport("svg")}>SVG</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("history")}>
+                Version history
+              </DropdownMenuItem>
+              {!readOnly && (
+                <DropdownMenuItem disabled={leaving} onClick={() => void leaveTo("publish")}>
+                  {published ? "Manage the template" : "Publish as a template"}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </EditorBar>
 
-        <aside aria-label="Layers" className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r lg:flex">
-          <h2 className="px-4 pt-4 pb-3 text-xs font-medium text-muted-foreground">Layers</h2>
-          <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />
-        </aside>
+      <div className="flex min-h-0 flex-1 gap-3 lg:px-3 lg:pb-3">
+        <div className="relative min-w-0 flex-1">
+          <div ref={stage} className="absolute inset-0 overflow-hidden">
+            <Canvas
+              history={history}
+              selection={selection}
+              onSelect={setSelection}
+              tool={tool}
+              onTool={setTool}
+              viewport={viewport}
+              onViewport={setViewport}
+              editingId={editingId}
+              onEdit={setEditingId}
+              defaults={defaults}
+              panning={space}
+              readOnly={readOnly}
+            />
+          </div>
 
-        <div ref={stage} className="min-w-0 flex-1 bg-muted/30">
-          <Canvas
-            history={history}
-            selection={selection}
-            onSelect={setSelection}
-            tool={tool}
-            onTool={setTool}
-            viewport={viewport}
-            onViewport={setViewport}
-            editingId={editingId}
-            onEdit={setEditingId}
-            defaults={defaults}
-            panning={space}
-            readOnly={readOnly}
-          />
+          {!readOnly && (
+            <nav
+              aria-label="Tools"
+              className="bar absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center rounded-2xl p-1 shadow-float sm:gap-0.5 lg:bottom-0"
+            >
+              {tools.map((t) => (
+                <Button
+                  key={t.id}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${t.label} (${t.key})`}
+                  title={`${t.label} (${t.key})`}
+                  aria-pressed={tool === t.id}
+                  onClick={() => setTool(t.id)}
+                  className={cn(toolButton, tool === t.id && "bg-primary text-primary-foreground hover:bg-primary-press")}
+                >
+                  <t.icon />
+                </Button>
+              ))}
+              <Button variant="ghost" size="icon" aria-label="Place an image (I)" title="Place an image (I)" onClick={() => setPicker(true)} className={toolButton}>
+                <ImageIcon />
+              </Button>
+            </nav>
+          )}
+
+          {/* Above the tools on narrow screens, next to them on wide ones. */}
+          <div className="bar absolute top-2 right-3 flex items-center rounded-2xl p-1 shadow-float lg:top-auto lg:right-0 lg:bottom-0">
+            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out (⌘−)" onClick={() => step(-1)} className={toolButton}>
+              <MinusIcon />
+            </Button>
+            <Button variant="ghost" className="w-13 rounded-xl px-0 text-xs tabular-nums" aria-label="Fit the artboard to the window" title="Fit (⌘0)" onClick={fit}>
+              {Math.round(viewport.zoom * 100)}%
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in (⌘+)" onClick={() => step(1)} className={toolButton}>
+              <PlusIcon />
+            </Button>
+          </div>
         </div>
 
-        <aside
-          aria-label="Properties"
-          className={cn("hidden w-64 shrink-0 overflow-y-auto border-l lg:block", assistant && "lg:hidden 2xl:block")}
-        >
-          <PropertiesPanel
-            history={history}
-            selection={selection}
-            colors={brand.colors}
-            fonts={brand.fonts}
-            name={name}
-            onRename={setName}
-            readOnly={readOnly}
-          />
-        </aside>
+        <div className={cn("hidden w-72 shrink-0 flex-col gap-3 lg:flex", assistant && "lg:hidden 2xl:flex")}>
+          <aside aria-label="Properties" className="panel min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+            {properties}
+          </aside>
+          <aside aria-label="Layers" className="panel flex max-h-[42%] min-h-36 shrink-0 flex-col overflow-hidden">
+            <h2 className="shrink-0 px-4 pt-3.5 pb-2 text-xs font-semibold">Layers</h2>
+            <div className="min-h-0 overflow-y-auto overscroll-contain pb-2 [scrollbar-width:thin]">{layers}</div>
+          </aside>
+        </div>
 
         {panels && !readOnly && (
           <aside
             id="design-panels"
             aria-label="Layers and properties"
-            className="fixed inset-x-0 bottom-0 z-20 max-h-[50dvh] overflow-y-auto border-t bg-background lg:hidden"
+            className="panel fixed inset-x-0 bottom-0 z-20 max-h-[55dvh] animate-in overflow-y-auto rounded-b-none pb-[env(safe-area-inset-bottom)] shadow-float duration-280 ease-smooth slide-in-from-bottom lg:hidden"
           >
-            <div className="flex items-center justify-between px-4 pt-3">
-              <h2 className="text-xs font-medium text-muted-foreground">Layers and properties</h2>
-              <Button variant="ghost" size="icon-sm" aria-label="Close layers and properties" title="Close" onClick={() => setPanels(false)}>
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-popover py-1 pr-1 pl-4">
+              <h2 className="text-sm font-semibold">Layers and properties</h2>
+              <Button variant="ghost" size="icon" aria-label="Close layers and properties" title="Close" onClick={() => setPanels(false)}>
                 <XIcon />
               </Button>
             </div>
-            <PropertiesPanel
-              history={history}
-              selection={selection}
-              colors={brand.colors}
-              fonts={brand.fonts}
-              name={name}
-              onRename={setName}
-              readOnly={readOnly}
-            />
-            <h2 className="px-4 pt-4 pb-3 text-xs font-medium text-muted-foreground">Layers</h2>
-            <div className="pb-4">
-              <LayersPanel history={history} selection={selection} onSelect={setSelection} readOnly={readOnly} />
-            </div>
+            {properties}
+            <h2 className="px-4 pt-4 pb-2 text-xs font-semibold">Layers</h2>
+            <div className="pb-4">{layers}</div>
           </aside>
         )}
 
@@ -709,7 +684,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
             data-assistant
             hidden={!assistant}
             className={cn(
-              "fixed inset-x-0 top-12 bottom-0 z-20 flex-col bg-background lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:border-l",
+              "fixed inset-x-0 top-14 bottom-0 z-20 flex-col overflow-hidden bg-popover lg:static lg:z-auto lg:w-84 lg:shrink-0 lg:rounded-2xl lg:shadow-panel",
               assistant ? "flex" : "hidden",
             )}
           >

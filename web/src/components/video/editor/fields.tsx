@@ -1,78 +1,48 @@
 "use client";
 
-import { useState } from "react";
-import type { Icon } from "@/components/icons";
-
+import { NumberField } from "@/components/editor/number-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
-/** An icon button that stays pressed while its option is on. */
-export function Toggle({ label, icon: Icon, pressed, onClick }: { label: string; icon: Icon; pressed: boolean; onClick: () => void }) {
+/** Closes the panel of a clip or a text, which stands in the place of the files. */
+export function BackToFiles({ onClose }: { onClose: () => void }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(pressed && "bg-muted text-foreground")}
-    >
-      <Icon />
+    <Button variant="ghost" size="xs" onClick={onClose} className="-my-1 -mr-2.5 text-link">
+      Back to files
     </Button>
   );
 }
 
-/** A number that is applied on Enter or when the field loses focus. */
-export function NumberField({
-  label,
-  value,
-  onCommit,
-  min,
-  max,
-  step = 1,
-  suffix,
+/** How long a text or a sound takes to come in and to go. */
+export function Fades({
+  item,
+  length,
+  onChange,
 }: {
-  label: string;
-  value: number;
-  onCommit: (value: number) => void;
-  min: number;
-  max: number;
-  step?: number;
-  suffix: string;
+  item: { fade_in?: number; fade_out?: number };
+  /** Of the item, in milliseconds. */
+  length: number;
+  onChange: (change: { fade_in: number } | { fade_out: number }) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = String(Math.round(value * 100) / 100);
-  const apply = () => {
-    if (draft === null) return;
-    const n = Number(draft);
-    setDraft(null);
-    if (draft.trim() === "" || !Number.isFinite(n)) return;
-    onCommit(Math.min(max, Math.max(min, n)));
-  };
   return (
-    <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-      {label}
-      <span className="relative">
-        <Input
-          type="number"
-          inputMode="decimal"
-          value={draft ?? shown}
-          step={step}
-          min={min}
-          max={max}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={apply}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") apply();
-            if (e.key === "Escape") setDraft(null);
-          }}
-          className="h-8 pr-7 tabular-nums"
-        />
-        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">{suffix}</span>
-      </span>
-    </label>
+    <div className="grid grid-cols-2 gap-2">
+      <NumberField
+        label="Fade in"
+        suffix="s"
+        value={(item.fade_in ?? 0) / 1000}
+        min={0}
+        max={length / 1000}
+        step={0.1}
+        onCommit={(s) => onChange({ fade_in: s * 1000 })}
+      />
+      <NumberField
+        label="Fade out"
+        suffix="s"
+        value={(item.fade_out ?? 0) / 1000}
+        min={0}
+        max={(length - (item.fade_in ?? 0)) / 1000}
+        step={0.1}
+        onCommit={(s) => onChange({ fade_out: s * 1000 })}
+      />
+    </div>
   );
 }
