@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -68,6 +69,57 @@ type updateBrandRequest struct {
 	ShortDescription *string          `json:"short_description" binding:"omitnil,max=280"`
 	Description      *json.RawMessage `json:"description" binding:"omitnil,jsonarray"`
 	Colors           *[]colorInput    `json:"colors" binding:"omitnil,max=12,dive"`
+	Fonts            *[]fontInput     `json:"fonts" binding:"omitnil,max=24,dive"`
+}
+
+type fontInput struct {
+	Name       string    `json:"name" binding:"required,notblank,max=60"`
+	Weight     *int      `json:"weight" binding:"required,oneof=0 100 200 300 400 500 600 700 800 900"`
+	ResourceID uuid.UUID `json:"resource_id" binding:"required"`
+}
+
+// fontConflicts reports fonts that repeat a family's weight or file, which
+// the editors could not tell apart. A variable font (weight 0) covers every
+// weight, so its family takes no other file.
+func fontConflicts(fonts []fontInput) map[string]string {
+	fields := map[string]string{}
+	type family struct {
+		weights  map[int]bool
+		variable bool
+	}
+	families := map[string]*family{}
+	files := map[uuid.UUID]bool{}
+	for i, f := range fonts {
+		key := strings.ToLower(strings.TrimSpace(f.Name))
+		fam := families[key]
+		if fam == nil {
+			fam = &family{weights: map[int]bool{}}
+			families[key] = fam
+		}
+		weight := *f.Weight
+		switch {
+		case files[f.ResourceID]:
+			fields[fmt.Sprintf("fonts[%d].resource_id", i)] = "is already used by another font"
+		case fam.variable || (weight == 0 && len(fam.weights) > 0):
+			fields[fmt.Sprintf("fonts[%d].weight", i)] = "a variable font is the only file of its family"
+		case fam.weights[weight]:
+			fields[fmt.Sprintf("fonts[%d].weight", i)] = "another file of this font has this weight"
+		}
+		files[f.ResourceID] = true
+		fam.weights[weight] = true
+		if weight == 0 {
+			fam.variable = true
+		}
+	}
+	return fields
+}
+
+func toFonts(in []fontInput) models.Fonts {
+	out := make(models.Fonts, len(in))
+	for i, f := range in {
+		out[i] = models.Font{Name: f.Name, Weight: *f.Weight, ResourceID: f.ResourceID}
+	}
+	return out
 }
 
 func toColors(in []colorInput) models.Colors {
@@ -157,7 +209,20 @@ func (h *Handler) updateBrand(c *gin.Context) {
 		colors := toColors(*req.Colors)
 		update.Colors = &colors
 	}
+	if req.Fonts != nil {
+		if fields := fontConflicts(*req.Fonts); len(fields) > 0 {
+			respondInvalid(c, fields)
+			return
+		}
+		fonts := toFonts(*req.Fonts)
+		update.Fonts = &fonts
+	}
 	brand, err := h.brands.Update(c.Request.Context(), caller(c), id, update)
+	var notAFont *services.FontFileError
+	if errors.As(err, &notAFont) {
+		respondInvalid(c, map[string]string{fmt.Sprintf("fonts[%d].resource_id", notAFont.Index): "must be a TTF, OTF, WOFF or WOFF2 file in the brand's files"})
+		return
+	}
 	if err != nil {
 		fail(c, err)
 		return

@@ -26,4 +26,15 @@ var (
 	ErrTooManyTags          = errors.New("a file can have at most 20 tags")
 	ErrUnreadableMedia      = errors.New("the video or audio file cannot be read")
 	ErrThumbnailNotFound    = errors.New("the file has no thumbnail")
+	ErrNotAFont             = errors.New("the file is not a font of this brand")
 )
+
+// FontFileError says which entry of a brand's fonts names a file that is not
+// a font of the brand. It wraps ErrNotAFont.
+type FontFileError struct {
+	Index int
+}
+
+func (e *FontFileError) Error() string { return ErrNotAFont.Error() }
+
+func (e *FontFileError) Unwrap() error { return ErrNotAFont }

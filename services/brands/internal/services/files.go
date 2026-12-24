@@ -109,6 +109,20 @@ func isoMediaType(head []byte) string {
 	return ""
 }
 
+// fontTypes are the font files a brand font may use: those browsers load
+// with @font-face. Collections and embedded OpenType are left out.
+var fontTypes = map[string]bool{
+	"font/ttf":   true,
+	"font/otf":   true,
+	"font/woff":  true,
+	"font/woff2": true,
+}
+
+// IsFontType reports whether a file of this content type can be a brand font.
+func IsFontType(contentType string) bool {
+	return fontTypes[contentType]
+}
+
 // logoTypes are the image types accepted as a logo.
 var logoTypes = map[string]bool{
 	"image/png":     true,

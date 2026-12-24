@@ -154,6 +154,17 @@ func (r *ResourceRepository) Find(ctx context.Context, brandID, id uuid.UUID) (*
 	return &resource, nil
 }
 
+// FindMany returns the resources of the brand among ids. Unknown IDs and
+// files of other brands are left out.
+func (r *ResourceRepository) FindMany(ctx context.Context, brandID uuid.UUID, ids []uuid.UUID) ([]models.Resource, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var resources []models.Resource
+	err := r.db.WithContext(ctx).Where("brand_id = ? AND id IN ?", brandID, ids).Find(&resources).Error
+	return resources, translate(err)
+}
+
 // FindRow returns a resource of the brand with the uploader's name.
 func (r *ResourceRepository) FindRow(ctx context.Context, brandID, id uuid.UUID) (*ResourceRow, error) {
 	var rows []ResourceRow
