@@ -9,11 +9,14 @@ import { UserFilters } from "@/components/admin/user-filters";
 import { UserRole } from "@/components/admin/user-role";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { PersonAvatar } from "@/components/profiles/person-avatar";
-import { buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { List, ListRow } from "@/components/ui/list";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authRequest, type Account } from "@/lib/auth/api";
-import { parseUserQuery, roleLabel, usersHref, usersPath, type UserQuery } from "@/lib/auth/admin";
+import { parseUserQuery, roleLabel, usersHref, usersPath } from "@/lib/auth/admin";
 import { profilePath } from "@/lib/auth/profiles";
 import { requireAccount } from "@/lib/auth/session";
 import { formatDate } from "@/lib/brands/api";
@@ -51,109 +54,82 @@ async function Users({ searchParams }: Pick<PageProps<"/dashboard/admin">, "sear
     throw new Error("The accounts could not be loaded");
   }
   const { data: users, meta } = result.data;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
   const filtered = query.q !== "" || query.role !== "";
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Users
-        <span className="ml-2 text-base font-normal text-muted-foreground tabular-nums">
-          {meta.total.toLocaleString("en-GB")}
-        </span>
-      </h1>
+      <PageHeader title="Users" count={meta.total} />
       {/* The key resets the search box when the URL changes, for example on back. */}
       <UserFilters key={`${query.q}|${query.role}|${query.sort}`} query={query} />
 
       {users.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">
-          {filtered ? "No accounts match this search" : "No accounts on this page"}
-        </p>
+        <Empty className="py-16">
+          <EmptyHeader>
+            <EmptyTitle>{filtered ? "No accounts match" : "No accounts on this page"}</EmptyTitle>
+            <EmptyDescription>{filtered ? "Try another name, email or role" : "Go back to the first page"}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ul aria-label="Accounts">
-          {users.map((user, i) => {
+        <List aria-label="Accounts">
+          {users.map((user) => {
             const self = user.id === account.id;
             return (
-              <li key={user.id}>
-                {i > 0 && <Separator />}
-                <div className="flex items-center gap-3 py-3">
-                  <PersonAvatar name={user.name} url={user.avatar_url} className="hidden sm:flex" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      <Link href={profilePath(user.id)} className="hover:underline">
-                        {user.name}
-                      </Link>
-                      {self && <span className="font-normal text-muted-foreground"> (you)</span>}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+              <ListRow
+                key={user.id}
+                picture={<PersonAvatar name={user.name} url={user.avatar_url} />}
+                title={
+                  <>
+                    <Link href={profilePath(user.id)} className="hover:underline">
+                      {user.name}
+                    </Link>
+                    {self && <span className="text-muted-foreground"> (you)</span>}
+                  </>
+                }
+                detail={
+                  <>
+                    <span className="block truncate">{user.email}</span>
+                    <span className="block truncate">
                       Joined {formatDate(user.created_at)}
                       {user.is_private && ", private"}
-                    </p>
-                  </div>
-                  {self ? (
-                    <>
-                      <span className="text-sm text-muted-foreground">{roleLabel(user.role)}</span>
-                      <span className="size-7 shrink-0" aria-hidden="true" />
-                    </>
-                  ) : (
-                    <>
-                      <UserRole userId={user.id} name={user.name} role={user.role} />
-                      <ConfirmButton
-                        variant="ghost"
-                        size="icon-sm"
-                        label={`Delete ${user.name}`}
-                        title={`Delete ${user.name}`}
-                        description={`${user.email} is deleted with their profile and follows, and removed from every brand they work on. Brands they own are deleted with their files and designs. This cannot be undone`}
-                        confirm="Delete account"
-                        action={deleteUser.bind(null, user.id)}
-                      >
-                        <TrashIcon />
-                      </ConfirmButton>
-                    </>
-                  )}
-                </div>
-              </li>
+                    </span>
+                  </>
+                }
+              >
+                {self ? (
+                  <span className="text-sm text-muted-foreground">{roleLabel(user.role)}</span>
+                ) : (
+                  <>
+                    <UserRole userId={user.id} name={user.name} role={user.role} />
+                    <ConfirmButton
+                      variant="ghost"
+                      size="icon-sm"
+                      label={`Delete ${user.name}`}
+                      title={`Delete ${user.name}`}
+                      description={`${user.email} is deleted with their profile and follows, and removed from every brand they work on. Brands they own are deleted with their files and designs. This cannot be undone`}
+                      confirm="Delete account"
+                      action={deleteUser.bind(null, user.id)}
+                    >
+                      <TrashIcon />
+                    </ConfirmButton>
+                  </>
+                )}
+              </ListRow>
             );
           })}
-        </ul>
+        </List>
       )}
 
-      {pages > 1 && <Pagination query={query} pages={pages} />}
+      <Pagination label="Account pages" page={query.page} pages={Math.ceil(meta.total / meta.per_page)} href={(page) => usersHref({ ...query, page })} />
     </div>
-  );
-}
-
-function Pagination({ query, pages }: { query: UserQuery; pages: number }) {
-  return (
-    <nav aria-label="Account pages" className="flex items-center justify-center gap-4 text-sm">
-      {query.page > 1 && (
-        <Link href={usersHref({ ...query, page: query.page - 1 })} className={buttonVariants({ variant: "outline" })}>
-          Previous
-        </Link>
-      )}
-      <span className="text-muted-foreground tabular-nums">
-        Page {query.page} of {pages}
-      </span>
-      {query.page < pages && (
-        <Link href={usersHref({ ...query, page: query.page + 1 })} className={buttonVariants({ variant: "outline" })}>
-          Next
-        </Link>
-      )}
-    </nav>
   );
 }
 
 function Placeholder() {
   return (
-    <div className="flex flex-col gap-8" aria-hidden="true">
-      <Skeleton className="h-8 w-32" />
-      <Skeleton className="h-8 w-full" />
-      <div className="flex flex-col gap-4">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-12 w-full" />
-        ))}
-      </div>
+    <div className="flex flex-col gap-8">
+      <HeaderPlaceholder />
+      <Skeleton className="h-9 w-full pointer-coarse:h-11" />
+      <ListPlaceholder picture rows={6} />
     </div>
   );
 }

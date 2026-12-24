@@ -1,14 +1,22 @@
 import { Suspense } from "react";
 
 import { Library } from "@/components/brands/library";
-import { PageSection } from "@/components/brands/page-section";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBrand } from "@/lib/brands/data";
 import { parseLibraryQuery } from "@/lib/brands/library";
 
 export default function BrandFilesPage({ params, searchParams }: PageProps<"/dashboard/brands/[id]/files">) {
   return (
-    <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-8">
+          <HeaderPlaceholder action />
+          <Skeleton aria-hidden="true" className="h-9 w-full pointer-coarse:h-11" />
+          <ListPlaceholder rows={6} />
+        </div>
+      }
+    >
       <Content params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -30,13 +38,5 @@ async function Content({ params, searchParams }: PageProps<"/dashboard/brands/[i
     sort: one(raw.sort),
     page: one(raw.page),
   });
-  return (
-    <PageSection
-      level={1}
-      title="Files"
-      description="Logos in other formats, fonts, photos, guidelines and anything else the brand needs, in folders and with tags"
-    >
-      <Library brandId={brand.id} token={token} editable={allowed.edit} query={query} />
-    </PageSection>
-  );
+  return <Library brandId={brand.id} token={token} editable={allowed.edit} query={query} />;
 }

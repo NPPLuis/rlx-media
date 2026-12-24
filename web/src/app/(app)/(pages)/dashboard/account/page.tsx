@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { AccountSettings } from "@/components/dashboard/account-settings";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/shell/page-header";
+import { ListPlaceholder } from "@/components/shell/placeholders";
 import { requireAccount } from "@/lib/auth/session";
 import { formatDate } from "@/lib/brands/api";
 
@@ -10,9 +11,16 @@ export const metadata: Metadata = { title: "Account settings" };
 
 export default function AccountPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Account settings</h1>
-      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="Account settings" />
+      <Suspense
+        fallback={
+          <div className="flex max-w-180 flex-col gap-11">
+            <ListPlaceholder title rows={3} />
+            <ListPlaceholder title rows={2} />
+          </div>
+        }
+      >
         <Settings />
       </Suspense>
     </div>

@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { FileAudioIcon, FileIcon, FileImageIcon, FileTextIcon, FileVideoIcon, type Icon } from "@/components/icons";
 import { placeIcons } from "@/components/shell/place-icons";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { List, ListRow } from "@/components/ui/list";
@@ -8,6 +7,8 @@ import { apps } from "@/lib/apps";
 import { roleNames, type BrandColor, type Collaborator, type Resource } from "@/lib/brands/api";
 import { initials } from "@/lib/initials";
 import { readableOn } from "@/lib/loyalty/looks";
+
+import { FilePicture } from "./file-picture";
 
 const GRAY: BrandColor = { name: "Gray", hex: "#8e8e93" };
 
@@ -39,34 +40,16 @@ export function AppLinks({ brandId, colors }: { brandId: string; colors: BrandCo
   );
 }
 
-const kindIcons: Record<Resource["kind"], Icon> = { image: FileImageIcon, video: FileVideoIcon, audio: FileAudioIcon, document: FileTextIcon, other: FileIcon };
-
-/** A picture this large is not worth loading for a glance. */
-const GLANCE_BYTES = 2 * 1024 * 1024;
-
 /** The newest files, as they look. */
 export function NewestFiles({ brandId, files }: { brandId: string; files: Resource[] }) {
-  const address = `/dashboard/brands/${brandId}/files`;
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
-      {files.map((file) => {
-        const picture = file.has_thumbnail ? `${address}/${file.id}/thumbnail` : file.kind === "image" && file.size_bytes <= GLANCE_BYTES ? `${address}/${file.id}` : null;
-        const KindIcon = kindIcons[file.kind] ?? FileIcon;
-        return (
-          <li key={file.id} className="flex min-w-0 flex-col gap-2">
-            <span className="surface relative flex aspect-4/3 items-center justify-center overflow-hidden after:absolute after:inset-0 after:rounded-2xl after:inset-ring after:inset-ring-border">
-              {picture ? (
-                // Already small, or a thumbnail from the brands service.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={picture} alt="" className="size-full object-cover" />
-              ) : (
-                <KindIcon className="size-8 text-muted-foreground" />
-              )}
-            </span>
-            <span className="truncate text-xs">{file.name}</span>
-          </li>
-        );
-      })}
+      {files.map((file) => (
+        <li key={file.id} className="flex min-w-0 flex-col gap-2">
+          <FilePicture brandId={brandId} file={file} className="aspect-4/3 rounded-2xl" iconClassName="size-8" />
+          <span className="truncate text-xs">{file.name}</span>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -80,14 +63,12 @@ export function PeopleList({ people }: { people: Collaborator[] }) {
         return (
           <ListRow
             key={user.id}
-            title={
-              <span className="flex min-w-0 items-center gap-3">
-                <Avatar>
-                  <AvatarFallback aria-hidden="true">{initials(name)}</AvatarFallback>
-                </Avatar>
-                <span className="truncate">{name}</span>
-              </span>
+            picture={
+              <Avatar>
+                <AvatarFallback aria-hidden="true">{initials(name)}</AvatarFallback>
+              </Avatar>
             }
+            title={name}
             value={roleNames[role]}
           />
         );

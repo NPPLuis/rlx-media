@@ -1,14 +1,22 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
-import { PageSection } from "@/components/brands/page-section";
 import { BrandSettings } from "@/components/brands/settings";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { getBrand } from "@/lib/brands/data";
 
 export default function BrandSettingsPage({ params }: PageProps<"/dashboard/brands/[id]/settings">) {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex max-w-180 flex-col gap-11">
+          <HeaderPlaceholder />
+          <ListPlaceholder title rows={2} />
+          <ListPlaceholder title rows={3} />
+        </div>
+      }
+    >
       <Content params={params} />
     </Suspense>
   );
@@ -21,8 +29,9 @@ async function Content({ params }: Pick<PageProps<"/dashboard/brands/[id]/settin
   // so an old link takes them to the brand rather than to "not available".
   if (!allowed.edit) redirect(`/dashboard/brands/${id}`);
   return (
-    <PageSection level={1} title="Settings">
+    <div className="flex flex-col gap-10">
+      <PageHeader title="Settings" />
       <BrandSettings brand={brand} manage={allowed.manage} />
-    </PageSection>
+    </div>
   );
 }

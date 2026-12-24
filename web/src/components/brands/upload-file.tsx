@@ -1,53 +1,56 @@
 "use client";
 
-import { UploadIcon } from "@/components/icons";
+import { useState, useTransition } from "react";
 
 import { uploadResource } from "@/app/dashboard/brands/library-actions";
+import { FileButton } from "@/components/forms/file-button";
+import { UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { MAX_RESOURCE_BYTES, formatBytes } from "@/lib/brands/api";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { FormDialog } from "./form-dialog";
+/** Uploads files into the folder being browsed, one after the other, and says which ones did not make it. */
+export function UploadFile({ brandId, folderId, label = "Upload" }: { brandId: string; folderId: string | null; label?: string }) {
+  const [problems, setProblems] = useState<string[]>([]);
+  const [step, setStep] = useState("");
+  const [pending, start] = useTransition();
 
-/** Uploads one file into the folder being browsed. */
-export function UploadFile({ brandId, folderId, folderName }: { brandId: string; folderId: string | null; folderName: string }) {
-  return (
-    <FormDialog
-      title="Upload a file"
-      description={`It goes into ${folderName}`}
-      submit="Upload"
-      pendingLabel="Uploading"
-      action={uploadResource.bind(null, brandId, folderId)}
-      trigger={<Button />}
-      triggerContent={
-        <>
-          <UploadIcon data-icon="inline-start" />
-          Upload
-        </>
+  const upload = (files: File[]) =>
+    start(async () => {
+      const failed: string[] = [];
+      for (const [i, file] of files.entries()) {
+        setStep(files.length > 1 ? `Uploading ${i + 1} of ${files.length}` : "Uploading");
+        const form = new FormData();
+        form.set("file", file);
+        const result = await uploadResource(brandId, folderId, {}, form).catch(() => ({ message: "it did not reach the server" }));
+        const problem = ("fields" in result ? result.fields?.file : undefined) ?? result.message;
+        if (problem) failed.push(`${file.name}: ${problem}`);
       }
-    >
-      {(state) => {
-        const error = state.fields?.file;
-        return (
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor="resource-file">File</FieldLabel>
-            <Input
-              id="resource-file"
-              name="file"
-              type="file"
-              required
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "resource-file-error" : "resource-file-hint"}
-            />
-            {error ? (
-              <FieldError id="resource-file-error">{error}</FieldError>
-            ) : (
-              <FieldDescription id="resource-file-hint">Any kind of file, up to {formatBytes(MAX_RESOURCE_BYTES)}</FieldDescription>
-            )}
-          </Field>
-        );
-      }}
-    </FormDialog>
+      setProblems(failed);
+    });
+
+  return (
+    <>
+      <FileButton multiple disabled={pending} aria-busy={pending} onFiles={upload}>
+        <UploadIcon data-icon="inline-start" />
+        {pending ? step : label}
+      </FileButton>
+      <Dialog open={problems.length > 0} onOpenChange={(open) => !open && setProblems([])}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{problems.length > 1 ? "Some files were not uploaded" : "The file was not uploaded"}</DialogTitle>
+            <DialogDescription render={<div className="flex flex-col gap-1.5" />}>
+              {problems.map((problem) => (
+                <span key={problem} className="break-words">
+                  {problem}
+                </span>
+              ))}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <DialogClose render={<Button />}>OK</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

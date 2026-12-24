@@ -29,7 +29,7 @@ export function UserRole({ userId, name, role }: { userId: string; name: string;
           });
         }}
       >
-        <SelectTrigger size="sm" aria-label={`Role of ${name}`} className="w-36">
+        <SelectTrigger plain size="sm" aria-label={`Role of ${name}`} className="data-[size=sm]:text-sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

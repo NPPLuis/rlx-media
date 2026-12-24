@@ -1,131 +1,147 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { deleteBrand, removeLogo, updateDetails, uploadLogo } from "@/app/dashboard/brands/actions";
-import { FormMessage, TextField } from "@/components/forms/text-field";
+import { FileButton } from "@/components/forms/file-button";
+import { FormActions, TextRow } from "@/components/forms/rows";
+import { FormMessage } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { MAX_LOGO_BYTES, formatBytes } from "@/lib/brands/api";
+import { FieldRow, List, ListGroup, ListItem, ListNote, ListRow, RowTextarea } from "@/components/ui/list";
+import { MAX_LOGO_BYTES, MAX_SHORT_DESCRIPTION, formatBytes } from "@/lib/brands/api";
 import type { FormState } from "@/lib/forms";
 
+import { BrandLogo } from "./brand-logo";
 import { ConfirmButton } from "./confirm-button";
-import { ShortDescriptionField } from "./short-description-field";
 
 const empty: FormState = {};
 
-function Row({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+type SettingsBrand = { id: string; name: string; short_description: string; has_logo: boolean; updated_at: string };
+
+export function BrandSettings({ brand, manage }: { brand: SettingsBrand; manage: boolean }) {
   return (
-    <div className="grid gap-4 py-6 sm:grid-cols-[220px_1fr] sm:gap-8">
-      <div>
-        <h3 className="text-sm font-medium">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      <div>{children}</div>
+    <div className="flex max-w-180 flex-col gap-11">
+      {/* Starts over with what is saved, also when someone else saved it. */}
+      <Details key={brand.updated_at} brand={brand} />
+      <Logo brand={brand} />
+      {manage && (
+        <ListGroup>
+          <List>
+            <ListItem>
+              <ConfirmButton
+                row
+                title={`Delete ${brand.name}`}
+                description="The brand, its description and all of its files are deleted for everyone. This cannot be undone"
+                confirm="Delete brand"
+                action={deleteBrand.bind(null, brand.id)}
+              >
+                Delete brand
+              </ConfirmButton>
+            </ListItem>
+          </List>
+          <ListNote>Removes the brand, its files and everyone&apos;s access to it</ListNote>
+        </ListGroup>
+      )}
     </div>
   );
 }
 
-export function BrandSettings({
-  brand,
-  manage,
-}: {
-  brand: { id: string; name: string; short_description: string; has_logo: boolean; updated_at: string };
-  manage: boolean;
-}) {
-  const [detailsState, saveDetails, saving] = useActionState(updateDetails.bind(null, brand.id), empty);
-  const [logoState, logo, uploading] = useActionState(uploadLogo.bind(null, brand.id), empty);
-  const logoForm = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (logoState.done) logoForm.current?.reset();
-  }, [logoState.done]);
-
-  const logoError = logoState.fields?.file ?? logoState.message;
+function Details({ brand }: { brand: SettingsBrand }) {
+  const [state, save, saving] = useActionState(updateDetails.bind(null, brand.id), empty);
+  const about = state.values?.short_description ?? brand.short_description;
+  const [length, setLength] = useState([...about].length);
+  const error = state.fields?.short_description;
   return (
-    <div>
-      <Row title="Details" description="The name and short description shown on the brand's overview">
-        <form action={saveDetails} noValidate className="flex flex-col gap-6" key={brand.updated_at}>
-          <FormMessage>{detailsState.message}</FormMessage>
-          <TextField
+    <ListGroup title="Details">
+      <form action={save} noValidate>
+        <FormMessage className="px-4 pb-3">{state.message}</FormMessage>
+        <List>
+          <TextRow
             name="name"
             label="Name"
             required
             maxLength={100}
-            defaultValue={detailsState.values?.name ?? brand.name}
-            error={detailsState.fields?.name}
+            autoComplete="off"
+            defaultValue={state.values?.name ?? brand.name}
+            error={state.fields?.name}
           />
-          <ShortDescriptionField
-            defaultValue={detailsState.values?.short_description ?? brand.short_description}
-            error={detailsState.fields?.short_description}
-          />
-          <div className="flex items-center gap-4">
-            <Button type="submit" variant="outline" disabled={saving} aria-busy={saving}>
-              Save details
-            </Button>
-            <span aria-live="polite" className="text-sm text-muted-foreground">
-              {detailsState.done ? "Saved" : ""}
+          <FieldRow label="Short description" htmlFor="short_description" error={error}>
+            <RowTextarea
+              id="short_description"
+              name="short_description"
+              maxLength={MAX_SHORT_DESCRIPTION}
+              defaultValue={about}
+              placeholder="Coffee roasted in small batches in Oslo"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "short_description-error" : "details-note"}
+              onChange={(e) => setLength([...e.target.value].length)}
+            />
+          </FieldRow>
+        </List>
+        <FormActions
+          done={state.done}
+          note={
+            <span id="details-note" className="tabular-nums">
+              Shown at the top of the brand&apos;s overview. The description has {length} of {MAX_SHORT_DESCRIPTION} characters
             </span>
-          </div>
-        </form>
-      </Row>
-      <Separator />
-      <Row title="Logo" description={`PNG, JPEG, WebP or SVG, up to ${formatBytes(MAX_LOGO_BYTES)}`}>
-        <form ref={logoForm} action={logo} noValidate className="flex flex-col gap-3">
-          <Field data-invalid={logoError ? true : undefined}>
-            <FieldLabel htmlFor="logo-file">{brand.has_logo ? "Replace the logo" : "Upload a logo"}</FieldLabel>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                id="logo-file"
-                name="file"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                required
-                aria-invalid={logoError ? true : undefined}
-                aria-describedby={logoError ? "logo-file-error" : undefined}
-              />
-              <Button type="submit" variant="outline" disabled={uploading} aria-busy={uploading}>
-                {uploading ? "Uploading" : "Upload"}
-              </Button>
-            </div>
-            {logoError ? (
-              <FieldError id="logo-file-error">{logoError}</FieldError>
-            ) : (
-              <FieldDescription>A square image looks best</FieldDescription>
-            )}
-          </Field>
-          {brand.has_logo && (
-            <div className="-ml-2.5">
-              <ConfirmButton
-                variant="ghost"
-                title="Remove the logo"
-                description="The brand will show its initials until you upload a new logo"
-                confirm="Remove logo"
-                action={removeLogo.bind(null, brand.id)}
-              >
-                Remove logo
-              </ConfirmButton>
-            </div>
-          )}
-        </form>
-      </Row>
-      {manage && (
-        <>
-          <Separator />
-          <Row title="Delete brand" description="Removes the brand, its files and everyone's access to it">
+          }
+        >
+          <Button type="submit" disabled={saving} aria-busy={saving}>
+            Save details
+          </Button>
+        </FormActions>
+      </form>
+    </ListGroup>
+  );
+}
+
+function Logo({ brand }: { brand: SettingsBrand }) {
+  const [state, send, uploading] = useActionState(uploadLogo.bind(null, brand.id), empty);
+  const error = state.fields?.file ?? state.message;
+  return (
+    <ListGroup title="Logo">
+      <List>
+        <ListRow
+          picture={<BrandLogo brand={brand} size="md" />}
+          pictureWidth={48}
+          title={brand.has_logo ? "The brand's logo" : "The brand's initials stand in for a logo"}
+          detail={`PNG, JPEG, WebP or SVG, up to ${formatBytes(MAX_LOGO_BYTES)}. A square picture looks best`}
+        />
+        <ListItem>
+          <FileButton
+            row
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            disabled={uploading}
+            aria-busy={uploading}
+            aria-describedby={error ? "logo-error" : undefined}
+            onFiles={([file]) => {
+              const form = new FormData();
+              form.set("file", file);
+              startTransition(() => send(form));
+            }}
+          >
+            {uploading ? "Uploading" : brand.has_logo ? "Replace the logo" : "Upload a logo"}
+          </FileButton>
+        </ListItem>
+        {brand.has_logo && (
+          <ListItem>
             <ConfirmButton
-              title={`Delete ${brand.name}`}
-              description="The brand, its description and all of its files are deleted for everyone. This cannot be undone"
-              confirm="Delete brand"
-              action={deleteBrand.bind(null, brand.id)}
+              row
+              title="Remove the logo"
+              description="The brand will show its initials until you upload a new logo"
+              confirm="Remove logo"
+              action={removeLogo.bind(null, brand.id)}
             >
-              Delete brand
+              Remove the logo
             </ConfirmButton>
-          </Row>
-        </>
+          </ListItem>
+        )}
+      </List>
+      {error && (
+        <p id="logo-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+          {error}
+        </p>
       )}
-    </div>
+    </ListGroup>
   );
 }

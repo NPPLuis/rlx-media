@@ -1,12 +1,13 @@
 import { Suspense } from "react";
-import Link from "next/link";
 
 import { StatList, type Stat } from "@/components/brands/stat-list";
-import { BrandGrid } from "@/components/dashboard/brand-grid";
+import { BrandGrid, brandGrid, brandTile } from "@/components/dashboard/brand-grid";
 import { BrandSelect } from "@/components/dashboard/brand-select";
 import { NewBrand } from "@/components/dashboard/new-brand";
-import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAccount } from "@/lib/auth/session";
 import { brandsRequest, formatBytes, type Brand, type BrandSummary, type Stats } from "@/lib/brands/api";
@@ -61,47 +62,26 @@ async function Overview({ searchParams }: Pick<PageProps<"/dashboard">, "searchP
     );
   }
 
-  const pages = Math.ceil(meta.total / meta.per_page);
   return (
     <div className="flex flex-col gap-16">
-      <section aria-labelledby="overview-title" className="flex flex-col gap-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 id="overview-title" className="text-2xl font-semibold tracking-tight">
-            Overview
-          </h1>
+      <section className="flex flex-col gap-10">
+        <PageHeader title="Brands" count={meta.total}>
+          <NewBrand />
+        </PageHeader>
+        <BrandGrid brands={brands} />
+        <Pagination label="Brand pages" page={page} pages={Math.ceil(meta.total / meta.per_page)} href={(n) => `/dashboard?page=${n}`} />
+      </section>
+
+      <section aria-labelledby="totals-title" className="flex flex-col gap-6">
+        <div className="flex min-h-9 items-center justify-between gap-4">
+          <h2 id="totals-title" className="text-xl font-semibold">
+            Totals
+          </h2>
           <BrandSelect brands={choices} selected={current?.id ?? "all"} />
         </div>
         <Suspense key={current?.id ?? "all"} fallback={<StatsPlaceholder />}>
           <Figures token={token} brandId={current?.id} />
         </Suspense>
-      </section>
-
-      <section aria-labelledby="brands-title" className="flex flex-col gap-8">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="brands-title" className="text-xl font-semibold tracking-tight">
-            Brands
-            <span className="ml-2 text-base font-normal text-muted-foreground tabular-nums">{meta.total}</span>
-          </h2>
-          <NewBrand />
-        </div>
-        <BrandGrid brands={brands} />
-        {pages > 1 && (
-          <nav aria-label="Brand pages" className="flex items-center justify-center gap-4 text-sm">
-            {page > 1 ? (
-              <Link href={`/dashboard?page=${page - 1}`} className={buttonVariants({ variant: "outline" })}>
-                Previous
-              </Link>
-            ) : null}
-            <span className="text-muted-foreground tabular-nums">
-              Page {page} of {pages}
-            </span>
-            {page < pages ? (
-              <Link href={`/dashboard?page=${page + 1}`} className={buttonVariants({ variant: "outline" })}>
-                Next
-              </Link>
-            ) : null}
-          </nav>
-        )}
       </section>
     </div>
   );
@@ -149,19 +129,9 @@ function StatsPlaceholder() {
 
 function Placeholder() {
   return (
-    <div className="flex flex-col gap-16" aria-hidden="true">
-      <div className="flex flex-col gap-8">
-        <Skeleton className="h-8 w-32" />
-        <StatsPlaceholder />
-      </div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col items-center gap-3">
-            <Skeleton className="size-24 rounded-xl" />
-            <Skeleton className="h-4 w-20" />
-          </div>
-        ))}
-      </div>
+    <div className="flex flex-col gap-10">
+      <HeaderPlaceholder action />
+      <TilesPlaceholder tiles={3} className={brandGrid} tile={brandTile} />
     </div>
   );
 }

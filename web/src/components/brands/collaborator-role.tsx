@@ -31,7 +31,7 @@ export function CollaboratorRole({ brandId, userId, name, role }: { brandId: str
           });
         }}
       >
-        <SelectTrigger size="sm" aria-label={`Role of ${name}`} className="w-28">
+        <SelectTrigger plain size="sm" aria-label={`Role of ${name}`} className="data-[size=sm]:text-sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

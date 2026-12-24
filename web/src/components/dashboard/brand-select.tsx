@@ -14,7 +14,7 @@ export function BrandSelect({ brands, selected }: { brands: { id: string; name: 
       value={selected}
       onValueChange={(value) => router.replace(value === "all" ? "/dashboard" : `/dashboard?brand=${value}`)}
     >
-      <SelectTrigger aria-label="Brand shown in the figures" className="w-full sm:w-56">
+      <SelectTrigger plain aria-label="Brand shown in the figures" className="-mr-2 max-w-56">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

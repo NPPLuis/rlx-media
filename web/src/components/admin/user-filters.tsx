@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/forms/search-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MAX_QUERY_LENGTH, isRole, isUserSort, roles, userSorts, usersHref, type UserQuery } from "@/lib/auth/admin";
 
@@ -20,34 +19,14 @@ export function UserFilters({ query }: { query: UserQuery }) {
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <form
-        role="search"
-        className="flex flex-1 gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = new FormData(event.currentTarget).get("q");
-          go({ q: typeof value === "string" ? value.trim().slice(0, MAX_QUERY_LENGTH) : "" });
-        }}
-      >
-        <Input
-          type="search"
-          name="q"
-          defaultValue={query.q}
-          maxLength={MAX_QUERY_LENGTH}
-          placeholder="Name or email"
-          aria-label="Search by name or email"
-        />
-        <Button type="submit" variant="outline">
-          Search
-        </Button>
-      </form>
-      <div className="grid grid-cols-2 gap-2 sm:flex">
+      <SearchField label="Search by name or email" placeholder="Name or email" value={query.q} maxLength={MAX_QUERY_LENGTH} onSearch={(q) => go({ q })} />
+      <div className="flex gap-1">
         <Select
           items={roleItems}
           value={query.role || "all"}
           onValueChange={(value) => go({ role: isRole(value) ? value : "" })}
         >
-          <SelectTrigger aria-label="Role" className="w-full sm:w-40">
+          <SelectTrigger plain aria-label="Role">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -65,7 +44,7 @@ export function UserFilters({ query }: { query: UserQuery }) {
             if (isUserSort(value)) go({ sort: value });
           }}
         >
-          <SelectTrigger aria-label="Sort" className="w-full sm:w-40">
+          <SelectTrigger plain aria-label="Sort">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

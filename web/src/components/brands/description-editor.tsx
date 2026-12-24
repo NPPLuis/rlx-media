@@ -85,7 +85,13 @@ export default function DescriptionEditor({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div>
+      {editable && (
+        // Stays in sight at the edge of a long text.
+        <p aria-live="polite" className="pointer-events-none sticky top-16 z-10 -mb-5 h-5 text-right text-xs text-muted-foreground lg:top-5">
+          <span className="bg-background empty:hidden">{statusText[status]}</span>
+        </p>
+      )}
       <div className="-mx-6 lg:-mx-[54px]">
         <BlockNoteView
           editor={editor}
@@ -109,11 +115,6 @@ export default function DescriptionEditor({
           }}
         />
       </div>
-      {editable && (
-        <p aria-live="polite" className="min-h-5 text-xs text-muted-foreground">
-          {statusText[status]}
-        </p>
-      )}
     </div>
   );
 }

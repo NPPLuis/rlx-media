@@ -1,18 +1,12 @@
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  ChevronRightIcon,
-  DownloadIcon,
-  FileAudioIcon,
-  FileIcon,
-  FileImageIcon,
-  FileTextIcon,
-  FileVideoIcon,
-  FolderIcon,
-  type Icon,
-} from "@/components/icons";
 
+import { ChevronRightIcon, DownloadIcon, FolderIcon } from "@/components/icons";
+import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { List, ListItem } from "@/components/ui/list";
+import { Pagination } from "@/components/ui/pagination";
 import { brandsRequest, formatBytes, formatDate, type Collaborator, type Resource } from "@/lib/brands/api";
 import {
   childFolders,
@@ -31,6 +25,7 @@ import {
 import type { Page } from "@/lib/http";
 
 import { FileActions } from "./file-actions";
+import { FilePicture } from "./file-picture";
 import { FolderActions } from "./folder-actions";
 import { LibraryFilters } from "./library-filters";
 import { NewFolder } from "./new-folder";
@@ -52,14 +47,6 @@ async function readAll<T>(path: string, token: string): Promise<T[] | null> {
   }
   return items;
 }
-
-const kindIcons: Record<Resource["kind"], Icon> = {
-  image: FileImageIcon,
-  video: FileVideoIcon,
-  audio: FileAudioIcon,
-  document: FileTextIcon,
-  other: FileIcon,
-};
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
 
@@ -97,255 +84,195 @@ export async function Library({
       authors={people.map((p) => ({ value: p.user.id, label: p.user.name || p.user.email }))}
     />
   );
+  const everything = libraryHref(brandId, { sort: query.sort });
   if (!files.ok || path === null) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
+        <PageHeader title="Files" />
         {filters}
-        <p className="text-sm text-muted-foreground">
-          This folder does not exist any more.{" "}
-          <Link href={libraryHref(brandId, { sort: query.sort })} className="text-foreground underline underline-offset-4">
-            Go to all files
-          </Link>
-        </p>
+        <Empty className="py-16">
+          <EmptyHeader>
+            <EmptyTitle>This folder does not exist any more</EmptyTitle>
+            <EmptyDescription>Someone deleted it. What was in it is not lost, since only empty folders can be deleted</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href={everything} className={buttonVariants({ variant: "outline" })}>
+              All files
+            </Link>
+          </EmptyContent>
+        </Empty>
       </div>
     );
   }
 
   const { data: rows, meta } = files.data;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
   const current = path.at(-1) ?? null;
+  const parent = path.at(-2);
   const subfolders = !filtered && query.page === 1 ? childFolders(folders, query.folder) : [];
   const fileTargets = editable ? moveTargets(folders) : [];
-  const here = current ? current.name : "the top of the library";
+  const nothing = subfolders.length === 0 && rows.length === 0;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title={current ? current.name : "Files"}
+        description={current ? undefined : "Logos in other formats, fonts, photos, guidelines and anything else the brand needs, in folders and with tags"}
+        back={current ? { href: libraryHref(brandId, { folder: parent?.id ?? null, sort: query.sort }), label: parent?.name ?? "Files" } : undefined}
+      >
+        {editable && !filtered && (
+          <>
+            <NewFolder brandId={brandId} parentId={query.folder} parentName={current ? current.name : "the top of the library"} />
+            <UploadFile brandId={brandId} folderId={query.folder} />
+          </>
+        )}
+      </PageHeader>
       {filters}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {filtered ? (
-          <p className="text-sm text-muted-foreground" role="status">
-            {plural(meta.total, "file", "files")} found across the library.{" "}
-            <Link
-              href={libraryHref(brandId, { sort: query.sort })}
-              className="text-foreground underline underline-offset-4"
-            >
-              Clear search and filters
-            </Link>
-          </p>
-        ) : (
-          <Breadcrumbs brandId={brandId} path={path} sort={query.sort} />
-        )}
-        {editable && !filtered && (
-          <div className="flex gap-2">
-            <UploadFile brandId={brandId} folderId={query.folder} folderName={here} />
-            <NewFolder brandId={brandId} parentId={query.folder} parentName={here} />
-          </div>
-        )}
-      </div>
-
-      {subfolders.length === 0 && rows.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">
-          {filtered ? "No files match" : current ? "This folder is empty" : "No files yet"}
+      {filtered && !nothing && (
+        <p className="-mb-4 text-sm text-muted-foreground" role="status">
+          {plural(meta.total, "file", "files")} found across the library.{" "}
+          <Link href={everything} className="text-link underline-offset-4 hover:underline">
+            Clear search and filters
+          </Link>
         </p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Size</TableHead>
-              <TableHead className="hidden md:table-cell">Added by</TableHead>
-              <TableHead className="hidden md:table-cell">Added</TableHead>
-              <TableHead className="w-0">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {subfolders.map((folder) => (
-              <TableRow key={folder.id}>
-                <TableCell className="w-full max-w-0">
-                  <div className="flex items-center gap-3">
-                    <FolderIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <Link
-                        href={libraryHref(brandId, { folder: folder.id, sort: query.sort })}
-                        className="block truncate font-medium hover:underline"
-                      >
-                        {folder.name}
-                      </Link>
-                      <span className="block truncate text-xs text-muted-foreground tabular-nums">
-                        {folder.folder_count + folder.resource_count === 0
-                          ? "Empty"
-                          : [
-                              folder.folder_count > 0 && plural(folder.folder_count, "folder", "folders"),
-                              folder.resource_count > 0 && plural(folder.resource_count, "file", "files"),
-                            ]
-                              .filter(Boolean)
-                              .join(", ")}
-                      </span>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell" />
-                <TableCell className="hidden md:table-cell" />
-                <TableCell className="hidden tabular-nums md:table-cell">{formatDate(folder.created_at)}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    {editable && (
-                      <FolderActions
-                        brandId={brandId}
-                        folder={{
-                          id: folder.id,
-                          name: folder.name,
-                          parent_id: folder.parent_id,
-                          empty: folder.folder_count + folder.resource_count === 0,
-                        }}
-                        targets={moveTargets(folders, folder.id)}
-                      />
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-            {rows.map((file) => {
-              const Icon = kindIcons[file.kind] ?? FileIcon;
-              const details = mediaDetails(file);
-              return (
-                <TableRow key={file.id}>
-                  <TableCell className="w-full max-w-0">
-                    <div className="flex items-center gap-3">
-                      {file.has_thumbnail ? (
-                        // A small JPEG from the brands service; next/image would only re-encode it.
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={`/dashboard/brands/${brandId}/files/${file.id}/thumbnail`}
-                          alt={kindNames[file.kind] ?? "File"}
-                          width={64}
-                          height={36}
-                          loading="lazy"
-                          className="h-9 w-16 shrink-0 rounded-sm bg-muted object-cover"
-                        />
-                      ) : (
-                        <Icon aria-label={kindNames[file.kind] ?? "File"} className="shrink-0 text-muted-foreground" />
-                      )}
-                      <div className="min-w-0">
-                        <span className="block truncate font-medium">{file.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          <span className="tabular-nums sm:hidden">{formatBytes(file.size_bytes)}</span>
-                          {details.length > 0 && (
-                            <span className="tabular-nums">
-                              <span className="sm:hidden">, </span>
-                              {details.join(", ")}
-                            </span>
-                          )}
-                          {filtered && (
-                            <>
-                              <span className={details.length > 0 ? undefined : "sm:hidden"}>, </span>
-                              <Link
-                                href={libraryHref(brandId, { folder: file.folder_id, sort: query.sort })}
-                                className="hover:text-foreground hover:underline"
-                              >
-                                {folderLabel(folders, file.folder_id)}
-                              </Link>
-                            </>
-                          )}
-                        </span>
-                        {file.tags.length > 0 && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            <span className="sr-only">Tags: </span>
-                            {file.tags.map((tag, i) => (
-                              <span key={tag}>
-                                {i > 0 && ", "}
-                                <Link
-                                  href={libraryHref(brandId, { tag, sort: query.sort })}
-                                  className="hover:text-foreground hover:underline"
-                                >
-                                  {tag}
-                                </Link>
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{formatBytes(file.size_bytes)}</TableCell>
-                  <TableCell className="hidden md:table-cell">{file.uploaded_by.name || "Unknown"}</TableCell>
-                  <TableCell className="hidden tabular-nums md:table-cell">{formatDate(file.created_at)}</TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <a
-                        href={`/dashboard/brands/${brandId}/files/${file.id}`}
-                        download
-                        aria-label={`Download ${file.name}`}
-                        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                      >
-                        <DownloadIcon />
-                      </a>
-                      {editable && (
-                        <FileActions
-                          brandId={brandId}
-                          file={{ id: file.id, name: file.name, folder_id: file.folder_id, tags: file.tags }}
-                          targets={fileTargets}
-                        />
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
       )}
 
-      {pages > 1 && (
-        <nav aria-label="File pages" className="flex items-center justify-center gap-4 text-sm">
-          {query.page > 1 && (
-            <Link href={libraryHref(brandId, { ...query, page: query.page - 1 })} className={buttonVariants({ variant: "outline" })}>
-              Previous
-            </Link>
+      {nothing ? (
+        <Empty className="py-16">
+          <EmptyHeader>
+            <EmptyTitle>{filtered ? "No files match" : current ? "This folder is empty" : "No files yet"}</EmptyTitle>
+            <EmptyDescription>
+              {filtered
+                ? "Try another name, or fewer filters"
+                : editable
+                  ? "Upload a file, up to 100 MB. Everyone who works on the brand can download it"
+                  : "Files that editors upload are listed here"}
+            </EmptyDescription>
+          </EmptyHeader>
+          {filtered && (
+            <EmptyContent>
+              <Link href={everything} className={buttonVariants({ variant: "outline" })}>
+                Clear search and filters
+              </Link>
+            </EmptyContent>
           )}
-          <span className="text-muted-foreground tabular-nums">
-            Page {query.page} of {pages}
-          </span>
-          {query.page < pages && (
-            <Link href={libraryHref(brandId, { ...query, page: query.page + 1 })} className={buttonVariants({ variant: "outline" })}>
-              Next
-            </Link>
-          )}
-        </nav>
+        </Empty>
+      ) : (
+        <List aria-label={current ? `Files in ${current.name}` : "Files"}>
+          {subfolders.map((folder) => (
+            <ListItem key={folder.id} inset={74} className="flex items-center transition-colors hover:bg-muted">
+              <Link
+                href={libraryHref(brandId, { folder: folder.id, sort: query.sort })}
+                className="flex min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 pl-4 focus-visible:outline-offset-[-2px]"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <FolderIcon className="size-6 text-link" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm">{folder.name}</span>
+                  <span className="truncate text-xs text-muted-foreground tabular-nums">
+                    {folder.folder_count + folder.resource_count === 0
+                      ? "Empty"
+                      : [
+                          folder.folder_count > 0 && plural(folder.folder_count, "folder", "folders"),
+                          folder.resource_count > 0 && plural(folder.resource_count, "file", "files"),
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                  </span>
+                </span>
+                {!editable && <ChevronRightIcon className="mr-3 text-muted-foreground" />}
+              </Link>
+              {editable && (
+                <div className="pr-2.5 pl-2">
+                  <FolderActions
+                    brandId={brandId}
+                    folder={{ id: folder.id, name: folder.name, parent_id: folder.parent_id, empty: folder.folder_count + folder.resource_count === 0 }}
+                    targets={moveTargets(folders, folder.id)}
+                  />
+                </div>
+              )}
+            </ListItem>
+          ))}
+          {rows.map((file) => (
+            <FileRow
+              key={file.id}
+              brandId={brandId}
+              file={file}
+              links={[
+                ...(filtered ? [{ label: folderLabel(folders, file.folder_id), href: libraryHref(brandId, { folder: file.folder_id, sort: query.sort }) }] : []),
+                ...file.tags.map((tag) => ({ label: tag, href: libraryHref(brandId, { tag, sort: query.sort }) })),
+              ]}
+            >
+              {editable && (
+                <FileActions brandId={brandId} file={{ id: file.id, name: file.name, folder_id: file.folder_id, tags: file.tags }} targets={fileTargets} />
+              )}
+            </FileRow>
+          ))}
+        </List>
       )}
+
+      <Pagination label="File pages" page={query.page} pages={Math.ceil(meta.total / meta.per_page)} href={(page) => libraryHref(brandId, { ...query, page })} />
     </div>
   );
 }
 
-function Breadcrumbs({ brandId, path, sort }: { brandId: string; path: Folder[]; sort: LibraryQuery["sort"] }) {
-  const crumbs = [{ id: null as string | null, name: "All files" }, ...path];
+/** One file: how it looks, what it is, where it lies and what its tags are. */
+function FileRow({
+  brandId,
+  file,
+  links,
+  children,
+}: {
+  brandId: string;
+  file: Resource;
+  /** Its folder, when the list does not show one, and its tags. */
+  links: { label: string; href: string }[];
+  children: ReactNode;
+}) {
+  const added = formatDate(file.created_at);
   return (
-    <nav aria-label="Folder" className="min-w-0">
-      <ol className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
-        {crumbs.map((crumb, i) => {
-          const last = i === crumbs.length - 1;
-          return (
-            <li key={crumb.id ?? "root"} className="flex min-w-0 items-center gap-1">
-              {i > 0 && <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />}
-              {last ? (
-                <span aria-current="page" className="truncate font-medium">
-                  {crumb.name}
-                </span>
-              ) : (
-                <Link
-                  href={libraryHref(brandId, { folder: crumb.id, sort })}
-                  className="truncate text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {crumb.name}
+    <ListItem inset={74}>
+      <div className="flex items-center gap-3.5 py-2.5 pr-2.5 pl-4">
+        <FilePicture brandId={brandId} file={file} className="size-11 rounded-lg" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm">
+            <span className="sr-only">{kindNames[file.kind] ?? "File"} </span>
+            {file.name}
+          </span>
+          <span className="truncate text-xs text-muted-foreground tabular-nums">
+            {[formatBytes(file.size_bytes), ...mediaDetails(file)].join(", ")}
+            <span className="md:hidden">, {added}</span>
+            {links.map((link) => (
+              <Fragment key={link.href}>
+                {", "}
+                <Link href={link.href} className="text-link hover:underline">
+                  {link.label}
                 </Link>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+              </Fragment>
+            ))}
+          </span>
+        </div>
+        <span className="hidden w-36 truncate text-sm text-muted-foreground lg:block">
+          <span className="sr-only">Added by </span>
+          {file.uploaded_by.name || "Unknown"}
+        </span>
+        <span className="hidden w-28 shrink-0 text-right text-sm text-muted-foreground tabular-nums md:block">
+          <span className="sr-only">Added on </span>
+          {added}
+        </span>
+        <div className="flex shrink-0">
+          <a
+            href={`/dashboard/brands/${brandId}/files/${file.id}`}
+            download
+            aria-label={`Download ${file.name}`}
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+          >
+            <DownloadIcon />
+          </a>
+          {children}
+        </div>
+      </div>
+    </ListItem>
   );
 }
