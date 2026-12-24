@@ -60,6 +60,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 | **gallery** | `services/gallery/` | Templates published from designs, their likes and copy counts. Keeps copies of accounts, brands, memberships and designs from the other services' events. See [its README](services/gallery/README.md). |
 | **ai** | `services/ai/` | Generation jobs for images, videos, voice, subtitles of a brand's file and cutouts of a brand's image, sent to the configured provider by background workers, with the brand added to the prompt, and their results until they are saved to the brand. The assistant's conversations with Claude, with tools the editors offer and run and the tools of the configured MCP servers, which it calls itself. Keeps a copy of the brands and their memberships from the brands events. See [its README](services/ai/README.md). |
 | **video** | `services/video/` | Video projects: the output size, the frame rate and the multi-track timeline, checked against the timeline rules and the brand's files on every save, the list of a brand's usable media, and exports rendered to MP4 with FFmpeg by background workers. Keeps a copy of brand memberships and of the brands' video, audio and image files from the brands events. Used by the web app's Video app. See [its README](services/video/README.md). |
+| **loyalty** | `services/loyalty/` | Loyalty programs and their cards: customers get a card without an account, members of the brand stamp it and give the rewards it earns. Keeps a copy of the brands' names and memberships from the brands events. The web app has no pages for it yet. See [its README](services/loyalty/README.md). |
 | **Kafka** | `docker-compose.yml` | The event bus between services. Its log is kept on the `kafka-data` volume, so the topics survive a recreated container. |
 
 Every new backend service goes in its own directory under `services/`, with its own database in `docker-compose.yml`.
@@ -85,6 +86,7 @@ devbox run up
 | http://localhost:8084 | gallery service |
 | http://localhost:8086 | video service |
 | http://localhost:8087 | AI service |
+| http://localhost:8088 | loyalty service |
 | `localhost:29092` | Kafka, from the host |
 | `localhost:5433` | auth database (user `auth`, password `auth`) |
 | `localhost:5435` | brands database (user `brands`, password `brands`) |
@@ -92,6 +94,7 @@ devbox run up
 | `localhost:5437` | gallery database (user `gallery`, password `gallery`) |
 | `localhost:5438` | video database (user `video`, password `video`) |
 | `localhost:5439` | AI database (user `ai`, password `ai`) |
+| `localhost:5440` | loyalty database (user `loyalty`, password `loyalty`) |
 
 An administrator is created on first start: `admin@rlxmedia.local` with the password `admin-password`. These and the other development defaults can be overridden in a `.env` file; see `.env.example`. Generation stays off until `.env` names a provider for a kind and its key, for example `IMAGE_PROVIDER=openai` and `OPENAI_API_KEY=...`, or `CUTOUT_PROVIDER=removebg` and `REMOVEBG_API_KEY=...` for background removal, and the assistant stays off until `.env` sets `ANTHROPIC_API_KEY`. `MCP_SERVERS` lists the MCP servers whose tools the assistant may use, as a JSON array (see the [AI service README](services/ai/README.md#mcp-servers)).
 
@@ -105,6 +108,7 @@ devbox run designs # designs service on :8083
 devbox run gallery # gallery service on :8084
 devbox run video   # video service on :8086
 devbox run ai      # AI service on :8087
+devbox run loyalty # loyalty service on :8088
 devbox run web     # Next.js dev server on :3000
 ```
 

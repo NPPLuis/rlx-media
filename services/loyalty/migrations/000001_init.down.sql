@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS apple_registrations;
+DROP TABLE IF EXISTS apple_devices;
+DROP TABLE IF EXISTS wallet_jobs;
+DROP TABLE IF EXISTS processed_events;
+DROP TABLE IF EXISTS brand_members;
+DROP TABLE IF EXISTS brands;
+DROP TABLE IF EXISTS card_rewards;
+DROP TABLE IF EXISTS card_events;
+DROP TABLE IF EXISTS cards;
+DROP TABLE IF EXISTS programs;

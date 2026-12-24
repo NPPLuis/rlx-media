@@ -1,0 +1,28 @@
+// Package services holds the business rules of the loyalty service.
+package services
+
+import "errors"
+
+var (
+	ErrInvalidToken    = errors.New("invalid or expired token")
+	ErrBrandNotFound   = errors.New("brand not found")
+	ErrProgramNotFound = errors.New("loyalty program not found")
+	ErrCardNotFound    = errors.New("card not found")
+	ErrEventNotFound   = errors.New("action not found")
+	ErrRewardNotFound  = errors.New("the card has no such unused reward")
+	ErrForbidden       = errors.New("your role on this brand does not allow this")
+	ErrVersionConflict = errors.New("the loyalty program was changed elsewhere")
+	// ErrBackToDraft refuses to hide a program customers may have cards of.
+	ErrBackToDraft = errors.New("a program that was active cannot go back to draft")
+	// ErrProgramNotActive refuses new cards and stamps outside StatusActive.
+	ErrProgramNotActive = errors.New("the loyalty program is not active")
+	ErrDailyLimit       = errors.New("the card cannot get this many stamps today")
+	ErrNoReward         = errors.New("the card has no unused reward")
+	ErrAlreadyUndone    = errors.New("the action was already undone")
+	ErrUndoExpired      = errors.New("the action is too old to be undone")
+	ErrNotLatest        = errors.New("only the latest action on a card can be undone")
+	// ErrIdempotencyConflict means a key came back with another request.
+	ErrIdempotencyConflict = errors.New("the idempotency key was already used for something else")
+	ErrTooManyCards        = errors.New("too many new cards were made from this connection, try again in an hour")
+	ErrTooManyLookups      = errors.New("too many unknown card codes, try again in a few minutes")
+)
