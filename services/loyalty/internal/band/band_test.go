@@ -81,7 +81,10 @@ type tile struct {
 func TestReferenceImages(t *testing.T) {
 	counts := []struct{ required, filled int }{{3, 1}, {8, 5}, {12, 7}}
 
-	var shapes, layouts, places []tile
+	// Google's proportions at a quarter of the size keep the sheets small.
+	small := Size{Google.Width / 4, Google.Height / 4}
+
+	var shapes, layouts, tallLayouts, automatic, places []tile
 	for _, n := range counts {
 		for i, shape := range []Shape{Circle, Rounded, Square, NoShape} {
 			s := plain()
@@ -92,8 +95,15 @@ func TestReferenceImages(t *testing.T) {
 			for _, align := range []Align{Left, Center, Right} {
 				s := plain()
 				s.Rows, s.Align, s.Scale = rows, align, 0.8
-				layouts = append(layouts, tile{fmt.Sprintf("%d in %d rows %s", n.required, rows, align), Apple1x, s, Pictures{}, n.required, n.filled})
+				name := fmt.Sprintf("%d in %d rows %s", n.required, rows, align)
+				layouts = append(layouts, tile{name, Apple1x, s, Pictures{}, n.required, n.filled})
+				tallLayouts = append(tallLayouts, tile{name, small, s, Pictures{}, n.required, n.filled})
 			}
+		}
+	}
+	for required := 3; required <= 12; required++ {
+		for _, size := range []Size{small, Apple1x} {
+			automatic = append(automatic, tile{fmt.Sprintf("%d in %dx%d", required, size.Width, size.Height), size, plain(), Pictures{}, required, required / 2})
 		}
 	}
 
@@ -115,7 +125,7 @@ func TestReferenceImages(t *testing.T) {
 	// One style in every size, with a picture behind it.
 	over := plain()
 	over.Shape, over.OverlayOpacity = Rounded, 0.55
-	behind := Pictures{Background: photo(Apple3x.Width, Apple3x.Height)}
+	behind := Pictures{Background: photo(1125, 885)}
 	sizes := []tile{
 		{"google", Google, over, behind, 8, 5}, {"apple 3x", Apple3x, over, behind, 8, 5},
 		{"apple 2x", Apple2x, over, behind, 8, 5}, {"apple 1x", Apple1x, over, behind, 8, 5},
@@ -125,7 +135,10 @@ func TestReferenceImages(t *testing.T) {
 		file    string
 		columns int
 		tiles   []tile
-	}{{"shapes.png", 4, shapes}, {"layouts.png", 3, layouts}, {"places.png", 3, places}, {"sizes.png", 1, sizes}} {
+	}{
+		{"shapes.png", 4, shapes}, {"layouts-apple.png", 3, layouts}, {"layouts-google.png", 3, tallLayouts},
+		{"automatic.png", 2, automatic}, {"places.png", 3, places}, {"sizes.png", 1, sizes},
+	} {
 		t.Run(sheet.file, func(t *testing.T) { compare(t, sheet.file, sheet.columns, sheet.tiles) })
 	}
 }
@@ -254,19 +267,20 @@ func TestFilled(t *testing.T) {
 	}
 }
 
-// The Design app draws lines on a Loyalty card artboard (1125 by 432) where
-// Google's narrower band ends: 33 pixels from the top and the bottom. See
-// web/src/lib/design/formats.ts.
-func TestGoogleKeepsTheSafeZoneOfADesign(t *testing.T) {
+// A Loyalty card artboard of the Design app, 1125 by 885, shows whole in the
+// Google band. The app draws lines at rows 227 and 658, where Apple's lower
+// band ends. See web/src/lib/design/formats.ts.
+func TestAppleKeepsTheSafeZoneOfADesign(t *testing.T) {
 	red, blue := color.NRGBA{255, 0, 0, 255}, color.NRGBA{0, 0, 255, 255}
-	design := image.NewNRGBA(image.Rect(0, 0, 1125, 432))
+	design := image.NewNRGBA(image.Rect(0, 0, 1125, 885))
 	draw.Draw(design, design.Rect, image.NewUniform(red), image.Point{}, draw.Src)
-	draw.Draw(design, image.Rect(0, 33, 1125, 432-33), image.NewUniform(blue), image.Point{}, draw.Src)
+	// One row more at the top: the band is an even 432 rows of an odd 885.
+	draw.Draw(design, image.Rect(0, 226, 1125, 658), image.NewUniform(blue), image.Point{}, draw.Src)
 
 	for _, tt := range []struct {
 		size Size
 		edge color.RGBA
-	}{{Google, color.RGBA{B: 255, A: 255}}, {Apple3x, color.RGBA{R: 255, A: 255}}} {
+	}{{Google, color.RGBA{R: 255, A: 255}}, {Apple3x, color.RGBA{B: 255, A: 255}}} {
 		img := background(tt.size, plain(), design)
 		for _, y := range []int{0, tt.size.Height - 1} {
 			if got := img.RGBAAt(tt.size.Width/2, y); got != tt.edge {

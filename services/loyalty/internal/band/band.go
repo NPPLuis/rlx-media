@@ -21,11 +21,12 @@ import (
 // Size is the size of a band in pixels.
 type Size struct{ Width, Height int }
 
-// The sizes the wallets take. Google shows the picture as wide as the card;
-// Apple takes the same picture at three densities. New draws any size, so a
-// wallet that asks for another one only changes this list.
+// The sizes the wallets take. Google shows the picture as wide as the card, and
+// its guide for loyalty cards asks for this one and against a thin strip:
+// https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines
+// Apple's strip is the same picture at three densities.
 var (
-	Google  = Size{1032, 336}
+	Google  = Size{1032, 812}
 	Apple1x = Size{375, 144}
 	Apple2x = Size{750, 288}
 	Apple3x = Size{1125, 432}
@@ -66,7 +67,8 @@ const (
 	Right  Align = "right"
 )
 
-// AutoRows picks one row or two by the number of stamps.
+// AutoRows picks the rows, up to three, by the number of stamps and the
+// proportions of the band.
 const AutoRows = 0
 
 // Style is how a brand wants its band to look.

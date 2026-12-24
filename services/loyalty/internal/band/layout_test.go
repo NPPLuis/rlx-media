@@ -43,15 +43,8 @@ func checkLayout(t *testing.T, size Size, required, rows int, align Align, side 
 		lines[at.Y] = lines[at.Y].Union(r)
 	}
 
-	want := rows
-	if rows == AutoRows {
-		want = 1
-		if required > 6 {
-			want = 2
-		}
-	}
-	if len(lines) != want {
-		t.Errorf("%d rows, want %d", len(lines), want)
+	if rows != AutoRows && len(lines) != rows {
+		t.Errorf("%d rows, want %d", len(lines), rows)
 	}
 	for _, line := range lines {
 		before, after := line.Min.X, size.Width-line.Max.X
@@ -62,15 +55,24 @@ func checkLayout(t *testing.T, size Size, required, rows int, align Align, side 
 	}
 }
 
-// The automatic choice is the one that makes the stamps largest in the Google
-// band.
-func TestAutoRowsMakesTheLargestStamps(t *testing.T) {
-	for required := 3; required <= 12; required++ {
-		auto, _ := layout(Google, required, AutoRows, Center, 1)
-		one, _ := layout(Google, required, 1, Center, 1)
-		two, _ := layout(Google, required, 2, Center, 1)
-		if auto != max(one, two) {
-			t.Errorf("%d stamps: %d pixels, but one row gives %d and two give %d", required, auto, one, two)
+// The rows a person would choose for 3 to 12 stamps: full rows where there are
+// some, and as few as keep the stamps large.
+func TestAutoRows(t *testing.T) {
+	tests := []struct {
+		sizes []Size
+		want  []int
+	}{
+		{[]Size{Google}, []int{1, 2, 2, 2, 2, 2, 3, 2, 3, 3}},
+		// The same at every density, or a card would change with the phone.
+		{[]Size{Apple1x, Apple2x, Apple3x}, []int{1, 1, 1, 1, 1, 2, 2, 2, 2, 2}},
+	}
+	for _, tt := range tests {
+		for _, size := range tt.sizes {
+			for i, want := range tt.want {
+				if got := autoRows(size, i+3); got != want {
+					t.Errorf("%dx%d, %d stamps: %d rows, want %d", size.Width, size.Height, i+3, got, want)
+				}
+			}
 		}
 	}
 }
