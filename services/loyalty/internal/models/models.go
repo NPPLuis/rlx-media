@@ -51,6 +51,16 @@ type Program struct {
 	Locale     string
 	Style      Style `gorm:"type:jsonb"`
 	Texts      Texts `gorm:"type:jsonb"`
+	// The images the brand gave the card, as keys of the file store. nil is
+	// an image it did not give.
+	LogoKey       *string
+	StampKey      *string
+	EmptyKey      *string
+	BackgroundKey *string
+	// The design the background image was made from, nil when it was not made
+	// from one, and the version the design had then.
+	BackgroundDesignID      *uuid.UUID `gorm:"type:uuid"`
+	BackgroundDesignVersion *int
 	// DesignVersion is bumped by every change that shows on the card,
 	// Version by every change.
 	DesignVersion int
@@ -60,6 +70,41 @@ type Program struct {
 	UpdatedAt     time.Time
 	// ClosedAt is set when the brand is deleted.
 	ClosedAt *time.Time
+}
+
+// Kinds of images a brand can give its card.
+const (
+	ImageLogo       = "logo"
+	ImageStamp      = "stamp"
+	ImageEmpty      = "empty"
+	ImageBackground = "background"
+)
+
+// ImageKey returns the field that holds the key of an image, nil when there
+// is no such kind.
+func (p *Program) ImageKey(kind string) **string {
+	switch kind {
+	case ImageLogo:
+		return &p.LogoKey
+	case ImageStamp:
+		return &p.StampKey
+	case ImageEmpty:
+		return &p.EmptyKey
+	case ImageBackground:
+		return &p.BackgroundKey
+	}
+	return nil
+}
+
+// ImageKeys returns the keys of all images the program has.
+func (p *Program) ImageKeys() []string {
+	var keys []string
+	for _, key := range []*string{p.LogoKey, p.StampKey, p.EmptyKey, p.BackgroundKey} {
+		if key != nil {
+			keys = append(keys, *key)
+		}
+	}
+	return keys
 }
 
 // ProgramStats counts what happened on the cards of a program that still

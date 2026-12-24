@@ -17,6 +17,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/models"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/storage"
 )
 
 // The tests in the *_db_test.go files run against a real PostgreSQL database
@@ -45,7 +46,10 @@ func (c *clock) advance(d time.Duration) { c.set(c.now().Add(d)) }
 type fixture struct {
 	db        *gorm.DB
 	store     *repositories.Store
+	files     *storage.Files
+	dir       string // where files keeps them
 	programs  *ProgramService
+	pictures  *PictureService
 	cards     *CardService
 	sync      *BrandSync
 	retention *Retention
@@ -57,16 +61,24 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := databasetest.Open(t)
 	store := repositories.NewStore(db)
+	dir := t.TempDir()
+	files, err := storage.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &fixture{
 		db:        db,
 		store:     store,
+		files:     files,
+		dir:       dir,
 		programs:  NewProgramService(store),
+		pictures:  NewPictureService(store, files),
 		cards:     NewCardService(store, NewCardTokens("card-secret-0123456789abcdef0123456789")),
 		sync:      NewBrandSync(store),
-		retention: NewRetention(store),
+		retention: NewRetention(store, files),
 		clock:     &clock{at: time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC)},
 	}
-	f.programs.now, f.cards.now, f.sync.now, f.retention.now = f.clock.now, f.clock.now, f.clock.now, f.clock.now
+	f.programs.now, f.pictures.now, f.cards.now, f.sync.now, f.retention.now = f.clock.now, f.clock.now, f.clock.now, f.clock.now, f.clock.now
 	return f
 }
 
@@ -112,7 +124,8 @@ func coffee() ProgramInput {
 		Locale:         "ro",
 		Style: models.Style{
 			Version: 1, Background: "#1f6f4a", Text: "#ffffff", Label: "#d9e8df", Stamp: "#f2c14e", Empty: "#2e8560",
-			Overlay: "#000000", OverlayOpacity: 20, Shape: "circle", EmptySlot: "outline", Rows: "auto", Align: "center", Size: 80,
+			Overlay: "#000000", OverlayOpacity: 20, LogoBackground: "#1f6f4a", Backdrop: "color", StampMark: "icon", Icon: "coffee",
+			Shape: "circle", EmptySlot: "outline", Rows: "auto", Align: "center", Size: 80,
 		},
 		Texts: models.Texts{
 			Version: 1, StampsLabel: "Ștampile", RewardsLabel: "Premii", RewardMessage: "Ai câștigat un premiu",

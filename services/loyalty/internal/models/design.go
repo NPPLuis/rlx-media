@@ -24,6 +24,16 @@ type Style struct {
 	Overlay    string `json:"overlay" binding:"required,color"`
 	// OverlayOpacity is a percentage: 0 leaves the background as it is.
 	OverlayOpacity int `json:"overlay_opacity" binding:"min=0,max=100"`
+	// LogoBackground is behind a logo with see-through parts, so a logo in the
+	// card's own color can still be seen on it.
+	LogoBackground string `json:"logo_background" binding:"required,color"`
+	// Backdrop is what the stamps stand on: the card's color, or the brand's
+	// image under the overlay.
+	Backdrop string `json:"backdrop" binding:"required,oneof=color image"`
+	// StampMark is what a stamp shows: Icon, the card's logo or the brand's
+	// own image.
+	StampMark string `json:"stamp_mark" binding:"required,oneof=icon logo image"`
+	Icon      string `json:"icon" binding:"required,icon"`
 	// Shape is the outline of the place of a stamp.
 	Shape string `json:"shape" binding:"required,oneof=circle rounded square none"`
 	// EmptySlot is what a place without a stamp shows: its outline, a faded

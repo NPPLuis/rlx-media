@@ -29,6 +29,7 @@ type publicProgramView struct {
 	Locale         string       `json:"locale"`
 	Style          models.Style `json:"style"`
 	Texts          models.Texts `json:"texts"`
+	HasLogo        bool         `json:"has_logo"`
 	DesignVersion  int          `json:"design_version"`
 }
 
@@ -44,6 +45,7 @@ func newPublicProgramView(p *services.PublicProgram) publicProgramView {
 		Locale:         p.Program.Locale,
 		Style:          p.Program.Style,
 		Texts:          p.Program.Texts,
+		HasLogo:        p.Program.LogoKey != nil,
 		DesignVersion:  p.Program.DesignVersion,
 	}
 }

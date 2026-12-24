@@ -45,6 +45,9 @@ var responses = []struct {
 	{services.ErrCardNotFound, http.StatusNotFound, "card_not_found"},
 	{services.ErrEventNotFound, http.StatusNotFound, "event_not_found"},
 	{services.ErrRewardNotFound, http.StatusNotFound, "reward_not_found"},
+	{services.ErrImageNotFound, http.StatusNotFound, "image_not_found"},
+	{services.ErrPictureNotFound, http.StatusNotFound, "picture_not_found"},
+	{services.ErrImageTooLarge, http.StatusRequestEntityTooLarge, "image_too_large"},
 	{services.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 	{services.ErrProgramNotActive, http.StatusConflict, "program_not_active"},
 	{services.ErrDailyLimit, http.StatusConflict, "daily_limit_reached"},
@@ -86,13 +89,18 @@ func bind(c *gin.Context, dst any) bool {
 		respondError(c, http.StatusRequestEntityTooLarge, "body_too_large", "the request body is too large")
 		return false
 	}
-	var invalid validator.ValidationErrors
-	if !errors.As(err, &invalid) {
-		respondError(c, http.StatusBadRequest, "invalid_body", "the request body must be valid JSON matching the documented shape")
-		return false
-	}
-	respondInvalid(c, fieldErrors(invalid))
+	respondUnbound(c, err)
 	return false
+}
+
+// respondUnbound answers a body that could not be decoded or is not valid.
+func respondUnbound(c *gin.Context, err error) {
+	var invalid validator.ValidationErrors
+	if errors.As(err, &invalid) {
+		respondInvalid(c, fieldErrors(invalid))
+		return
+	}
+	respondError(c, http.StatusBadRequest, "invalid_body", "the request body must be valid JSON matching the documented shape")
 }
 
 // fieldErrors keys each problem by its JSON field name.
@@ -115,6 +123,8 @@ func fieldMessage(fe validator.FieldError) string {
 			return "must be accepted"
 		}
 		return "is required"
+	case "ltefield":
+		return "must not be more than stamps_required"
 	case "min":
 		return "must be at least " + fe.Param() + unit(fe.Kind())
 	case "max":
@@ -131,6 +141,8 @@ func fieldMessage(fe validator.FieldError) string {
 		return "must be plain text"
 	case "color":
 		return "must be a color such as #1f6f4a"
+	case "icon":
+		return "must be one of the icons of the service"
 	case "timezone":
 		return "must be a time zone such as Europe/Bucharest"
 	case "http_url":

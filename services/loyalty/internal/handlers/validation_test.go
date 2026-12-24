@@ -35,7 +35,8 @@ func wantFields(t *testing.T, body string, dst any, want map[string]string) {
 
 const (
 	validStyle = `{"version":1,"background":"#1f6f4a","text":"#ffffff","label":"#d9e8df","stamp":"#F2C14E","empty":"#2e8560",` +
-		`"overlay":"#000000","overlay_opacity":0,"shape":"circle","empty_slot":"outline","rows":"auto","align":"center","size":80}`
+		`"overlay":"#000000","overlay_opacity":0,"logo_background":"#1f6f4b","backdrop":"color","stamp_mark":"icon","icon":"coffee",` +
+		`"shape":"circle","empty_slot":"outline","rows":"auto","align":"center","size":80}`
 	validTexts = `{"version":1,"stamps_label":"Ștampile","rewards_label":"Premii","reward_message":"Ai câștigat un premiu",` +
 		`"terms":"O ștampilă la fiecare cafea.\nNu se cumulează.","contact":"","links":[{"label":"Site","url":"https://northwind.example/ro"}]}`
 )
@@ -85,6 +86,7 @@ func TestProgramValidation(t *testing.T) {
 		"status": "is required", "name": "is required", "reward": "is required", "stamps_required": "is required",
 		"style.version": "is required", "style.background": "is required", "style.text": "is required", "style.label": "is required",
 		"style.stamp": "is required", "style.empty": "is required", "style.overlay": "is required", "style.shape": "is required",
+		"style.logo_background": "is required", "style.backdrop": "is required", "style.stamp_mark": "is required", "style.icon": "is required",
 		"style.empty_slot": "is required", "style.rows": "is required", "style.align": "is required", "style.size": "is required",
 		"texts.version": "is required", "texts.stamps_label": "is required", "texts.rewards_label": "is required", "texts.reward_message": "is required",
 	})
@@ -129,6 +131,10 @@ func TestDesignValidation(t *testing.T) {
 		{"opacity too high", `"overlay_opacity":0`, `"overlay_opacity":101`, map[string]string{"style.overlay_opacity": "must be at most 100"}},
 		{"opacity below zero", `"overlay_opacity":0`, `"overlay_opacity":-1`, map[string]string{"style.overlay_opacity": "must be at least 0"}},
 		{"unknown shape", `"shape":"circle"`, `"shape":"star"`, map[string]string{"style.shape": "must be one of circle, rounded, square, none"}},
+		{"color behind the logo", `"logo_background":"#1f6f4b"`, `"logo_background":"none"`, map[string]string{"style.logo_background": color}},
+		{"unknown backdrop", `"backdrop":"color"`, `"backdrop":"design"`, map[string]string{"style.backdrop": "must be one of color, image"}},
+		{"unknown mark", `"stamp_mark":"icon"`, `"stamp_mark":"text"`, map[string]string{"style.stamp_mark": "must be one of icon, logo, image"}},
+		{"unknown icon", `"icon":"coffee"`, `"icon":"../star"`, map[string]string{"style.icon": "must be one of the icons of the service"}},
 		{"unknown empty slot", `"empty_slot":"outline"`, `"empty_slot":"x"`, map[string]string{"style.empty_slot": "must be one of outline, faded, image"}},
 		{"three rows", `"rows":"auto"`, `"rows":"three"`, map[string]string{"style.rows": "must be one of auto, one, two"}},
 		{"unknown alignment", `"align":"center"`, `"align":"top"`, map[string]string{"style.align": "must be one of left, center, right"}},

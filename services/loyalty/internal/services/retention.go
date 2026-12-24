@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/storage"
 )
 
 const (
@@ -24,12 +25,13 @@ const (
 // deleted some time ago.
 type Retention struct {
 	store *repositories.Store
+	files *storage.Files
 	now   func() time.Time
 }
 
 // NewRetention builds the job.
-func NewRetention(store *repositories.Store) *Retention {
-	return &Retention{store: store, now: utcNow}
+func NewRetention(store *repositories.Store, files *storage.Files) *Retention {
+	return &Retention{store: store, files: files, now: utcNow}
 }
 
 // Run runs Sweep now and then once a day until the context ends.
@@ -68,8 +70,11 @@ func (r *Retention) Sweep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if unstamped+unused+cards+programs > 0 {
-		slog.Info("applied card retention", "unstamped", unstamped, "unused", unused, "purged_cards", cards, "purged_programs", programs)
+	for _, program := range programs {
+		r.files.Remove(program.ImageKeys()...)
+	}
+	if unstamped+unused+cards+int64(len(programs)) > 0 {
+		slog.Info("applied card retention", "unstamped", unstamped, "unused", unused, "purged_cards", cards, "purged_programs", len(programs))
 	}
 	return nil
 }

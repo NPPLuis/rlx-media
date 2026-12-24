@@ -270,8 +270,13 @@ services:
       # Signs the links that open customers' cards. Changing it stops every
       # link customers already have.
       CARD_TOKEN_SECRET: ${CARD_TOKEN_SECRET:-dev-only-card-secret-change-me-0123456789}
+      STORAGE_DIR: /data
+      # The web app's address, as customers' phones and the wallets reach it.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
     ports:
       - "8088:8088"
+    volumes:
+      - loyalty-files:/data
     depends_on:
       loyalty-db:
         condition: service_healthy
@@ -313,3 +318,4 @@ volumes:
   ai-db-data:
   ai-results:
   loyalty-db-data:
+  loyalty-files:

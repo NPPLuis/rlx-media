@@ -10,6 +10,12 @@ var (
 	ErrCardNotFound    = errors.New("card not found")
 	ErrEventNotFound   = errors.New("action not found")
 	ErrRewardNotFound  = errors.New("the card has no such unused reward")
+	// ErrImageNotFound means the brand did not give its card that image.
+	ErrImageNotFound = errors.New("image not found")
+	// ErrPictureNotFound means a card has no picture with that name.
+	ErrPictureNotFound = errors.New("picture not found")
+	ErrImageTooLarge   = errors.New("the image is too large")
+	ErrNotPNG          = errors.New("the image is not a PNG file")
 	ErrForbidden       = errors.New("your role on this brand does not allow this")
 	ErrVersionConflict = errors.New("the loyalty program was changed elsewhere")
 	// ErrBackToDraft refuses to hide a program customers may have cards of.

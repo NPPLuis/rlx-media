@@ -73,7 +73,7 @@ func (s *ProgramService) Save(ctx context.Context, caller Caller, brandID uuid.U
 	var program *models.Program
 	created := false
 	err := s.store.Transaction(ctx, func(tx *repositories.Store) error {
-		if _, err := access(ctx, tx, caller, brandID, models.RoleEditor, ErrBrandNotFound); err != nil {
+		if err := mayEdit(ctx, tx, caller, brandID); err != nil {
 			return err
 		}
 		var err error
@@ -145,6 +145,18 @@ func updateProgram(ctx context.Context, tx *repositories.Store, program *models.
 	if before.Status != models.StatusDraft && program.Status == models.StatusDraft {
 		return ErrBackToDraft
 	}
+	if err := saveChanged(ctx, tx, before, program, now); err != nil {
+		return err
+	}
+	if program.StampsRequired == before.StampsRequired && program.Reward == before.Reward {
+		return nil
+	}
+	return tx.Cards.RestartEmptyRounds(ctx, program.ID, program.StampsRequired, program.Reward)
+}
+
+// saveChanged stores a program that was changed from before, under its next
+// version. When nothing is different it stores nothing.
+func saveChanged(ctx context.Context, tx *repositories.Store, before models.Program, program *models.Program, now time.Time) error {
 	if reflect.DeepEqual(before, *program) {
 		return nil
 	}
@@ -153,15 +165,11 @@ func updateProgram(ctx context.Context, tx *repositories.Store, program *models.
 	}
 	program.Version++
 	program.UpdatedAt = now
-	if err := tx.Programs.SaveIfVersion(ctx, program, before.Version); errors.Is(err, repositories.ErrStale) {
+	err := tx.Programs.SaveIfVersion(ctx, program, before.Version)
+	if errors.Is(err, repositories.ErrStale) {
 		return ErrVersionConflict
-	} else if err != nil {
-		return err
 	}
-	if program.StampsRequired == before.StampsRequired && program.Reward == before.Reward {
-		return nil
-	}
-	return tx.Cards.RestartEmptyRounds(ctx, program.ID, program.StampsRequired, program.Reward)
+	return err
 }
 
 // sameCard reports whether a change of a program leaves its card as it was.
@@ -185,7 +193,7 @@ func (in *ProgramInput) clean() {
 		in.DisplayName = &name
 	}
 	for _, color := range []*string{
-		&in.Style.Background, &in.Style.Text, &in.Style.Label, &in.Style.Stamp, &in.Style.Empty, &in.Style.Overlay,
+		&in.Style.Background, &in.Style.Text, &in.Style.Label, &in.Style.Stamp, &in.Style.Empty, &in.Style.Overlay, &in.Style.LogoBackground,
 	} {
 		*color = strings.ToLower(*color)
 	}

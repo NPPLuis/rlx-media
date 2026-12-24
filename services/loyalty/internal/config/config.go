@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -16,6 +17,11 @@ type Config struct {
 	// CardTokenSecret signs the tokens that open a customer's own card.
 	// Changing it stops every link customers already have.
 	CardTokenSecret string
+	// StorageDir holds the images of the cards, each named by a UUID.
+	StorageDir string
+	// PublicURL is the address of the web app, where customers open their
+	// cards and the wallets load the pictures from.
+	PublicURL string
 }
 
 // Load reads the configuration and fails when a required value is missing.
@@ -26,6 +32,8 @@ func Load() (*Config, error) {
 		KafkaBrokers:    splitList(env("KAFKA_BROKERS", "localhost:29092")),
 		JWTSecret:       os.Getenv("JWT_SECRET"),
 		CardTokenSecret: os.Getenv("CARD_TOKEN_SECRET"),
+		StorageDir:      os.Getenv("STORAGE_DIR"),
+		PublicURL:       strings.TrimRight(env("PUBLIC_URL", "http://localhost:3000"), "/"),
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
@@ -35,6 +43,12 @@ func Load() (*Config, error) {
 	}
 	if len(cfg.CardTokenSecret) < 32 {
 		return nil, errors.New("CARD_TOKEN_SECRET is required and must be at least 32 characters")
+	}
+	if cfg.StorageDir == "" {
+		return nil, errors.New("STORAGE_DIR is required")
+	}
+	if u, err := url.Parse(cfg.PublicURL); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return nil, errors.New("PUBLIC_URL must be an address that starts with http:// or https://")
 	}
 	if len(cfg.KafkaBrokers) == 0 {
 		return nil, errors.New("KAFKA_BROKERS must list at least one broker")

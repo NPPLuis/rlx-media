@@ -14,26 +14,28 @@ import (
 )
 
 // maxBodyBytes caps a request body. The largest is a program with its style
-// and texts.
+// and texts. The routes that take images have limits of their own.
 const maxBodyBytes = 64 << 10
 
 // Handler serves the loyalty API.
 type Handler struct {
-	programs *services.ProgramService
-	cards    *services.CardService
-	tokens   *services.TokenVerifier
+	programs  *services.ProgramService
+	pictures  *services.PictureService
+	cards     *services.CardService
+	tokens    *services.TokenVerifier
+	addresses services.Addresses
 }
 
 // New builds the handler.
-func New(programs *services.ProgramService, cards *services.CardService, tokens *services.TokenVerifier) *Handler {
-	return &Handler{programs: programs, cards: cards, tokens: tokens}
+func New(programs *services.ProgramService, pictures *services.PictureService, cards *services.CardService, tokens *services.TokenVerifier, addresses services.Addresses) *Handler {
+	return &Handler{programs: programs, pictures: pictures, cards: cards, tokens: tokens, addresses: addresses}
 }
 
 // Router returns the routes. Everything but the health check and the
 // customers' routes under /public needs a token.
 func (h *Handler) Router() *gin.Engine {
 	r := gin.New()
-	r.Use(logRequest, recoverPanic, limitBody)
+	r.Use(logRequest, recoverPanic)
 	r.NoRoute(func(c *gin.Context) {
 		respondError(c, http.StatusNotFound, "not_found", "no such route")
 	})
@@ -42,9 +44,15 @@ func (h *Handler) Router() *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	api := r.Group("/brands/:brandId", h.authenticate)
+	uploads := r.Group("/brands/:brandId/program", h.authenticate)
+	uploads.PUT("/images/:kind", limitBody(maxImageBody), h.setImage)
+	uploads.POST("/preview", limitBody(maxPreviewBody), h.previewBand)
+
+	api := r.Group("/brands/:brandId", limitBody(maxBodyBytes), h.authenticate)
 	api.GET("/program", h.getProgram)
 	api.PUT("/program", h.saveProgram)
+	api.GET("/program/images/:kind", h.getImage)
+	api.DELETE("/program/images/:kind", h.removeImage)
 	api.GET("/loyalty-stats", h.getStats)
 	api.GET("/cards", h.listCards)
 	api.GET("/cards/:code", h.getCard)
@@ -55,8 +63,9 @@ func (h *Handler) Router() *gin.Engine {
 
 	// Customers have no account. What lets one into a card is the token in
 	// its address.
-	public := r.Group("/public")
+	public := r.Group("/public", limitBody(maxBodyBytes))
 	public.GET("/programs/:slug", h.getPublicProgram)
+	public.GET("/programs/:slug/images/:version/:name", h.getPicture)
 	public.POST("/programs/:slug/cards", h.joinProgram)
 	public.GET("/cards/:token", h.getCustomerCard)
 	public.DELETE("/cards/:token", h.deleteCustomerCard)
@@ -81,8 +90,10 @@ var recoverPanic = gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, cause 
 	respondError(c, http.StatusInternalServerError, "internal_error", "something went wrong")
 })
 
-// limitBody refuses bodies larger than maxBodyBytes as they are read.
-func limitBody(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
-	c.Next()
+// limitBody refuses bodies larger than max bytes as they are read.
+func limitBody(max int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, max)
+		c.Next()
+	}
 }

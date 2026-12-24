@@ -51,15 +51,34 @@ type programView struct {
 	Locale         string       `json:"locale"`
 	Style          models.Style `json:"style"`
 	Texts          models.Texts `json:"texts"`
-	DesignVersion  int          `json:"design_version"`
-	Version        int          `json:"version"`
-	CreatedBy      uuid.UUID    `json:"created_by"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	Images         imagesView   `json:"images"`
+	// BackgroundDesign is where the background image was made from.
+	BackgroundDesign *designView `json:"background_design"`
+	// JoinURL is where customers get a card, the address on the posters.
+	JoinURL       string    `json:"join_url"`
+	DesignVersion int       `json:"design_version"`
+	Version       int       `json:"version"`
+	CreatedBy     uuid.UUID `json:"created_by"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
-func newProgramView(p *models.Program) programView {
-	return programView{
+// imagesView says which images the brand gave its card.
+type imagesView struct {
+	Logo       bool `json:"logo"`
+	Stamp      bool `json:"stamp"`
+	Empty      bool `json:"empty"`
+	Background bool `json:"background"`
+}
+
+// designView is a design and the version it had when it was used.
+type designView struct {
+	ID      uuid.UUID `json:"id"`
+	Version int       `json:"version"`
+}
+
+func (h *Handler) newProgramView(p *models.Program) programView {
+	view := programView{
 		ID:             p.ID,
 		BrandID:        p.BrandID,
 		Slug:           p.Slug,
@@ -73,12 +92,20 @@ func newProgramView(p *models.Program) programView {
 		Locale:         p.Locale,
 		Style:          p.Style,
 		Texts:          p.Texts,
-		DesignVersion:  p.DesignVersion,
-		Version:        p.Version,
-		CreatedBy:      p.CreatedBy,
-		CreatedAt:      p.CreatedAt.UTC(),
-		UpdatedAt:      p.UpdatedAt.UTC(),
+		Images: imagesView{
+			Logo: p.LogoKey != nil, Stamp: p.StampKey != nil, Empty: p.EmptyKey != nil, Background: p.BackgroundKey != nil,
+		},
+		JoinURL:       h.addresses.Join(p.Slug),
+		DesignVersion: p.DesignVersion,
+		Version:       p.Version,
+		CreatedBy:     p.CreatedBy,
+		CreatedAt:     p.CreatedAt.UTC(),
+		UpdatedAt:     p.UpdatedAt.UTC(),
 	}
+	if p.BackgroundDesignID != nil {
+		view.BackgroundDesign = &designView{ID: *p.BackgroundDesignID, Version: *p.BackgroundDesignVersion}
+	}
+	return view
 }
 
 type statsView struct {
@@ -101,7 +128,7 @@ func (h *Handler) getProgram(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, newProgramView(program))
+	c.JSON(http.StatusOK, h.newProgramView(program))
 }
 
 func (h *Handler) saveProgram(c *gin.Context) {
@@ -134,7 +161,7 @@ func (h *Handler) saveProgram(c *gin.Context) {
 	if created {
 		status = http.StatusCreated
 	}
-	c.JSON(status, newProgramView(program))
+	c.JSON(status, h.newProgramView(program))
 }
 
 func (h *Handler) getStats(c *gin.Context) {

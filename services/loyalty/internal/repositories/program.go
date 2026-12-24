@@ -81,9 +81,17 @@ func (r *ProgramRepository) SaveIfVersion(ctx context.Context, program *models.P
 			"locale":          program.Locale,
 			"style":           program.Style,
 			"texts":           program.Texts,
-			"design_version":  program.DesignVersion,
-			"version":         program.Version,
-			"updated_at":      program.UpdatedAt,
+			"logo_key":        program.LogoKey,
+			"stamp_key":       program.StampKey,
+			"empty_key":       program.EmptyKey,
+			"background_key":  program.BackgroundKey,
+
+			"background_design_id":      program.BackgroundDesignID,
+			"background_design_version": program.BackgroundDesignVersion,
+
+			"design_version": program.DesignVersion,
+			"version":        program.Version,
+			"updated_at":     program.UpdatedAt,
 		})
 	if res.Error != nil {
 		return translate(res.Error)
@@ -102,10 +110,11 @@ func (r *ProgramRepository) Close(ctx context.Context, brandID uuid.UUID, at tim
 }
 
 // Purge removes the programs closed before the given time, with their cards,
-// and returns how many there were.
-func (r *ProgramRepository) Purge(ctx context.Context, before time.Time) (int64, error) {
-	res := r.db.WithContext(ctx).Delete(&models.Program{}, "closed_at < ?", before)
-	return res.RowsAffected, translate(res.Error)
+// and returns what they were.
+func (r *ProgramRepository) Purge(ctx context.Context, before time.Time) ([]models.Program, error) {
+	var gone []models.Program
+	err := r.db.WithContext(ctx).Clauses(clause.Returning{}).Delete(&gone, "closed_at < ?", before).Error
+	return gone, translate(err)
 }
 
 // Stats counts what happened on the program's cards. Deleted cards are left

@@ -22,6 +22,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/handlers"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/services"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/storage"
 )
 
 func main() {
@@ -50,21 +51,26 @@ func run() error {
 		return err
 	}
 
+	files, err := storage.New(cfg.StorageDir)
+	if err != nil {
+		return err
+	}
 	store := repositories.NewStore(db)
 	tokens := services.NewTokenVerifier(cfg.JWTSecret)
 	programs := services.NewProgramService(store)
+	pictures := services.NewPictureService(store, files)
 	cards := services.NewCardService(store, services.NewCardTokens(cfg.CardTokenSecret))
 
 	var wg sync.WaitGroup
 	consumer := events.NewConsumer(cfg.KafkaBrokers, services.NewBrandSync(store))
 	wg.Go(func() { consumer.Run(ctx) })
-	retention := services.NewRetention(store)
+	retention := services.NewRetention(store, files)
 	wg.Go(func() { retention.Run(ctx) })
 
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.New(programs, cards, tokens).Router(),
+		Handler:           handlers.New(programs, pictures, cards, tokens, services.NewAddresses(cfg.PublicURL)).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

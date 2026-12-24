@@ -20,6 +20,7 @@ import (
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/events"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/services"
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/storage"
 )
 
 // These tests run against a real PostgreSQL database and are skipped unless
@@ -37,8 +38,13 @@ func newAPI(t *testing.T) *api {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	store := repositories.NewStore(databasetest.Open(t))
+	files, err := storage.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	cards := services.NewCardService(store, services.NewCardTokens("card-secret-0123456789abcdef0123456789"))
-	h := New(services.NewProgramService(store), cards, services.NewTokenVerifier(testSecret))
+	h := New(services.NewProgramService(store), services.NewPictureService(store, files), cards, services.NewTokenVerifier(testSecret),
+		services.NewAddresses("https://cards.example.com"))
 	return &api{t: t, router: h.Router(), sync: services.NewBrandSync(store)}
 }
 

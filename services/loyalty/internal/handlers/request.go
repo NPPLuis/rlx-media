@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 
+	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/band"
 	"github.com/in-th3-l00p/rlxmedia/services/loyalty/internal/repositories"
 )
 
@@ -59,6 +61,7 @@ func init() {
 		"oneline":   func(s string) bool { return !strings.ContainsFunc(s, unicode.IsControl) },
 		"plaintext": isPlainText,
 		"color":     colorPattern.MatchString,
+		"icon":      func(s string) bool { return slices.Contains(band.Icons(), s) },
 		"firstname": func(s string) bool { return firstNamePattern.MatchString(strings.TrimSpace(s)) },
 	} {
 		v.RegisterValidation(tag, func(fl validator.FieldLevel) bool { return valid(fl.Field().String()) })
