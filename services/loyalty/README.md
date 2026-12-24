@@ -2,7 +2,7 @@
 
 Loyalty cards for rlx media: a brand sets up one program, its customers get a card without making an account, and the brand's members stamp the card and give the rewards it earns. It owns the `loyalty` PostgreSQL database and reads the brand events of the brands service to know the brands and who may work on them. It publishes no events: no other service needs them yet.
 
-What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, the customers' own routes and [Google Wallet](#google-wallet). Apple Wallet is not connected yet: its client exists, and so do the tables `apple_devices` and `apple_registrations`, but nothing uses them.
+What works now is the service itself: programs, cards, stamps, rewards, undoing, the look of a card with its images and pictures, the customers' own routes, [Google Wallet](#google-wallet) and [Apple Wallet](#apple-wallet). Both wallets are off until they are given keys.
 
 ## Layout
 
@@ -35,7 +35,7 @@ An administrator (token role `admin`) acts as the owner of every brand the servi
 
 The routes under `/public` are for customers, who have no account. A customer's card is opened by the token its address holds (see [Codes and tokens](#codes-and-tokens)).
 
-**The service must not be reachable from the internet.** The web app tells it the address of a customer's device in the `X-Client-IP` header, and the service believes it. Anyone who could call the service directly could make up an address for every request and get past the limit on new cards.
+**The service must not be reachable from the internet.** The web app passes on what customers' phones and the wallets may ask. It also tells the service the address of a customer's device in the `X-Client-IP` header, and the service believes it. Anyone who could call the service directly could make up an address for every request and get past the limit on new cards.
 
 ## API
 
@@ -46,7 +46,7 @@ For the brand's members:
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/healthz` | anyone | Liveness check. |
-| `GET` | `/capabilities` | signed in | Which wallets are configured: `{"wallets": {"google": true}}`. |
+| `GET` | `/capabilities` | signed in | Which wallets are configured: `{"wallets": {"google": true, "apple": false}}`. |
 | `GET` | `/brands/:brandId/program` | viewer | The program, or `404 program_not_found`. |
 | `PUT` | `/brands/:brandId/program` | editor | Create the program (`201`) or replace its settings (`200`). |
 | `GET` | `/brands/:brandId/program/images/:kind` | viewer | An image of the card as a PNG file, or `404 image_not_found`. |
@@ -55,7 +55,7 @@ For the brand's members:
 | `GET` | `/brands/:brandId/program/pictures/:name` | viewer | A picture of its cards as they look now, also of a draft. See [Pictures](#pictures). |
 | `POST` | `/brands/:brandId/program/preview` | editor | Draw a band that is not saved, as a PNG file. See [Pictures](#pictures). |
 | `GET` | `/brands/:brandId/loyalty-stats` | viewer | Counts over the cards that still exist: `cards`, `cards_in_round` (with at least one stamp), `stamps`, `rewards_earned`, `rewards_claimed`. |
-| `GET` | `/brands/:brandId/wallets` | viewer | For each wallet whether it is `configured` and its `problems`: `about` the `program` or its `cards`, how many (`count`) and the wallet's own words (`error`). |
+| `GET` | `/brands/:brandId/wallets` | viewer | For each wallet whether it is `configured` and its `problems`: `about` the `program` or its `cards`, how many (`count`) and the wallet's own words (`error`). Apple's has `expires_at`, when its certificate stops working. |
 | `GET` | `/brands/:brandId/cards` | editor | The cards. Query: `q`, `sort`, `page`, `per_page`. |
 | `GET` | `/brands/:brandId/cards/:code` | editor | One card with its last 20 actions. |
 | `DELETE` | `/brands/:brandId/cards/:code` | editor | Delete a card (`204`). |
@@ -75,6 +75,17 @@ For customers:
 | `GET` | `/public/cards/:token` | The customer's card. |
 | `DELETE` | `/public/cards/:token` | Delete it (`204`). |
 | `POST` | `/public/cards/:token/google` | Put it into Google Wallet. Answers with `save_url`, where the customer saves it to their phone. |
+| `GET` | `/public/cards/:token/apple` | The card as a signed `.pkpass` file for Apple Wallet. |
+
+For devices with a card in Apple Wallet, under `/apple`. The paths and answers are [Apple's](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes), and a device looks at little but the status. A signed request needs `Authorization: ApplePass <token>` with the token in the card, or gets `401`:
+
+| Method | Path | Signed | What it does |
+| --- | --- | --- | --- |
+| `POST` | `/v1/devices/:device/registrations/:passType/:serial` | yes | A device holds a card. Body: `pushToken`. `201`, or `200` when it was known. |
+| `DELETE` | `/v1/devices/:device/registrations/:passType/:serial` | yes | It no longer does. |
+| `GET` | `/v1/devices/:device/registrations/:passType` | no | Which of its cards changed. Query: `passesUpdatedSince`, a tag from an earlier answer. `204` for none. |
+| `GET` | `/v1/passes/:passType/:serial` | yes | The card as it is now, or `304` for one that has not changed since `If-Modified-Since`. |
+| `POST` | `/v1/log` | no | What went wrong on a device. At most 60 messages an hour are logged. |
 
 ### The program
 
@@ -250,7 +261,7 @@ A program is a loyalty class at Google and a card a loyalty object, made when a 
 - **Problems.** When Google is busy or cannot be reached, the job is tried again after 5 seconds, then after twice as long each time, up to an hour. A refusal is final until the program or the card changes or the service restarts. Google's reason is kept in `last_error` and shown on the page of the program.
 - **Deleted cards** become inactive at Google and lose everything about the customer. Google has no way to delete them altogether.
 
-To turn it on:
+To turn Google Wallet on:
 
 1. Make a [Google Wallet API issuer account](https://pay.google.com/business/console) and note the issuer ID.
 2. In a Google Cloud project, enable the Google Wallet API and make a service account with a JSON key. In the Google Pay & Wallet console, under Users, [invite its email address](https://developers.google.com/wallet/retail/loyalty-cards/getting-started/auth/rest) with the access level Developer.
@@ -259,9 +270,30 @@ To turn it on:
 
 To try it from a computer at home, open a tunnel to the web app and set `PUBLIC_URL` to the tunnel's https address. The code follows the [REST reference](https://developers.google.com/wallet/reference/rest/v1/loyaltyobject), the [save links](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/jwt) and the [design rules](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines). It was tested against a stand-in for Google, not yet with a real issuer account.
 
+## Apple Wallet
+
+A card is a store card pass: a file signed by the service, which the customer adds to their iPhone. The pass names the service, and every device that holds it registers there. When the card changes, the service sends each of them an empty notification through Apple, and the device fetches the new pass. It shares the queue, the pace and the retries of Google Wallet, but not its worker, so one wallet that is down does not hold up the other.
+
+- **The address in the card.** A pass holds `PUBLIC_URL` with `/wallet/apple`, where the web app passes Apple's requests on. It cannot change once the card is on a phone: moving to another address leaves the cards there without updates.
+- **Notifications.** An earned reward is written on the back of the card, and the phone shows it with the brand's own message. Everything else changes silently.
+- **Codes.** The card proves itself with a signature made with `CARD_TOKEN_SECRET`, which is worth nothing on the customer's page.
+- **A card that was just added** is asked for again right after, since it may have been stamped while the customer was looking at it.
+- **Deleted cards** stay on the phone until the customer removes them, marked as no longer valid and without the name.
+- **The certificate** ends on a day that Apple sets. The service says so in its log 30 days before it ends, the web app on the page of the program, and the service does not start with one that has ended. Cards on phones keep working with a new certificate for the same pass type.
+
+To turn it on:
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) and note the team ID.
+2. Under Certificates, Identifiers & Profiles, [make a Pass Type ID](https://developer.apple.com/documentation/walletpasses/building-a-pass), such as `pass.com.example.cards`, and a certificate for it. Export its private key as a PEM file without a password.
+3. Download Apple's intermediate WWDR certificate that the certificate names as its issuer from the [certificate authority page](https://www.apple.com/certificateauthority/).
+4. Put the three files in the folder outside of the repository, and set the five `APPLE_` variables and an https `PUBLIC_URL`. The service checks that the files belong together when it starts.
+5. Add Apple's badge to the web app (see [its README](../../web/README.md#loyalty-cards)). Without it customers see no button.
+
+Notifications only work with real Apple keys, also while testing. The code was tested against a stand-in for Apple's push service and with OpenSSL, not yet with a real certificate or iPhone. Two things to look at there: Apple does not document the `apns-push-type` for passes, and the band may look different on recent versions of iOS.
+
 ## What is kept, and for how long
 
-The only thing the service knows about a customer is the first name they gave.
+What the service knows about a customer is the first name they gave. With the card in Apple Wallet, it also keeps the name Apple gives their device and the code that notifications go to, until the card is taken off the device or deleted for good.
 
 | What | When it goes |
 | --- | --- |
@@ -298,6 +330,9 @@ Each event ID is recorded in `processed_events` in the same transaction as its c
 | `PUBLIC_URL` | `http://localhost:3000` | The web app's address, as customers' phones reach it. Must be https when a wallet is configured. |
 | `GOOGLE_WALLET_ISSUER_ID` | off | The issuer's number. Set together with the next one, or the service does not start. |
 | `GOOGLE_WALLET_CREDENTIALS_FILE` | off | Path of the service account's JSON key file. |
+| `APPLE_PASS_TYPE_ID`, `APPLE_TEAM_ID` | off | The pass type and the team it belongs to. Set all five, or the service does not start. |
+| `APPLE_PASS_CERT_FILE`, `APPLE_WWDR_CERT_FILE` | off | Paths of the pass type's certificate and of Apple's certificate above it, as PEM or `.cer` files. |
+| `APPLE_PASS_KEY_FILE` | off | Path of the certificate's private key, a PEM file without a password. |
 | `KAFKA_BROKERS` | `localhost:29092` | Comma-separated broker addresses. |
 | `PORT` | `8088` | HTTP port. |
 
