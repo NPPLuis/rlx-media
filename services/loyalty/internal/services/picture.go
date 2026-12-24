@@ -174,6 +174,22 @@ func (s *PictureService) Preview(ctx context.Context, caller Caller, brandID uui
 	return toPNG(func() (image.Image, error) { return l.band(size, p.Stamps, p.StampsRequired) })
 }
 
+// Picture returns a picture of the program's cards by its name, for the pages
+// of its brand, which show drafts too. Any member may see it.
+func (s *PictureService) Picture(ctx context.Context, caller Caller, brandID uuid.UUID, name string) ([]byte, error) {
+	if _, err := access(ctx, s.store, caller, brandID, models.RoleViewer, ErrBrandNotFound); err != nil {
+		return nil, err
+	}
+	program, err := s.store.Programs.FindByBrand(ctx, brandID)
+	if err != nil {
+		return nil, programErr(err)
+	}
+	if !pictureExists(name) {
+		return nil, ErrPictureNotFound
+	}
+	return s.picture(program, name)
+}
+
 // PublicPicture is a picture of a card for anyone to see.
 type PublicPicture struct {
 	PNG []byte

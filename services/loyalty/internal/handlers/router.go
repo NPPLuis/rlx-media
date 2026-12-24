@@ -53,6 +53,7 @@ func (h *Handler) Router() *gin.Engine {
 	api.PUT("/program", h.saveProgram)
 	api.GET("/program/images/:kind", h.getImage)
 	api.DELETE("/program/images/:kind", h.removeImage)
+	api.GET("/program/pictures/:name", h.getPicture)
 	api.GET("/loyalty-stats", h.getStats)
 	api.GET("/cards", h.listCards)
 	api.GET("/cards/:code", h.getCard)
@@ -65,7 +66,7 @@ func (h *Handler) Router() *gin.Engine {
 	// its address.
 	public := r.Group("/public", limitBody(maxBodyBytes))
 	public.GET("/programs/:slug", h.getPublicProgram)
-	public.GET("/programs/:slug/images/:version/:name", h.getPicture)
+	public.GET("/programs/:slug/images/:version/:name", h.getPublicPicture)
 	public.POST("/programs/:slug/cards", h.joinProgram)
 	public.GET("/cards/:token", h.getCustomerCard)
 	public.DELETE("/cards/:token", h.deleteCustomerCard)

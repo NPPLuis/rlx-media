@@ -51,6 +51,7 @@ For the brand's members:
 | `GET` | `/brands/:brandId/program/images/:kind` | viewer | An image of the card as a PNG file, or `404 image_not_found`. |
 | `PUT` | `/brands/:brandId/program/images/:kind` | editor | Set or replace it. Query: `version`, and `design_id` with `design_version` for a background made from a design. Body: multipart form with the PNG in `file`. Answers with the program. |
 | `DELETE` | `/brands/:brandId/program/images/:kind` | editor | Take it off the card. Query: `version`. Answers with the program. |
+| `GET` | `/brands/:brandId/program/pictures/:name` | viewer | A picture of its cards as they look now, also of a draft. See [Pictures](#pictures). |
 | `POST` | `/brands/:brandId/program/preview` | editor | Draw a band that is not saved, as a PNG file. See [Pictures](#pictures). |
 | `GET` | `/brands/:brandId/loyalty-stats` | viewer | Counts over the cards that still exist: `cards`, `cards_in_round` (with at least one stamp), `stamps`, `rewards_earned`, `rewards_claimed`. |
 | `GET` | `/brands/:brandId/cards` | editor | The cards. Query: `q`, `sort`, `page`, `per_page`. |

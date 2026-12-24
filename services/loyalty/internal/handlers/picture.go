@@ -191,6 +191,19 @@ func readPreview(form *multipart.Reader) (*previewRequest, map[string]image.Imag
 }
 
 func (h *Handler) getPicture(c *gin.Context) {
+	brandID, ok := uuidParam(c, "brandId", services.ErrBrandNotFound)
+	if !ok {
+		return
+	}
+	data, err := h.pictures.Picture(c.Request.Context(), caller(c), brandID, c.Param("name"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	respondPNG(c, data, "private, no-cache")
+}
+
+func (h *Handler) getPublicPicture(c *gin.Context) {
 	slug, ok := slugParam(c)
 	if !ok {
 		return

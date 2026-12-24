@@ -133,6 +133,12 @@ func TestImagesOverHTTP(t *testing.T) {
 		t.Fatalf("remove the logo: %d %v", status, p)
 	}
 
+	member := program + "/pictures/"
+	a.wantPNG(a.file("GET", member+"strip-0-of-8.png", viewer, ""), 1125, 432, "private, no-cache")
+	a.refused(http.StatusNotFound, "picture_not_found", "GET", member+"strip-9-of-8.png", viewer, "")
+	a.refused(http.StatusNotFound, "brand_not_found", "GET", member+"strip-0-of-8.png", token(t, uuid.New()), "")
+	a.refused(http.StatusUnauthorized, "unauthenticated", "GET", member+"strip-0-of-8.png", "", "")
+
 	// The pictures customers and wallets see.
 	pictures := "/public/programs/northwind-coffee/images/"
 	const lasting = "public, max-age=31536000, immutable"
