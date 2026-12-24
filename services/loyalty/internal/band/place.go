@@ -71,13 +71,19 @@ func sprites(side int, style Style, pictures Pictures) (stamp, empty *image.RGBA
 // photo, fills the shape and is cut to it. A cut-out, such as most logos, has
 // an outline of its own and is drawn whole, inside box.
 func place(dst *image.RGBA, box image.Rectangle, picture image.Image, shape Shape, clip *image.Alpha) {
-	if o, ok := picture.(interface{ Opaque() bool }); shape == NoShape || !ok || !o.Opaque() {
+	if shape == NoShape || !opaque(picture) {
 		contain(dst, box, picture)
 		return
 	}
 	layer := image.NewRGBA(dst.Rect)
 	cover(layer, picture)
 	draw.DrawMask(dst, dst.Rect, layer, image.Point{}, clip, image.Point{}, draw.Over)
+}
+
+// opaque tells whether a picture hides everything behind it.
+func opaque(picture image.Image) bool {
+	o, ok := picture.(interface{ Opaque() bool })
+	return ok && o.Opaque()
 }
 
 // mask is the area of a shape: all of it, or only an outline `line` pixels
