@@ -60,7 +60,7 @@ export function StatusButton({ status, action }: { status: ProgramStatus; action
         setMessage(undefined);
       }}
     >
-      <AlertDialogTrigger render={<Button variant={status === "active" ? "outline" : "default"} />}>{step.label}</AlertDialogTrigger>
+      <AlertDialogTrigger render={<Button variant={status === "draft" ? "default" : "outline"} />}>{step.label}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{step.title}</AlertDialogTitle>

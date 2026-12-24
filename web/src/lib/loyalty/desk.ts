@@ -19,6 +19,7 @@ export type DeskCard = {
 export type Problem =
   | "unreachable"
   | "not_found"
+  | "too_many"
   | "daily_limit"
   | "no_reward"
   | "paused"
@@ -46,6 +47,7 @@ export type DeskActions = {
 export const problemTexts: Record<Problem, string> = {
   unreachable: "There is no connection",
   not_found: "No card of this brand has this code",
+  too_many: "Too many codes without a card were tried. Wait a few minutes",
   daily_limit: "This card has all the stamps it can get today",
   no_reward: "This card has no reward to give",
   paused: "The card is paused, so it gets no stamps. Rewards already earned can still be given",
@@ -64,6 +66,22 @@ export const MAX_AT_ONCE = 10;
 
 /** How many stamps can be added to a card at once now. */
 export const mostStamps = (card: DeskCard) => Math.min(card.leftToday ?? MAX_AT_ONCE, MAX_AT_ONCE);
+
+/**
+ * Undoes an event, for untilAnswered. An undo has no key, so when an answer
+ * was lost on the way and the next try finds it undone already, that is the
+ * first try's doing and not a problem.
+ */
+export function undoing({ undo, find }: Pick<DeskActions, "undo" | "find">, event: string, code: string): () => Promise<DeskAnswer> {
+  let lost = false;
+  return async () => {
+    const answer = await undo(event).catch((): DeskAnswer => ({ ok: false, problem: "unreachable" }));
+    if (answer.ok) return answer;
+    if (answer.problem === "already_undone" && lost) return find(code);
+    lost ||= answer.problem === "unreachable";
+    return answer;
+  };
+}
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

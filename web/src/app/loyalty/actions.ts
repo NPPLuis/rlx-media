@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { requireAccount } from "@/lib/auth/session";
 import { designsRequest, type Design, type DesignSummary } from "@/lib/designs/api";
@@ -90,6 +91,14 @@ export async function setStatus(brandId: string, version: number, status: Progra
   if (!saved.ok) return saved.error.code === "version_conflict" ? { message: CHANGED } : failure(saved);
   refresh();
   return done();
+}
+
+/** Deletes a customer's card and goes back to the list. */
+export async function deleteCard(brandId: string, code: string): Promise<FormState> {
+  const { token } = await requireAccount();
+  const result = await loyaltyRequest(`/brands/${encodeURIComponent(brandId)}/cards/${encodeURIComponent(code)}`, { method: "DELETE", token });
+  if (!result.ok && result.status !== 404) return failure(result);
+  redirect(`/loyalty/${brandId}/customers`);
 }
 
 /** The brand's designs, for the background of its card. Null when they could not be read. */

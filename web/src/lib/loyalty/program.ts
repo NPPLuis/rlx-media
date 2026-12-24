@@ -33,6 +33,7 @@ export type ProgramTexts = {
   reward_message: string;
   terms: string;
   contact: string;
+  operator: string;
   links: { label: string; url: string }[];
 };
 
@@ -109,6 +110,7 @@ export function toSettings(card: Card, version: number, stored: Pick<Program, "s
       reward_message: texts.earned.trim(),
       terms: texts.terms.trim(),
       contact: texts.contact.trim(),
+      operator: texts.operator.trim(),
       links: texts.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
     },
   };
@@ -144,6 +146,7 @@ export function toCard(program: Pick<Program, "name" | "display_name" | "reward"
       earned: texts.reward_message,
       terms: texts.terms,
       contact: texts.contact,
+      operator: texts.operator,
       links: texts.links,
     },
   };

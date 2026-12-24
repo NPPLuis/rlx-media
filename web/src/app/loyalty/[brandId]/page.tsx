@@ -87,6 +87,16 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
           </div>
           {allowed.edit && (
             <div className="flex flex-wrap gap-2">
+              {program.status !== "draft" && (
+                <>
+                  <Link href={`/loyalty/${brand.id}/scan`} className={buttonVariants()}>
+                    Scan a card
+                  </Link>
+                  <Link href={`/loyalty/${brand.id}/customers`} className={buttonVariants({ variant: "outline" })}>
+                    Customers
+                  </Link>
+                </>
+              )}
               <Link href={`/loyalty/${brand.id}/edit`} className={buttonVariants({ variant: "outline" })}>
                 Edit card
               </Link>
@@ -140,7 +150,7 @@ function Example({ brandId, brandName, program }: { brandId: string; brandName: 
         logo={<img src={picture("wide-logo.png")} alt="" className="h-10 w-auto max-w-28 shrink-0 object-contain object-left" />}
         band={<img src={picture(`strip-${stamps}-of-${card.stampsRequired}.png`)} alt="" className="w-full" style={{ aspectRatio: BAND_RATIO }} />}
         /* eslint-enable @next/next/no-img-element */
-        {...cardWords(card, stamps, [])}
+        words={cardWords(card, stamps, [])}
       />
       <figcaption className="mt-3 text-center text-sm text-muted-foreground">
         With {stamps} of {card.stampsRequired} stamps

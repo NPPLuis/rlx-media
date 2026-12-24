@@ -90,7 +90,7 @@ export function WebPreview({ card, name, logo, stamps, band }: PreviewProps) {
         name={card.name}
         logo={<Logo card={card} logo={logo} className="h-10 rounded-lg" />}
         band={band}
-        {...cardWords(card, stamps, stamps >= card.stampsRequired ? [card.reward] : [])}
+        words={cardWords(card, stamps, stamps >= card.stampsRequired ? [card.reward] : [])}
         code={<Code />}
         written={CODE}
       />

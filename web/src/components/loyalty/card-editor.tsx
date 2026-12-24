@@ -753,6 +753,22 @@ export function CardEditor({ brand, saved, version, savedPictures, design, custo
               onChange={(e) => setTexts({ contact: e.target.value })}
               error={problems["texts.contact"]}
             />
+            <Field data-invalid={problems["texts.operator"] ? true : undefined}>
+              <FieldLabel htmlFor="card-texts.operator">Who answers for customers&apos; data</FieldLabel>
+              <Textarea
+                id="card-texts.operator"
+                rows={2}
+                placeholder="Company name, address, email"
+                value={texts.operator}
+                aria-invalid={problems["texts.operator"] ? true : undefined}
+                onChange={(e) => setTexts({ operator: e.target.value })}
+              />
+              {problems["texts.operator"] ? (
+                <FieldError>{problems["texts.operator"]}</FieldError>
+              ) : (
+                <FieldDescription>Shown on the page that tells customers what is kept about them, which they can open before they take a card</FieldDescription>
+              )}
+            </Field>
             <Field>
               <FieldTitle>Links</FieldTitle>
               {texts.links.length > 0 && (

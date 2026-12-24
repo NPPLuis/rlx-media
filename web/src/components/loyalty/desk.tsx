@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { GiftIcon, MinusIcon, PlusIcon, StampIcon, Undo2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { UNDO_MS, mostStamps, problemTexts, untilAnswered, type DeskActions, type DeskAnswer, type DeskCard } from "@/lib/loyalty/desk";
+import { UNDO_MS, mostStamps, problemTexts, undoing, untilAnswered, type DeskActions, type DeskAnswer, type DeskCard } from "@/lib/loyalty/desk";
 import { cn } from "@/lib/utils";
 
 import { Scanner } from "./scanner";
+import { StampDots } from "./stamp-dots";
 
 /** Something asked of the service and not answered yet. */
 type Asked = { send: () => Promise<DeskAnswer>; said: (card: DeskCard) => string; undoable: boolean };
@@ -20,8 +21,8 @@ const stampsText = (n: number) => (n === 1 ? "1 stamp" : `${n} stamps`);
  * Scanning only shows the card. Nothing counts as done before the service has
  * said so, and a request that got no answer is sent again as the same one.
  */
-export function Desk({ actions }: { actions: DeskActions }) {
-  const [card, setCard] = useState<DeskCard | null>(null);
+export function Desk({ actions, open = null }: { actions: DeskActions; /** A card found some other way, to start with. */ open?: DeskCard | null }) {
+  const [card, setCard] = useState(open);
   const [done, setDone] = useState<Done | null>(null);
   const [problem, setProblem] = useState<string>();
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -141,7 +142,7 @@ export function Desk({ actions }: { actions: DeskActions }) {
     const key = crypto.randomUUID();
     void ask({ send: () => actions.give(code, reward.id, key), said: () => `${reward.title} given to ${firstName}`, undoable: true });
   };
-  const undo = (event: string) => void ask({ send: () => actions.undo(event), said: () => `Undone for ${firstName}`, undoable: false });
+  const undo = (event: string) => void ask({ send: undoing(actions, event, code), said: () => `Undone for ${firstName}`, undoable: false });
 
   return (
     <div className="flex flex-col gap-8">
@@ -150,11 +151,7 @@ export function Desk({ actions }: { actions: DeskActions }) {
           {done?.text ?? firstName}
         </h2>
         <div>
-          <ul aria-hidden="true" className="flex flex-wrap gap-1.5">
-            {Array.from({ length: card.stampsRequired }, (_, i) => (
-              <li key={i} className={cn("size-5 rounded-full border-2 border-foreground/40", i < card.stamps && "border-foreground bg-foreground")} />
-            ))}
-          </ul>
+          <StampDots stamps={card.stamps} required={card.stampsRequired} />
           <p className="mt-2 tabular-nums">
             {card.stamps} of {card.stampsRequired} stamps
           </p>

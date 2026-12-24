@@ -43,6 +43,8 @@ export type CardTexts = {
   earned: string;
   terms: string;
   contact: string;
+  /** Who answers for the customers' data and how to reach them. */
+  operator: string;
   links: { label: string; url: string }[];
 };
 
@@ -72,7 +74,7 @@ export const MIN_SIZE = 50;
 export const MAX_LINKS = 5;
 
 /** The most characters a text may have, kept in step with the loyalty service. */
-export const limits = { displayName: 60, name: 60, reward: 80, label: 20, earned: 120, terms: 2000, contact: 300, linkLabel: 40, url: 500 };
+export const limits = { displayName: 60, name: 60, reward: 80, label: 20, earned: 120, terms: 2000, contact: 300, operator: 300, linkLabel: 40, url: 500 };
 /** Where Google Wallet may cut a text short on a small phone, from its API reference. */
 export const googleLimits = { displayName: 20, name: 20, label: 9 };
 
@@ -113,7 +115,7 @@ export function newCard(brand: { colors: BrandColor[]; has_logo: boolean }, loca
       size: 100,
     },
     design: null,
-    texts: { ...texts, terms: "", contact: "", links: [] },
+    texts: { ...texts, terms: "", contact: "", operator: "", links: [] },
   };
 }
 
@@ -136,13 +138,23 @@ export function inLocale(card: Card, locale: Locale): Card {
 }
 
 /**
- * The two lines under the stamps of a card: how far the round is and what it
- * earns, or that a reward waits when the round has not started again. `rewards`
- * are the ones earned and not used yet.
+ * The words under the stamps of a card: how far the round is, how many rewards
+ * wait, and what the round earns or, when it is full, that it was earned.
+ * `rewards` are the ones earned and not used yet.
  */
-export function cardWords(card: Pick<Card, "locale" | "reward" | "stampsRequired"> & { texts: Pick<CardTexts, "earned"> }, stamps: number, rewards: string[]) {
-  if (rewards.length > 0 && stamps % card.stampsRequired === 0) return { headline: card.texts.earned, detail: rewards[0] };
-  return { headline: `${stamps} ${card.locale === "ro" ? "din" : "of"} ${card.stampsRequired}`, detail: card.reward };
+export function cardWords(
+  card: Pick<Card, "locale" | "reward" | "stampsRequired"> & { texts: Pick<CardTexts, "stamps" | "rewards" | "earned"> },
+  stamps: number,
+  rewards: string[],
+) {
+  const { texts } = card;
+  const earned = rewards.length > 0 && stamps % card.stampsRequired === 0;
+  return {
+    stamps: { label: texts.stamps, value: `${stamps} ${card.locale === "ro" ? "din" : "of"} ${card.stampsRequired}` },
+    rewards: { label: texts.rewards, value: String(rewards.length) },
+    message: earned ? texts.earned : card.reward,
+    detail: earned ? rewards[0] : undefined,
+  };
 }
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -182,6 +194,7 @@ export function checkCard(card: Card, pictures: Record<PictureKind, boolean>): R
   text("texts.earned", "a message", texts.earned, limits.earned);
   text("texts.terms", "the terms", texts.terms, limits.terms, false);
   text("texts.contact", "the contact details", texts.contact, limits.contact, false);
+  text("texts.operator", "who answers for the data", texts.operator, limits.operator, false);
   if (texts.links.length > MAX_LINKS) problems["texts.links"] = `A card can have at most ${MAX_LINKS} links`;
   texts.links.forEach((link, i) => {
     text(`texts.links.${i}`, "a name for the link", link.label, limits.linkLabel);

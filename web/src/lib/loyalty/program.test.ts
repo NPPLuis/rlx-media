@@ -31,7 +31,7 @@ describe("toSettings and toCard", () => {
     const design = { id: "d", version: 3 };
     const cards: Card[] = [
       card,
-      { ...card, displayName: "", dailyLimit: 4, locale: "en", texts: { ...card.texts, terms: "One\ntwo", contact: "0268", links: [{ label: "Site", url: "https://a.example" }] } },
+      { ...card, displayName: "", dailyLimit: 4, locale: "en", texts: { ...card.texts, terms: "One\ntwo", contact: "0268", operator: "Northwind SRL", links: [{ label: "Site", url: "https://a.example" }] } },
       { ...card, style: { ...card.style, stamp: "picture", empty: "picture", background: "picture" } },
       { ...card, design, style: { ...card.style, stamp: "icon", empty: "faded", background: "design" } },
       // The design's picture is kept while the card shows its color.

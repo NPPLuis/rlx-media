@@ -13,7 +13,7 @@ const NO_STATS: LoyaltyStats = { cards: 0, cards_in_round: 0, stamps: 0, rewards
  * there were loyalty cards and has not changed since.
  */
 export async function getLoyalty(brandId: string) {
-  const { brand, token, allowed } = await getBrand(brandId);
+  const { brand, account, token, allowed } = await getBrand(brandId);
   const path = `/brands/${encodeURIComponent(brand.id)}`;
   const [found, counted] = await Promise.all([
     loyaltyRequest<Program>(`${path}/program`, { token }),
@@ -22,6 +22,7 @@ export async function getLoyalty(brandId: string) {
   if (!found.ok && found.status !== 404) throw new Error("The loyalty card could not be loaded");
   return {
     brand,
+    account,
     token,
     allowed,
     program: found.ok ? found.data : null,
