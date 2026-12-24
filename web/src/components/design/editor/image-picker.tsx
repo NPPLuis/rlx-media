@@ -10,17 +10,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { imageUrl } from "./node-view";
 
-/** Chooses one of the brand's image files to place on the artboard. */
+/** Chooses one of the brand's image files, such as to place on the artboard. */
 export function ImagePicker({
   brandId,
   open,
   onOpenChange,
   onPick,
+  title = "Place an image",
 }: {
   brandId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (image: BrandImage, size: { width: number; height: number }) => void;
+  title?: string;
 }) {
   const [images, setImages] = useState<BrandImage[] | null | undefined>(undefined);
 
@@ -46,7 +48,7 @@ export function ImagePicker({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Place an image</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>Images come from the brand&apos;s files</DialogDescription>
         </DialogHeader>
         {images === undefined ? (

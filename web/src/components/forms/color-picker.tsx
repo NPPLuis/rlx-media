@@ -49,7 +49,11 @@ export function ColorPicker({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={apply}
           onKeyDown={(e) => {
-            if (e.key === "Enter") apply();
+            if (e.key === "Enter") {
+              // Takes the color; it must not send a form the picker is part of.
+              e.preventDefault();
+              apply();
+            }
             e.stopPropagation();
           }}
           className="h-7 px-2 font-mono text-xs uppercase"
