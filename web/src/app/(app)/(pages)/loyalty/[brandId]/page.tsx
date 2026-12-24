@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { setStatus } from "@/app/loyalty/actions";
+import { deleteProgram, setStatus } from "@/app/loyalty/actions";
+import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Poster } from "@/components/loyalty/poster";
 import { StatusButton } from "@/components/loyalty/status-button";
 import { WalletStatus } from "@/components/loyalty/wallet-status";
@@ -12,7 +13,7 @@ import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placehold
 import { ScanQrCodeIcon, StampIcon, UsersIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { List, ListItem, ListRow } from "@/components/ui/list";
+import { List, ListItem, ListNote, ListRow } from "@/components/ui/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LoyaltyStats } from "@/lib/loyalty/api";
 import { appleBadge } from "@/lib/loyalty/apple-badge";
@@ -158,17 +159,45 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
               </List>
             </PageSection>
           )}
+          {allowed.manage && (
+            <div>
+              <List>
+                <ListItem>
+                  <ConfirmButton
+                    row
+                    title={`Delete ${program.name}`}
+                    description={deletion(stats.cards, program.status)}
+                    confirm="Delete card"
+                    action={deleteProgram.bind(null, brand.id, program.version)}
+                  >
+                    Delete card
+                  </ConfirmButton>
+                </ListItem>
+              </List>
+              <ListNote>You can then make another</ListNote>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
+/** What goes with the card when it is deleted. */
+function deletion(customers: number, status: ProgramStatus) {
+  if (status === "draft") return "Its look and its settings go for good. You can then make another card";
+  const lost =
+    customers === 0
+      ? "Nobody has one yet."
+      : `${customers === 1 ? "1 customer loses their card" : `${customers.toLocaleString("en-GB")} customers lose their cards`}, with the stamps and the rewards on them.`;
+  return `${lost} Its posters stop working, and a new card needs new ones. This cannot be undone${status === "active" ? ". To stop it only for a while, pause it" : ""}`;
+}
+
 /** The card with some of its stamps, as its web page shows it. */
 function Example({ brandId, brandName, program }: { brandId: string; brandName: string; program: Program }) {
   const card = toCard(program);
   const stamps = Math.ceil(card.stampsRequired / 2);
-  const picture = (name: string) => `/dashboard/loyalty/${brandId}/pictures/${name}?v=${program.design_version}`;
+  const picture = (name: string) => `/dashboard/loyalty/${brandId}/pictures/${name}?v=${program.id}-${program.design_version}`;
   return (
     <figure className="w-full max-w-[300px] justify-self-center">
       <div className="drop-shadow-object">

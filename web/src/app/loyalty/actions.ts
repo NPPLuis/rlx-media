@@ -93,6 +93,16 @@ export async function setStatus(brandId: string, version: number, status: Progra
   return done();
 }
 
+/** Deletes the brand's card with those of its customers. The page then offers to make another. */
+export async function deleteProgram(brandId: string, version: number): Promise<FormState> {
+  const { token } = await requireAccount();
+  const result = await loyaltyRequest(`${programPath(brandId)}?version=${version}`, { method: "DELETE", token });
+  // One that is gone already is what was asked for.
+  if (!result.ok && result.error.code !== "program_not_found") return result.error.code === "version_conflict" ? { message: CHANGED } : failure(result);
+  refresh();
+  return done();
+}
+
 /** Deletes a customer's card and goes back to the list. */
 export async function deleteCard(brandId: string, code: string): Promise<FormState> {
   const { token } = await requireAccount();
