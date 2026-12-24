@@ -54,7 +54,7 @@ rlx media is split into services. Each backend service is a Go program with its 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, the Design app, the Video app, the Generate app, the Loyalty app with the pages its customers open, the gallery, profiles, account settings and the admin area. Built with stock shadcn/ui in its dark theme. |
+| **web** | `web/` | The Next.js app the user sees: landing page, sign-in, registration, the dashboard, brand pages, the Design app, the Video app, the Generate app, the Loyalty app with the pages its customers open, the gallery, profiles, account settings and the admin area. Light and dark follow the system. |
 | **auth** | `services/auth/` | Accounts, sign-in, roles and follows. Publishes account and follow events. See [its README](services/auth/README.md). |
 | **designs** | `services/designs/` | Designs made in the Design app: the artboard size and the document. Keeps a copy of brand memberships from the brands events. See [its README](services/designs/README.md). |
 | **brands** | `services/brands/` | Brands, their logos, colors, descriptions, collaborators and media library (files, folders and tags). Keeps a copy of the accounts from auth's events. See [its README](services/brands/README.md). |
@@ -145,7 +145,7 @@ They all sign in with the password `sample-password`, or the value of `SEED_PASS
 | **Backend** | Go services with Gin, each split into handlers, services and repositories. JSON responses with standard HTTP status codes. |
 | **Messaging** | Apache Kafka between services. |
 | **Data** | One PostgreSQL database per service, with GORM and golang-migrate migrations. Brand files are stored on a volume of the brands service and the images of the loyalty cards on one of the loyalty service for now; S3-compatible storage is planned. |
-| **Frontend** | Next.js with TypeScript, Tailwind CSS, stock shadcn/ui and the BlockNote editor. The Design and Video editors run in the browser. |
+| **Frontend** | Next.js with TypeScript, Tailwind CSS, components on Base UI and the BlockNote editor. The Design and Video editors run in the browser. |
 | **Media** | FFprobe and FFmpeg in the brands service read uploaded video and audio and draw thumbnails. FFmpeg in the video service renders exports. |
 | **AI** | External generation APIs behind a provider interface in the AI service: OpenAI for images, video, voice and subtitles, remove.bg for background removal. The assistant uses the Claude API (`claude-opus-5-5`) through the Anthropic Go SDK. The AI service is an MCP client (the official MCP Go SDK, streamable HTTP) that offers the configured MCP servers' tools to the assistant. |
 | **Tooling** | Docker Compose and devbox (Go, Node.js, `migrate`, FFmpeg) for local development. Kubernetes manifests are planned and not written yet. |
