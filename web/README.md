@@ -95,15 +95,21 @@ On `/design/[brandId]` and `/video/[brandId]`, editors copy a design or a video 
 
 Below the forms the brand's jobs are listed newest first, 20 per page, with a filter by kind (`?kind=`, `?page=`). An unfinished job shows its state ("Waiting for the file", "Waiting to start", "Generating, 42 %", "Transcribing", "Removing the background") and the page asks again every 2 seconds until none is left. Finished images and cutouts are shown, videos and voice get a player, subtitles are a download only, and every finished result has a Download button; failed jobs show the service's reason. When an editor has the page open, a result the page watched finish, or that was started while the page was open, is saved to the brand's files once, at the top of the library under the service's file name; other results get "Save to the brand" for editors, and results over the 100 MB upload limit can only be downloaded. Viewers see whether a result is in the brand's files but do not save it. Files load through `/dashboard/ai/jobs/[jobId]/file` (ranges pass through). Editors cancel an unfinished job or delete a finished one; a copy in the brand's files stays.
 
-### The loyalty card editor
+### Loyalty cards
 
-`src/components/loyalty/card-editor.tsx` edits a brand's loyalty card: its look, rules and texts, next to the card as customers get it on the web, in Google Wallet and in Apple Wallet. No page shows it yet. It needs the loyalty service to save a card and to draw its stamps, which it asks for at `/loyalty/[brandId]/preview`: a form with the style as JSON in `drawing` and the pictures the style uses as PNG files, answered with a PNG. The drawing is made with the code that makes the final pictures (`services/loyalty/internal/band`), so the preview is not a second version of it.
+The parts of the loyalty app are in `src/components/loyalty/` and `src/lib/loyalty/`. No page shows them yet: they wait for the loyalty service, and take what they need of it as props.
+
+**The editor** (`card-editor.tsx`) edits a brand's card: its look, rules and texts, next to the card as customers get it on the web, in Google Wallet and in Apple Wallet. The service draws the stamps, which the editor asks for at `/loyalty/[brandId]/preview`: a form with the style as JSON in `drawing` and the pictures the style uses as PNG files, answered with a PNG. The drawing is made with the code that makes the final pictures (`services/loyalty/internal/band`), so the preview is not a second version of it.
 
 - **Start:** a new card takes the brand's name, logo and colors. Looks are color sets made of the brand's colors, always readable, and "Reset to brand" brings back the name, the logo and the first look. The rules are in `src/lib/loyalty/looks.ts`.
 - **Contrast:** text and labels under 4.5 to 1 on the card, and stamps under 3 to 1 on what is behind them or on the logo they carry, get a warning with the nearest shade that passes. Saving is never blocked for it. Behind a cut-out logo that does not show on the card goes the stamp color, white or black. The checks are in `src/lib/loyalty/contrast.ts`.
 - **Pictures:** PNG, JPEG, WebP and SVG files from the device or the brand's files become PNG in the browser, no larger than the card needs. A design of the brand can be the background; the card keeps a copy and offers to update it once the design has changed.
 - **Limits:** options that a wallet ignores say so, and names and labels that Google Wallet may cut short get a note. What a card may hold is checked in `src/lib/loyalty/card.ts`.
 - **Saving:** changes stay in the form until Save, and a card that customers already have asks first.
+
+**The counter** (`desk.tsx`) finds a customer's card, adds stamps, gives rewards and undoes the last of these for 2 minutes. Scanning only shows the card. `scanner.tsx` reads the QR code with the camera, using the browser's own detector where there is one and otherwise jsQR, which is downloaded only then; a photo or the typed code do where the camera cannot be used. The camera closes when a card is found and when the page is hidden. Nothing shows as done before the service has answered. A request without an answer is sent again up to three times, and then by hand, always with the key it was first made with, so it is carried out once (`src/lib/loyalty/desk.ts`).
+
+**The poster** (`poster.tsx`) is an A4 page in the card's colors with the QR code that gives customers a card. It prints on its own, and downloads as an SVG with everything embedded or as a PNG at 300 dpi. The page is laid out in `src/lib/loyalty/poster.ts`.
 
 ### Assistant
 
