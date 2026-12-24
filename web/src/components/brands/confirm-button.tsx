@@ -29,9 +29,11 @@ type ConfirmButtonProps = {
   label?: string;
   /** As a row of a list. */
   row?: boolean;
+  /** Nothing is lost by it, so it is not red. */
+  harmless?: boolean;
 };
 
-/** A button that asks before it runs a destructive action. */
+/** A button that asks before it does something that is hard to take back. */
 export function ConfirmButton({
   children,
   title,
@@ -42,6 +44,7 @@ export function ConfirmButton({
   size = "default",
   label,
   row = false,
+  harmless = false,
 }: ConfirmButtonProps) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -56,7 +59,7 @@ export function ConfirmButton({
       }}
     >
       {row ? (
-        <AlertDialogTrigger className={cn(listButton, variant === "destructive" && "text-destructive")}>{children}</AlertDialogTrigger>
+        <AlertDialogTrigger className={cn(listButton, harmless ? "text-link" : "text-destructive")}>{children}</AlertDialogTrigger>
       ) : (
         <AlertDialogTrigger render={<Button variant={variant} size={size} aria-label={label} />}>{children}</AlertDialogTrigger>
       )}
@@ -73,7 +76,7 @@ export function ConfirmButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <Button
-            variant="destructive"
+            variant={harmless ? "default" : "destructive"}
             disabled={pending}
             aria-busy={pending}
             onClick={() =>

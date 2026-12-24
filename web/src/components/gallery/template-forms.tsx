@@ -5,6 +5,7 @@ import { PencilIcon } from "@/components/icons";
 
 import { publishDesign, updateTemplateDetails } from "@/app/gallery/actions";
 import { FormDialog } from "@/components/brands/form-dialog";
+import { FormActions } from "@/components/forms/rows";
 import { FormMessage } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/lib/forms";
@@ -17,12 +18,14 @@ const empty: FormState = {};
 export function PublishForm({ brandId, designId, defaults }: { brandId: string; designId: string; defaults: DetailsDefaults }) {
   const [state, run, pending] = useActionState(publishDesign.bind(null, brandId, designId), empty);
   return (
-    <form action={run} noValidate className="flex flex-col gap-6">
-      <FormMessage>{state.message}</FormMessage>
+    <form action={run} noValidate>
+      <FormMessage className="px-4 pb-3">{state.message}</FormMessage>
       <TemplateFields state={state} defaults={defaults} idPrefix="publish" />
-      <Button type="submit" className="self-start" disabled={pending} aria-busy={pending}>
-        {pending ? "Publishing" : "Publish"}
-      </Button>
+      <FormActions note="You can change these later, and take the template back out of the gallery">
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? "Publishing" : "Publish"}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -32,17 +35,14 @@ export function DetailsForm({ templateId, defaults, version }: { templateId: str
   const [state, run, pending] = useActionState(updateTemplateDetails.bind(null, templateId), empty);
   return (
     // Keyed by the template's last change, so the fields show what was saved.
-    <form action={run} noValidate className="flex flex-col gap-6" key={version}>
-      <FormMessage>{state.message}</FormMessage>
+    <form action={run} noValidate key={version}>
+      <FormMessage className="px-4 pb-3">{state.message}</FormMessage>
       <TemplateFields state={state} defaults={defaults} idPrefix="details" />
-      <div className="flex items-center gap-4">
-        <Button type="submit" variant="outline" disabled={pending} aria-busy={pending}>
+      <FormActions done={state.done} note="What people see and search for in the gallery">
+        <Button type="submit" disabled={pending} aria-busy={pending}>
           Save details
         </Button>
-        <span aria-live="polite" className="text-sm text-muted-foreground">
-          {state.done ? "Saved" : ""}
-        </span>
-      </div>
+      </FormActions>
     </form>
   );
 }

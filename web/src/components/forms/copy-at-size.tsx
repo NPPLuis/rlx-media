@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { ScalingIcon } from "@/components/icons";
 
+import { SizePicker, type Size } from "@/components/forms/size-picker";
 import { FormMessage, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,28 +13,25 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { copyName, type FormState } from "@/lib/forms";
-
-type Format = { id: string; name: string; width: number; height: number };
 
 type CopyAtSizeProps = {
   /** The design or video being copied. */
   item: { name: string; width: number; height: number };
-  formats: Format[];
+  formats: Size[];
   /** What it is called in the copy: "design" or "video". */
   noun: string;
   description: string;
   action: (previous: FormState, form: FormData) => Promise<FormState>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 const empty: FormState = {};
 
-/** A button and dialog that copy a design or video at another preset size. */
-export function CopyAtSize({ item, formats, noun, description, action }: CopyAtSizeProps) {
+/** Copies a design or video at another of the offered sizes. Opened from a menu. */
+export function CopyAtSize({ item, formats, noun, description, action, open, onOpenChange }: CopyAtSizeProps) {
   const [state, submit, pending] = useActionState(action, empty);
   const choices = formats.filter((f) => f.width !== item.width || f.height !== item.height);
   const [formatId, setFormatId] = useState(choices[0]?.id ?? "");
@@ -43,15 +40,9 @@ export function CopyAtSize({ item, formats, noun, description, action }: CopyAtS
   const [typed, setTyped] = useState<string | null>(null);
   const name = typed ?? state.values?.name ?? (format ? copyName(item.name, format.name) : item.name);
   const id = useId();
-  const items = choices.map((f) => ({ value: f.id, label: `${f.name}, ${f.width} × ${f.height}` }));
 
   return (
-    <Dialog>
-      <DialogTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={`Copy ${item.name} at another size`} title="Copy at another size" />}
-      >
-        <ScalingIcon />
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <form action={submit} noValidate>
           <DialogHeader>
@@ -60,29 +51,15 @@ export function CopyAtSize({ item, formats, noun, description, action }: CopyAtS
           </DialogHeader>
           <div className="flex flex-col gap-6 py-6">
             <FormMessage>{state.message}</FormMessage>
-            <Field data-invalid={state.fields?.format ? true : undefined}>
-              <FieldLabel htmlFor={`${id}-format`}>Format</FieldLabel>
+            <div>
               <input type="hidden" name="format" value={formatId} />
-              <Select
-                items={items}
-                value={formatId}
-                onValueChange={(value) => {
-                  if (value) setFormatId(value);
-                }}
-              >
-                <SelectTrigger id={`${id}-format`} className="w-full" aria-invalid={state.fields?.format ? true : undefined}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((choice) => (
-                    <SelectItem key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {state.fields?.format && <FieldError>{state.fields.format}</FieldError>}
-            </Field>
+              <SizePicker label="Format" sizes={choices} value={formatId} onChange={setFormatId} />
+              {state.fields?.format && (
+                <p role="alert" className="pt-2 text-xs text-destructive">
+                  {state.fields.format}
+                </p>
+              )}
+            </div>
             <TextField
               id={`${id}-name`}
               name="name"

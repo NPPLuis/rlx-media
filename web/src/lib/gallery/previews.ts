@@ -7,7 +7,7 @@ import { galleryRead, type Template, type TemplateDetail } from "./api";
 import { previewScene } from "./templates";
 
 /** Documents larger than this are not sent to the browser for a thumbnail. */
-const MAX_PREVIEW_CHARS = 256 * 1024;
+export const MAX_PREVIEW_CHARS = 256 * 1024;
 
 export type CardTemplate = Template & { scene: Scene | null };
 

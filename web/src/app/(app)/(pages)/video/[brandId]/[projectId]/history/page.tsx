@@ -1,19 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRightIcon } from "@/components/icons";
 
 import { restoreProjectVersion } from "@/app/video/actions";
-import { BrandLogo } from "@/components/brands/brand-logo";
 import { ConfirmButton } from "@/components/brands/confirm-button";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { VersionList } from "@/components/versions/version-list";
 import { VersionPreview } from "@/components/video/history/version-preview";
 import { authRequest } from "@/lib/auth/api";
 import type { Profile } from "@/lib/auth/profiles";
 import { getBrand } from "@/lib/brands/data";
 import type { Page } from "@/lib/http";
-import { cn } from "@/lib/utils";
 import { VERSIONS_PER_PAGE, isCurrent, midSentence, pickVersion, restoreText, savedBy, savedText } from "@/lib/versions";
 import { readMedia, videoRequest, type Project } from "@/lib/video/api";
 import { frameText, type ProjectVersion, type ProjectVersionSummary } from "@/lib/video/history";
@@ -21,7 +20,14 @@ import { missingClips, readTimeline } from "@/lib/video/timeline";
 
 export default function HistoryPage({ params, searchParams }: PageProps<"/video/[brandId]/[projectId]/history">) {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-10">
+          <HeaderPlaceholder />
+          <ListPlaceholder title rows={5} className="xl:ml-auto xl:w-80" />
+        </div>
+      }
+    >
       <Content params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -71,41 +77,22 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
   return (
     <div className="flex flex-col gap-10">
       <title>{`History of ${project.name}, ${brand.name}, rlx media`}</title>
-      <header className="flex flex-col gap-6">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">
-            <BrandLogo brand={brand} size="xs" />
-            <span className="truncate">{brand.name}</span>
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <Link href={`/video/${brand.id}`} className="text-muted-foreground transition-colors hover:text-foreground">
-            Video
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <Link href={editor} className="min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground">
-            {project.name}
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <span className="font-medium">History</span>
-        </nav>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Version history</h1>
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">
-            The saved states of {project.name}. One person&apos;s saves within 10 minutes count as one version, and the newest 50 are kept
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Version history"
+        description={`One person's saves within 10 minutes count as one version, and the newest 50 are kept`}
+        back={{ href: editor, label: project.name }}
+      />
 
       {versions.length === 0 ? (
-        <Empty className="py-20">
+        <Empty className="py-16">
           <EmptyHeader>
             <EmptyTitle>No versions yet</EmptyTitle>
             <EmptyDescription>This video was last saved before the history existed. Its history starts with the next save</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <section aria-labelledby="shown-version" className="flex min-w-0 flex-col gap-4">
+        <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <section aria-labelledby="shown-version" className="flex min-w-0 flex-col gap-5">
             {shown && chosen ? (
               <>
                 <VersionPreview
@@ -118,7 +105,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
                   files={media ? media.map((m): [string, string] => [m.id, m.name]) : null}
                 />
                 <div className="flex flex-col gap-1">
-                  <h2 id="shown-version" className="font-medium">
+                  <h2 id="shown-version" className="text-lg font-semibold">
                     {isCurrent(chosen, project.version) ? "The video as it is now" : `Saved by ${midSentence(who(chosen))}`}
                   </h2>
                   <p className="text-sm text-muted-foreground tabular-nums">
@@ -136,6 +123,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
                     <div>
                       <ConfirmButton
                         variant="outline"
+                        harmless
                         title="Restore this version"
                         description={`${project.name} takes this version's frame, frame rate and timeline, and the editor opens on it. The current state stays in the history, so you can go back to it`}
                         confirm="Restore"
@@ -150,52 +138,25 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
             ) : (
               <p id="shown-version" className="text-sm text-muted-foreground">
                 This version is no longer in the history.{" "}
-                <Link href={`${editor}/history`} className="text-foreground underline underline-offset-4">
+                <Link href={`${editor}/history`} className="text-link underline-offset-4 hover:underline">
                   Show the newest
                 </Link>
               </p>
             )}
           </section>
 
-          <section aria-labelledby="all-versions" className="flex flex-col gap-3">
-            <h2 id="all-versions" className="font-medium">
-              {versions.length === 1 ? "1 version" : `${versions.length} versions`}
-            </h2>
-            <ol className="-mx-3 flex flex-col">
-              {versions.map((v) => {
-                const selected = v.id === chosen?.id;
-                return (
-                  <li key={v.id}>
-                    <Link
-                      href={`${editor}/history?version=${v.id}`}
-                      scroll={false}
-                      aria-current={selected ? "page" : undefined}
-                      className={cn(
-                        "flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-muted",
-                        selected && "bg-muted",
-                      )}
-                    >
-                      <span className="flex items-baseline justify-between gap-4">
-                        <span className="truncate font-medium">{who(v)}</span>
-                        {isCurrent(v, project.version) && <span className="shrink-0 text-xs text-muted-foreground">Current</span>}
-                      </span>
-                      <span className="text-muted-foreground tabular-nums">{savedText(v)}</span>
-                      <span className="text-muted-foreground tabular-nums">{frameText(v)}</span>
-                      {v.restored_from !== null && <span className="text-muted-foreground">Restored an earlier version</span>}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+          <VersionList
+            shown={chosen?.id}
+            versions={versions.map((v) => ({
+              id: v.id,
+              href: `${editor}/history?version=${v.id}`,
+              who: who(v),
+              details: [savedText(v), frameText(v), ...(v.restored_from !== null ? ["Restored an earlier version"] : [])],
+              current: isCurrent(v, project.version),
+            }))}
+          />
         </div>
       )}
-
-      <div>
-        <Link href={editor} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-          Back to the editor
-        </Link>
-      </div>
     </div>
   );
 }

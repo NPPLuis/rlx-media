@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { PlusIcon } from "@/components/icons";
 
 import { createProject } from "@/app/video/actions";
+import { CUSTOM, SizePicker } from "@/components/forms/size-picker";
 import { FormMessage, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,10 +29,6 @@ export function NewProject({ brandId, label = "New video" }: { brandId: string; 
   const [formatId, setFormatId] = useState(videoFormats[0].id);
   const [size, setSize] = useState({ width: String(videoFormats[0].width), height: String(videoFormats[0].height) });
   const [fps, setFps] = useState(state.values?.fps ?? "30");
-  const formatItems = [
-    ...videoFormats.map((f) => ({ value: f.id, label: `${f.name}, ${f.width} × ${f.height}` })),
-    { value: "custom", label: "Custom size" },
-  ];
   const fpsItems = frameRates.map((r) => ({ value: String(r), label: `${r} frames per second` }));
 
   return (
@@ -58,31 +55,19 @@ export function NewProject({ brandId, label = "New video" }: { brandId: string; 
               defaultValue={state.values?.name}
               error={state.fields?.name}
             />
-            <Field>
-              <FieldLabel htmlFor="video-format">Format</FieldLabel>
-              <Select
-                items={formatItems}
-                value={formatId}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setFormatId(value);
-                  const f = videoFormats.find((x) => x.id === value);
-                  if (f) setSize({ width: String(f.width), height: String(f.height) });
-                }}
-              >
-                <SelectTrigger id="video-format" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {formatItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <SizePicker
+              label="Format"
+              sizes={videoFormats}
+              custom
+              value={formatId}
+              onChange={(id) => {
+                setFormatId(id);
+                const f = videoFormats.find((x) => x.id === id);
+                if (f) setSize({ width: String(f.width), height: String(f.height) });
+              }}
+            />
+            {/* Sent with every format, and shown when there is something to type. */}
+            <div className={formatId === CUSTOM || state.fields?.width || state.fields?.height ? "grid grid-cols-2 gap-4" : "hidden"}>
               <TextField
                 name="width"
                 label="Width in pixels"
@@ -90,7 +75,7 @@ export function NewProject({ brandId, label = "New video" }: { brandId: string; 
                 value={size.width}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, width: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={state.fields?.width}
               />
@@ -101,7 +86,7 @@ export function NewProject({ brandId, label = "New video" }: { brandId: string; 
                 value={size.height}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, height: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={state.fields?.height}
               />

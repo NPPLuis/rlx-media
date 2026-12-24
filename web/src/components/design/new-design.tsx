@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { PlusIcon } from "@/components/icons";
 
 import { createDesign } from "@/app/design/actions";
+import { CUSTOM, SizePicker } from "@/components/forms/size-picker";
 import { FormMessage, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FieldGroup } from "@/components/ui/field";
 import { formats } from "@/lib/design/formats";
 import type { FormState } from "@/lib/forms";
 
@@ -27,7 +27,6 @@ export function NewDesign({ brandId, label = "New design" }: { brandId: string; 
   const [state, action, pending] = useActionState(createDesign.bind(null, brandId), empty);
   const [formatId, setFormatId] = useState(formats[0].id);
   const [size, setSize] = useState({ width: String(formats[0].width), height: String(formats[0].height) });
-  const items = [...formats.map((f) => ({ value: f.id, label: `${f.name}, ${f.width} × ${f.height}` })), { value: "custom", label: "Custom size" }];
 
   return (
     <Dialog>
@@ -53,31 +52,19 @@ export function NewDesign({ brandId, label = "New design" }: { brandId: string; 
               defaultValue={state.values?.name}
               error={state.fields?.name}
             />
-            <Field>
-              <FieldLabel htmlFor="design-format">Format</FieldLabel>
-              <Select
-                items={items}
-                value={formatId}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setFormatId(value);
-                  const f = formats.find((x) => x.id === value);
-                  if (f) setSize({ width: String(f.width), height: String(f.height) });
-                }}
-              >
-                <SelectTrigger id="design-format" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <SizePicker
+              label="Format"
+              sizes={formats}
+              custom
+              value={formatId}
+              onChange={(id) => {
+                setFormatId(id);
+                const f = formats.find((x) => x.id === id);
+                if (f) setSize({ width: String(f.width), height: String(f.height) });
+              }}
+            />
+            {/* Sent with every format, and shown when there is something to type. */}
+            <div className={formatId === CUSTOM || state.fields?.width || state.fields?.height ? "grid grid-cols-2 gap-4" : "hidden"}>
               <TextField
                 name="width"
                 label="Width in pixels"
@@ -85,7 +72,7 @@ export function NewDesign({ brandId, label = "New design" }: { brandId: string; 
                 value={size.width}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, width: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={state.fields?.width}
               />
@@ -96,7 +83,7 @@ export function NewDesign({ brandId, label = "New design" }: { brandId: string; 
                 value={size.height}
                 onChange={(e) => {
                   setSize((s) => ({ ...s, height: e.target.value }));
-                  setFormatId("custom");
+                  setFormatId(CUSTOM);
                 }}
                 error={state.fields?.height}
               />

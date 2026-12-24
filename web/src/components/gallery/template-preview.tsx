@@ -1,49 +1,55 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import { ArtFrame } from "@/components/art/art-frame";
 import { withoutBrandFonts, type Scene } from "@/lib/design/scene";
-import { cn } from "@/lib/utils";
 
 const SceneView = dynamic(() => import("./scene-view").then((m) => m.SceneView), { ssr: false });
 
 /**
- * A template's artboard at its own proportions, centered in a square frame.
- * Without a scene (a document too large to send for a thumbnail) it shows an
- * empty artboard of the right shape.
+ * A design or a template, drawn at its own proportions once it comes near the
+ * screen. Without a scene (a document too large to send for a thumbnail) it is
+ * an empty sheet of the right shape.
  */
 export function TemplatePreview({
   scene,
   width,
   height,
   className,
-  inset = "inset-6",
+  inset,
   brandFonts = false,
 }: {
   scene: Scene | null;
   width: number;
   height: number;
-  /** Classes of the square frame. */
+  /** Classes of the frame, for other proportions than 4 by 3. */
   className?: string;
-  /** The space between the frame and the artboard, as Tailwind `inset-*` classes. */
+  /** The space between the frame and the sheet, as Tailwind `inset-*` classes. */
   inset?: string;
   /** Draws texts in the brand's fonts, for pages only the brand's people see. The gallery shows the fallback to everyone. */
   brandFonts?: boolean;
 }) {
-  const wide = width >= height;
   return (
-    <span className={cn("relative block aspect-square w-full rounded-xl bg-muted/50", className)}>
-      <span className={cn("absolute flex items-center justify-center", inset)}>
-        <span
-          className="block overflow-hidden rounded-sm bg-foreground/10 ring-1 ring-foreground/15"
-          style={{
-            width: wide ? "100%" : `${(width / height) * 100}%`,
-            height: wide ? `${(height / width) * 100}%` : "100%",
-          }}
-        >
-          {scene && <SceneView scene={brandFonts ? scene : withoutBrandFonts(scene)} />}
-        </span>
-      </span>
+    <ArtFrame width={width} height={height} className={className} inset={inset}>
+      {scene && <Near scene={brandFonts ? scene : withoutBrandFonts(scene)} />}
+    </ArtFrame>
+  );
+}
+
+function Near({ scene }: { scene: Scene }) {
+  const place = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!place.current) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "300px" });
+    observer.observe(place.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <span ref={place} className="block size-full">
+      {near && <SceneView scene={scene} />}
     </span>
   );
 }

@@ -1,21 +1,27 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRightIcon } from "@/components/icons";
 
-import { BrandLogo } from "@/components/brands/brand-logo";
-import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/shell/page-header";
+import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { ExportList } from "@/components/video/exports/export-list";
 import { getBrand } from "@/lib/brands/data";
 import type { Page } from "@/lib/http";
+import { pageOf } from "@/lib/page";
 import { videoRequest, type Export, type Project } from "@/lib/video/api";
 import { EXPORTS_PER_PAGE, exportsPath } from "@/lib/video/exports";
 
 export default function ExportsPage({ params, searchParams }: PageProps<"/video/[brandId]/[projectId]/exports">) {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-10">
+          <HeaderPlaceholder />
+          <ListPlaceholder rows={3} />
+        </div>
+      }
+    >
       <Exports params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -23,9 +29,7 @@ export default function ExportsPage({ params, searchParams }: PageProps<"/video/
 
 async function Exports({ params, searchParams }: Pick<PageProps<"/video/[brandId]/[projectId]/exports">, "params" | "searchParams">) {
   const { brandId, projectId } = await params;
-  const query = await searchParams;
-  const raw = Array.isArray(query.page) ? query.page[0] : query.page;
-  const page = Math.max(1, Math.min(10_000, Number.parseInt(raw ?? "1", 10) || 1));
+  const page = pageOf((await searchParams).page);
 
   const { brand, token, allowed } = await getBrand(brandId);
   const projectPath = `/projects/${encodeURIComponent(projectId)}`;
@@ -41,47 +45,23 @@ async function Exports({ params, searchParams }: Pick<PageProps<"/video/[brandId
   if (project.brand_id !== brand.id) notFound();
   if (!listed.ok) throw new Error("The exports could not be loaded");
   const { data: exports, meta } = listed.data;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.per_page));
   const editor = `/video/${brand.id}/${project.id}`;
 
   return (
     <div className="flex flex-col gap-10">
       <title>{`Exports of ${project.name}, ${brand.name}, rlx media`}</title>
-      <header className="flex flex-col gap-6">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          <Link href={`/dashboard/brands/${brand.id}`} className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground">
-            <BrandLogo brand={brand} size="xs" />
-            <span className="truncate">{brand.name}</span>
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <Link href={`/video/${brand.id}`} className="text-muted-foreground transition-colors hover:text-foreground">
-            Video
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <Link href={editor} className="min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground">
-            {project.name}
-          </Link>
-          <ChevronRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <span className="font-medium">Exports</span>
-        </nav>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Exports</h1>
-            <p className="mt-1 text-sm text-pretty text-muted-foreground">
-              MP4 files rendered from {project.name}.{" "}
-              {allowed.edit
-                ? "A finished export is saved to the brand's files while this page is open, and can be downloaded"
-                : "Finished exports can be downloaded"}
-            </p>
-          </div>
-          <Link href={editor} className={buttonVariants({ variant: "outline" })}>
-            Back to the editor
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        title="Exports"
+        description={
+          allowed.edit
+            ? "MP4 files rendered from the video. A finished one is saved to the brand's files while this page is open, and can be downloaded"
+            : "MP4 files rendered from the video, to download once they are finished"
+        }
+        back={{ href: editor, label: project.name }}
+      />
 
       {exports.length === 0 ? (
-        <Empty className="py-20">
+        <Empty className="py-16">
           <EmptyHeader>
             <EmptyTitle>{page > 1 ? "No exports on this page" : "No exports yet"}</EmptyTitle>
             <EmptyDescription>
@@ -93,23 +73,7 @@ async function Exports({ params, searchParams }: Pick<PageProps<"/video/[brandId
         <ExportList brandId={brand.id} exports={exports} canEdit={allowed.edit} />
       )}
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-center gap-4">
-          {page > 1 && (
-            <Link href={exportsPath(brand.id, project.id, page - 1)} className={buttonVariants({ variant: "outline" })}>
-              Previous
-            </Link>
-          )}
-          <span className="text-sm text-muted-foreground tabular-nums">
-            Page {page} of {pages}
-          </span>
-          {page < pages && (
-            <Link href={exportsPath(brand.id, project.id, page + 1)} className={buttonVariants({ variant: "outline" })}>
-              Next
-            </Link>
-          )}
-        </nav>
-      )}
+      <Pagination label="Export pages" page={page} pages={Math.ceil(meta.total / meta.per_page)} href={(n) => exportsPath(brand.id, project.id, n)} />
     </div>
   );
 }

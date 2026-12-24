@@ -8,6 +8,7 @@ import { DownloadIcon, TrashIcon } from "@/components/icons";
 import { deleteExport, saveExport } from "@/app/video/export-actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { List, ListItem } from "@/components/ui/list";
 import { Progress } from "@/components/ui/progress";
 import { formatBytes } from "@/lib/brands/api";
 import type { Export } from "@/lib/video/api";
@@ -73,13 +74,13 @@ export function ExportList({ brandId, exports, canEdit }: Props) {
   }, [exports, canEdit]);
 
   return (
-    <ul aria-label="Exports" className="flex flex-col divide-y">
+    <List aria-label="Exports">
       {exports.map((e) => (
-        <li key={e.id}>
+        <ListItem key={e.id}>
           <ExportRow brandId={brandId} item={e} canEdit={canEdit} saving={saving.has(e.id)} problem={problems[e.id]} onSave={() => void save(e.id)} />
-        </li>
+        </ListItem>
       ))}
-    </ul>
+    </List>
   );
 }
 
@@ -92,15 +93,15 @@ function ExportRow({ brandId, item, canEdit, saving, problem, onSave }: RowProps
   if (item.size_bytes !== null) details.push(formatBytes(item.size_bytes));
 
   return (
-    <div className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-1 flex-col">
         <p className="text-sm font-medium tabular-nums">{formatDateTime(item.created_at)}</p>
         <p className="text-xs text-muted-foreground tabular-nums">{details.join(", ")}</p>
         {running ? (
           <Progress
             value={item.status === "rendering" ? percent(item.progress) : null}
             aria-label={statusText(item)}
-            className="mt-1 max-w-sm gap-1.5"
+            className="mt-2 max-w-sm gap-1.5"
           >
             <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
               {statusText(item)}
@@ -111,7 +112,7 @@ function ExportRow({ brandId, item, canEdit, saving, problem, onSave }: RowProps
         ) : option === "saved" ? (
           <p className="text-xs text-muted-foreground">
             Saved to the{" "}
-            <Link href={`/dashboard/brands/${brandId}/files`} className="text-foreground underline-offset-4 hover:underline">
+            <Link href={`/dashboard/brands/${brandId}/files`} className="text-link underline-offset-4 hover:underline">
               brand&apos;s files
             </Link>
           </p>

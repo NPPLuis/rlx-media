@@ -61,7 +61,7 @@ export function VersionPreview({ brandId, document, width, height, files }: Prop
 
   return (
     <div ref={box} className="flex flex-col gap-3">
-      <div className="h-64 bg-muted/30 p-4 sm:h-80">
+      <div className="surface h-64 p-5 sm:h-96">
         <Preview
           brandId={brandId}
           timeline={timeline}
@@ -87,7 +87,7 @@ export function VersionPreview({ brandId, document, width, height, files }: Prop
           {formatTime(time, true)} of {formatTime(total, true)}
         </span>
       </div>
-      <div className="border-t">
+      <div className="surface overflow-hidden">
         <TimelineView
           timeline={timeline}
           time={time}
