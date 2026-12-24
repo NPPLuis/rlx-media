@@ -71,7 +71,7 @@ func (c *client) once() *client {
 }
 
 // json sends body as JSON (when not nil) and decodes the response into out
-// (when not nil).
+// (when not nil). A *[]byte gets the response as it is.
 func (c *client) json(ctx context.Context, method, path string, body, out any) error {
 	var reader io.Reader
 	if body != nil {
@@ -139,6 +139,10 @@ func (c *client) send(req *http.Request, out any) error {
 		}
 		_ = json.Unmarshal(raw, &body)
 		return &apiError{Status: res.StatusCode, Code: body.Error.Code, Message: body.Error.Message, Fields: body.Error.Fields}
+	}
+	if file, ok := out.(*[]byte); ok {
+		*file = raw
+		return nil
 	}
 	if out == nil || len(raw) == 0 {
 		return nil

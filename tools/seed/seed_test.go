@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"image/png"
 	"io"
 	"net/http"
@@ -103,9 +104,6 @@ func TestSampleDataIsConsistent(t *testing.T) {
 				}
 			}
 			if l := b.Loyalty; l != nil {
-				if !canEdit(l.By) {
-					t.Errorf("loyalty card made by %s, who cannot edit the brand", l.By)
-				}
 				checkLoyalty(t, l)
 			}
 		})
@@ -372,6 +370,78 @@ func TestClientDecodesErrors(t *testing.T) {
 	}
 	if err := newClient(srv.URL).json(t.Context(), http.MethodGet, "/x", nil, nil); !hasStatus(err, http.StatusUnauthorized) {
 		t.Fatalf("without a token: %v", err)
+	}
+}
+
+// The loyalty service may never have heard of a brand that is older than itself.
+// The seed then has to make the brands service announce it, without changing it.
+func TestLoyaltyCardOfAnOlderBrand(t *testing.T) {
+	for _, fresh := range []bool{true, false} {
+		t.Run(fmt.Sprintf("fresh %v", fresh), func(t *testing.T) {
+			asked, uploads, made := 0, 0, false
+			keys := map[string]bool{}
+			refuse := func(w http.ResponseWriter, code string) {
+				w.WriteHeader(http.StatusNotFound)
+				fmt.Fprintf(w, `{"error":{"code":%q}}`, code)
+			}
+			action := func(w http.ResponseWriter, r *http.Request) {
+				if key := r.Header.Get("Idempotency-Key"); key == "" || keys[key] {
+					t.Errorf("%s has no key of its own", r.URL.Path)
+				} else {
+					keys[key] = true
+				}
+			}
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /brands/b1/program", func(w http.ResponseWriter, r *http.Request) {
+				asked++
+				switch {
+				case made:
+					fmt.Fprint(w, `{"slug":"northwind"}`)
+				case uploads == 0 && (asked == 1 || !fresh):
+					refuse(w, "brand_not_found")
+				default:
+					refuse(w, "program_not_found")
+				}
+			})
+			mux.HandleFunc("PUT /brands/b1/program", func(w http.ResponseWriter, r *http.Request) {
+				made = true
+				fmt.Fprint(w, `{"slug":"northwind"}`)
+			})
+			mux.HandleFunc("GET /brands/b1/logo", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "<svg>theirs</svg>") })
+			mux.HandleFunc("PUT /brands/b1/logo", func(w http.ResponseWriter, r *http.Request) {
+				uploads++
+				file, _, err := r.FormFile("file")
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if raw, _ := io.ReadAll(file); string(raw) != "<svg>theirs</svg>" {
+					t.Errorf("the logo became %q", raw)
+				}
+			})
+			mux.HandleFunc("POST /public/programs/northwind/cards", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"card":{"code":"ABCD2345"}}`) })
+			mux.HandleFunc("POST /brands/b1/cards/ABCD2345/stamps", action)
+			mux.HandleFunc("POST /brands/b1/cards/ABCD2345/claims", action)
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			s := newSeeder(config{BrandsURL: srv.URL, LoyaltyURL: srv.URL})
+			for run := range 2 {
+				if err := s.ensureLoyalty(t.Context(), brands[0], "b1", fresh && run == 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			visits := 0
+			for _, c := range brands[0].Loyalty.Customers {
+				visits += len(c.Visits) + c.Used
+			}
+			if len(keys) != visits {
+				t.Errorf("%d actions in two runs, want %d in the first and none in the second", len(keys), visits)
+			}
+			if want := map[bool]int{true: 0, false: 1}[fresh]; uploads != want {
+				t.Errorf("the logo was uploaded %d times, want %d", uploads, want)
+			}
+		})
 	}
 }
 

@@ -80,7 +80,6 @@ type template struct {
 
 // loyalty is a sample loyalty card with the customers who have it.
 type loyalty struct {
-	By     string
 	Name   string
 	Reward string
 	// Stamps is how many earn the reward.
@@ -190,7 +189,6 @@ var brands = []brand{
 			{Name: "Opening hours, square post", By: "sara.lindqvist@example.com", Layout: squareLayout, Title: "Open every day", Body: "Weekdays 7 to 18, weekends 9 to 17", Footer: "Northwind Coffee", Template: &template{Title: "Opening hours post", Category: "post", Description: "A square post for opening hours on a dark background, with one accent circle.", Tags: []string{"opening hours", "cafe"}, Likes: []string{"elena.radu@example.com"}}},
 		},
 		Loyalty: &loyalty{
-			By:       "elena.radu@example.com",
 			Name:     "Coffee card",
 			Reward:   "A free filter coffee",
 			Stamps:   8,

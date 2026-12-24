@@ -179,7 +179,7 @@ func (s *seeder) ensureBrand(ctx context.Context, b brand) error {
 	if err := s.ensureTemplates(ctx, b, designs); err != nil {
 		return err
 	}
-	return s.ensureLoyalty(ctx, b, found.ID)
+	return s.ensureLoyalty(ctx, b, found.ID, created)
 }
 
 // missingFields returns the brand fields that are still empty, so a run that
