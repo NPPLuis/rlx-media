@@ -1,7 +1,8 @@
 // Command seed fills a running rlx media stack with sample accounts, brands,
-// files, collaborators, designs and gallery templates. It goes through the services' HTTP APIs
-// like any client, so every change emits its events. Running it again only
-// adds what is missing and never changes what is already there.
+// files, collaborators, designs, gallery templates and a loyalty card with
+// customers. It goes through the services' HTTP APIs like any client, so every
+// change emits its events. Running it again only adds what is missing and never
+// changes what is already there.
 package main
 
 import (
@@ -22,6 +23,7 @@ type config struct {
 	BrandsURL  string
 	DesignsURL string
 	GalleryURL string
+	LoyaltyURL string
 	Password   string
 }
 
@@ -31,6 +33,7 @@ func loadConfig() (config, error) {
 		BrandsURL:  env("BRANDS_SERVICE_URL", "http://localhost:8082"),
 		DesignsURL: env("DESIGNS_SERVICE_URL", "http://localhost:8083"),
 		GalleryURL: env("GALLERY_SERVICE_URL", "http://localhost:8084"),
+		LoyaltyURL: env("LOYALTY_SERVICE_URL", "http://localhost:8088"),
 		Password:   env("SEED_PASSWORD", "sample-password"),
 	}
 	if n := len(cfg.Password); n < 8 || n > 72 {
@@ -70,7 +73,7 @@ func main() {
 }
 
 func checkHealth(ctx context.Context, cfg config) error {
-	for _, base := range []string{cfg.AuthURL, cfg.BrandsURL, cfg.DesignsURL, cfg.GalleryURL} {
+	for _, base := range []string{cfg.AuthURL, cfg.BrandsURL, cfg.DesignsURL, cfg.GalleryURL, cfg.LoyaltyURL} {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		err := newClient(base).json(ctx, http.MethodGet, "/healthz", nil, nil)
 		cancel()

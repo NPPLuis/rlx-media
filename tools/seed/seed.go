@@ -13,7 +13,7 @@ import (
 )
 
 // eventWait is how long to wait for a Kafka event to reach the brands,
-// designs or gallery service before giving up.
+// designs, gallery or loyalty service before giving up.
 const eventWait = 60 * time.Second
 
 type session struct {
@@ -56,6 +56,7 @@ type seeder struct {
 	brands   *client
 	designs  *client
 	gallery  *client
+	loyalty  *client
 	sessions map[string]session
 }
 
@@ -66,6 +67,7 @@ func newSeeder(cfg config) *seeder {
 		brands:   newClient(cfg.BrandsURL),
 		designs:  newClient(cfg.DesignsURL),
 		gallery:  newClient(cfg.GalleryURL),
+		loyalty:  newClient(cfg.LoyaltyURL),
 		sessions: map[string]session{},
 	}
 }
@@ -120,7 +122,8 @@ func (s *seeder) as(c *client, email string) *client {
 }
 
 // ensureBrand finds the owner's brand by name or creates it, then adds
-// whatever of its logo, texts, collaborators, files and designs is missing.
+// whatever of its logo, texts, collaborators, files, designs and loyalty card
+// is missing.
 func (s *seeder) ensureBrand(ctx context.Context, b brand) error {
 	owner := s.as(s.brands, b.Owner)
 	var brands list[brandView]
@@ -173,7 +176,10 @@ func (s *seeder) ensureBrand(ctx context.Context, b brand) error {
 	if err != nil {
 		return err
 	}
-	return s.ensureTemplates(ctx, b, designs)
+	if err := s.ensureTemplates(ctx, b, designs); err != nil {
+		return err
+	}
+	return s.ensureLoyalty(ctx, b, found.ID)
 }
 
 // missingFields returns the brand fields that are still empty, so a run that

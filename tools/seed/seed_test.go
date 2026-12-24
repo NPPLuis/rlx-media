@@ -102,6 +102,12 @@ func TestSampleDataIsConsistent(t *testing.T) {
 					checkTemplate(t, d, emails, titles)
 				}
 			}
+			if l := b.Loyalty; l != nil {
+				if !canEdit(l.By) {
+					t.Errorf("loyalty card made by %s, who cannot edit the brand", l.By)
+				}
+				checkLoyalty(t, l)
+			}
 		})
 	}
 	if len(titles) == 0 {
@@ -147,6 +153,49 @@ func checkTemplate(t *testing.T, d design, emails, titles map[string]bool) {
 			t.Errorf("template %s: like by %s, not a sample account or listed twice", d.Name, email)
 		}
 		liked[email] = true
+	}
+}
+
+var firstName = regexp.MustCompile(`^\p{L}[\p{L}\p{M} .'’-]*$`)
+
+// checkLoyalty holds a sample loyalty card to the loyalty service's validation,
+// and its customers to rewards they can have earned.
+func checkLoyalty(t *testing.T, l *loyalty) {
+	t.Helper()
+	if n := utf8.RuneCountInString(l.Name); n < 1 || n > 60 {
+		t.Errorf("loyalty card: name length %d", n)
+	}
+	if n := utf8.RuneCountInString(l.Reward); n < 1 || n > 80 {
+		t.Errorf("loyalty card: reward length %d", n)
+	}
+	if l.Stamps < 3 || l.Stamps > 12 {
+		t.Errorf("loyalty card: %d stamps", l.Stamps)
+	}
+	if utf8.RuneCountInString(l.Terms) > 2000 || utf8.RuneCountInString(l.Contact) > 300 || utf8.RuneCountInString(l.Operator) > 300 {
+		t.Error("loyalty card: a text is too long")
+	}
+	for _, c := range l.Customers {
+		if !firstName.MatchString(c.FirstName) || utf8.RuneCountInString(c.FirstName) > 40 {
+			t.Errorf("customer %q", c.FirstName)
+		}
+		total := 0
+		for _, stamps := range c.Visits {
+			if stamps < 1 || stamps > 10 {
+				t.Errorf("customer %s: %d stamps at once", c.FirstName, stamps)
+			}
+			total += stamps
+		}
+		if c.Used > total/l.Stamps {
+			t.Errorf("customer %s used %d rewards and earned %d", c.FirstName, c.Used, total/l.Stamps)
+		}
+	}
+}
+
+func TestNewUUID(t *testing.T) {
+	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	first, second := newUUID(), newUUID()
+	if !uuid.MatchString(first) || !uuid.MatchString(second) || first == second {
+		t.Fatalf("got %s and %s", first, second)
 	}
 }
 

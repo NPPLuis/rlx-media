@@ -78,6 +78,27 @@ type template struct {
 	Likes       []string
 }
 
+// loyalty is a sample loyalty card with the customers who have it.
+type loyalty struct {
+	By     string
+	Name   string
+	Reward string
+	// Stamps is how many earn the reward.
+	Stamps    int
+	Terms     string
+	Contact   string
+	Operator  string
+	Customers []customer
+}
+
+// customer is someone with the card: how many stamps they got at each visit,
+// and how many of their rewards they have used since.
+type customer struct {
+	FirstName string
+	Visits    []int
+	Used      int
+}
+
 // brand is a sample brand with everything that hangs off it.
 type brand struct {
 	Name          string
@@ -89,6 +110,8 @@ type brand struct {
 	Collaborators []collaborator
 	Files         []file
 	Designs       []design
+	// Loyalty is the brand's loyalty card, nil for a brand without one.
+	Loyalty *loyalty
 }
 
 // Indexes into brand.Colors that every sample brand follows, so the builders
@@ -165,6 +188,23 @@ var brands = []brand{
 		Designs: []design{
 			{Name: "Autumn roast, story", By: "elena.radu@example.com", Layout: storyLayout, Title: "Autumn roast", Body: "Washed coffees from Ethiopia and Colombia, roasted every Thursday", Footer: "Northwind Coffee, Oslo", Image: "pattern.png", Template: &template{Title: "Autumn roast story", Category: "story", Description: "A story for a seasonal coffee, with a pattern across the top and room for two lines about the roast.", Tags: []string{"coffee", "autumn", "seasonal"}, Likes: []string{"mihai.popescu@example.com", "ioana.stan@example.com", "tom.becker@example.com"}}},
 			{Name: "Opening hours, square post", By: "sara.lindqvist@example.com", Layout: squareLayout, Title: "Open every day", Body: "Weekdays 7 to 18, weekends 9 to 17", Footer: "Northwind Coffee", Template: &template{Title: "Opening hours post", Category: "post", Description: "A square post for opening hours on a dark background, with one accent circle.", Tags: []string{"opening hours", "cafe"}, Likes: []string{"elena.radu@example.com"}}},
+		},
+		Loyalty: &loyalty{
+			By:       "elena.radu@example.com",
+			Name:     "Coffee card",
+			Reward:   "A free filter coffee",
+			Stamps:   8,
+			Terms:    "One stamp for every coffee, also to take away.\nA reward can be used on any later visit.",
+			Contact:  "Northwind Coffee, Oslo",
+			Operator: "Northwind Coffee, Oslo (sample data)",
+			Customers: []customer{
+				{FirstName: "Ingrid", Visits: []int{1, 1, 1}},
+				{FirstName: "Jonas", Visits: []int{2, 1, 2, 2}},
+				{FirstName: "Maria", Visits: []int{2, 2, 2, 2, 1}},
+				{FirstName: "Priya", Visits: []int{4, 4, 4, 4, 3}, Used: 1},
+				{FirstName: "Sofie", Visits: []int{1}},
+				{FirstName: "Ola"},
+			},
 		},
 	},
 	{

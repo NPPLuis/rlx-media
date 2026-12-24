@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,6 +47,8 @@ type client struct {
 	http  *http.Client
 	base  string
 	token string
+	// key identifies one request, so the service carries it out once.
+	key string
 }
 
 func newClient(base string) *client {
@@ -56,6 +59,14 @@ func newClient(base string) *client {
 func (c *client) as(token string) *client {
 	copy := *c
 	copy.token = token
+	return &copy
+}
+
+// once returns a copy of the client for a single request that must not be
+// carried out twice.
+func (c *client) once() *client {
+	copy := *c
+	copy.key = newUUID()
 	return &copy
 }
 
@@ -106,6 +117,9 @@ func (c *client) send(req *http.Request, out any) error {
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	if c.key != "" {
+		req.Header.Set("Idempotency-Key", c.key)
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return err
@@ -132,6 +146,14 @@ func (c *client) send(req *http.Request, out any) error {
 	return json.Unmarshal(raw, out)
 }
 
+// newUUID returns a random UUID, version 4.
+func newUUID() string {
+	var b [16]byte
+	rand.Read(b[:]) // never fails
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
 // query builds "?q=...&per_page=100" for list endpoints.
 func query(q string) string {
 	v := url.Values{}
@@ -142,7 +164,7 @@ func query(q string) string {
 	return "?" + v.Encode()
 }
 
-// waitFor retries fn while it fails with a 404. The brands and designs
+// waitFor retries fn while it fails with a 404. The brands, designs and loyalty
 // services learn about new accounts and memberships from Kafka events, so a
 // request made right after the change can be refused until the event lands.
 func waitFor(ctx context.Context, timeout time.Duration, fn func() error) error {
