@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { copyDesignAtSize, deleteDesign } from "@/app/design/actions";
+import { PenToolIcon } from "@/components/icons";
 import { ArtFrame } from "@/components/art/art-frame";
 import { ArtShelf, ArtTile, artColumns } from "@/components/art/art-shelf";
 import { ItemMenu } from "@/components/art/item-menu";
@@ -9,7 +10,7 @@ import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination } from "@/components/ui/pagination";
 import { formatDate } from "@/lib/brands/api";
 import { getBrand } from "@/lib/brands/data";
@@ -58,6 +59,7 @@ async function Designs({ params, searchParams }: Pick<PageProps<"/design/[brandI
       {designs.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><PenToolIcon /></EmptyMedia>
             <EmptyTitle>{page > 1 ? "No designs on this page" : "No designs yet"}</EmptyTitle>
             <EmptyDescription>
               {allowed.edit

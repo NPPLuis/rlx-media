@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckIcon, CircleDashedIcon, HistoryIcon, PlusIcon, SendIcon, TrashIcon, WrenchIcon, XIcon } from "@/components/icons";
 
 import {
@@ -83,6 +83,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
   const currentId = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const problem = useId();
   // The editor's callbacks change with every render; the panel always calls the latest.
   const editorRef = useRef({ runTool, context });
   useEffect(() => {
@@ -375,12 +376,9 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             startTransition(() => send(data));
           }}
           className="flex shrink-0 flex-col gap-2 border-t p-4">
-          <label htmlFor="assistant-text" className="sr-only">
-            Message to Claude
-          </label>
           <div className="flex items-end gap-2">
             <Textarea
-              id="assistant-text"
+              aria-label="Message to Claude"
               name="text"
               rows={2}
               maxLength={8000}
@@ -394,7 +392,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
               }}
               placeholder="Make the headline bigger and use the brand's blue"
               aria-invalid={Boolean(sendState.message) || undefined}
-              aria-describedby={sendState.message ? "assistant-error" : undefined}
+              aria-describedby={sendState.message ? problem : undefined}
               className="max-h-40 min-h-9 resize-none"
             />
             <Button type="submit" size="icon" aria-label="Send" title="Send (Enter)" disabled={busy}>
@@ -402,7 +400,7 @@ export function AssistantPanel({ brandId, editor, subjectId, tools, context, run
             </Button>
           </div>
           {sendState.message && (
-            <p id="assistant-error" role="alert" className="text-sm text-destructive">
+            <p id={problem} role="alert" className="text-sm text-destructive">
               {sendState.message}
             </p>
           )}

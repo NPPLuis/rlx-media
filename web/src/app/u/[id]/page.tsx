@@ -65,11 +65,9 @@ function PrivateNotice({ name, rel }: { name: string; rel: Relation }) {
         ? `Sign in and ask to follow ${name} to see their bio and the people they follow`
         : `Ask to follow ${name} to see their bio and the people they follow`;
   return (
-    <section aria-labelledby="private-title" className="surface flex flex-col items-center gap-2 px-6 py-12 text-center">
+    <section className="surface flex flex-col items-center gap-2 px-6 py-12 text-center">
       <LockIcon className="mb-2 size-8 text-muted-foreground" />
-      <h2 id="private-title" className="text-lg font-semibold">
-        This profile is private
-      </h2>
+      <h2 className="text-lg font-semibold">This profile is private</h2>
       <p className="max-w-sm text-sm text-pretty text-muted-foreground">{next}</p>
     </section>
   );

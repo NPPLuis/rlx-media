@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
+import { artColumns } from "@/components/art/art-shelf";
 import { TemplateGrid } from "@/components/gallery/template-card";
+import { TilesPlaceholder } from "@/components/shell/placeholders";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { galleryRequest, type CategoryCount, type Template } from "@/lib/gallery/api";
@@ -17,6 +19,7 @@ import {
 } from "@/lib/gallery/landing";
 import { withPreviews, type CardTemplate } from "@/lib/gallery/previews";
 import type { Page } from "@/lib/http";
+import { cn } from "@/lib/utils";
 
 const ROW = "lg:grid-cols-4";
 
@@ -109,13 +112,9 @@ function Row({ title, href, templates }: { title: string; href: string; template
 
 function Placeholder() {
   return (
-    <div className="mt-8 flex flex-col gap-14" aria-hidden="true">
-      <Skeleton className="h-24 w-full" />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
-        {Array.from({ length: LANDING_COUNT }, (_, i) => (
-          <Skeleton key={i} className="aspect-square w-full rounded-2xl" />
-        ))}
-      </div>
+    <div className="mt-8 flex flex-col gap-14">
+      <Skeleton aria-hidden="true" className="h-9 w-full max-w-xl pointer-coarse:h-11" />
+      <TilesPlaceholder tiles={LANDING_COUNT} className={cn(artColumns, ROW)} tile="aspect-4/3" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CircleIcon,
@@ -105,6 +105,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
   const [panels, setPanels] = useState(false);
   const router = useRouter();
   useWholeWindow();
+  const sheet = useId();
   const stage = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignNode[]>([]);
 
@@ -544,7 +545,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
               aria-label="Layers and properties"
               title="Layers and properties"
               aria-pressed={panels}
-              aria-controls="design-panels"
+              aria-controls={sheet}
               onClick={() => {
                 setPanels((open) => !open);
                 setAssistant(false);
@@ -662,7 +663,7 @@ export function DesignEditor({ brand, design, readOnly, published }: Props) {
 
         {panels && !readOnly && (
           <aside
-            id="design-panels"
+            id={sheet}
             aria-label="Layers and properties"
             className="panel fixed inset-x-0 bottom-0 z-20 max-h-[55dvh] animate-in overflow-y-auto rounded-b-none pb-[env(safe-area-inset-bottom)] shadow-float duration-280 ease-smooth slide-in-from-bottom lg:hidden"
           >

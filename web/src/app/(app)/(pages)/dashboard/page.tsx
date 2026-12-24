@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 
+import { BrandsIcon } from "@/components/icons";
 import { StatList, type Stat } from "@/components/brands/stat-list";
 import { BrandGrid, brandGrid, brandTile } from "@/components/dashboard/brand-grid";
 import { BrandSelect } from "@/components/dashboard/brand-select";
 import { NewBrand } from "@/components/dashboard/new-brand";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAccount } from "@/lib/auth/session";
@@ -49,6 +50,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/dashboard">, "searchP
     return (
       <Empty className="py-24">
         <EmptyHeader>
+          <EmptyMedia><BrandsIcon /></EmptyMedia>
           <EmptyTitle>No brands yet</EmptyTitle>
           <EmptyDescription>
             A brand keeps its logo, colors, description and files in one place. Create one, or ask someone to add you
@@ -72,11 +74,9 @@ async function Overview({ searchParams }: Pick<PageProps<"/dashboard">, "searchP
         <Pagination label="Brand pages" page={page} pages={Math.ceil(meta.total / meta.per_page)} href={(n) => `/dashboard?page=${n}`} />
       </section>
 
-      <section aria-labelledby="totals-title" className="flex flex-col gap-6">
+      <section aria-label="Totals" className="flex flex-col gap-6">
         <div className="flex min-h-9 items-center justify-between gap-4">
-          <h2 id="totals-title" className="text-xl font-semibold">
-            Totals
-          </h2>
+          <h2 className="text-xl font-semibold">Totals</h2>
           <BrandSelect brands={choices} selected={current?.id ?? "all"} />
         </div>
         <Suspense key={current?.id ?? "all"} fallback={<StatsPlaceholder />}>

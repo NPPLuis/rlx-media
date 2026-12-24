@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,9 @@ type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
 
 /** A labelled input with its hint or error, wired up for screen readers. */
 export function TextField({ name, label, hint, error, id, ...input }: TextFieldProps) {
-  const fieldId = id ?? name;
+  // Not the name: the page before this one stays in the document, hidden, and may have a field of the same name.
+  const own = useId();
+  const fieldId = id ?? own;
   const described = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
   return (
     <Field data-invalid={error ? true : undefined}>

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { FieldRow, RowInput } from "@/components/ui/list";
 
@@ -8,16 +8,19 @@ export function TextRow({
   label,
   hint,
   error,
-  id = name,
+  id,
   ...input
 }: { name: string; label: string; hint?: string; error?: string } & Omit<ComponentProps<"input">, "name">) {
+  // Not the name, for the reason `TextField` gives.
+  const own = useId();
+  const fieldId = id ?? own;
   return (
-    <FieldRow label={label} htmlFor={id} hint={hint} error={error}>
+    <FieldRow label={label} htmlFor={fieldId} hint={hint} error={error}>
       <RowInput
-        id={id}
+        id={fieldId}
         name={name}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}
         {...input}
       />
     </FieldRow>

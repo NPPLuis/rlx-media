@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CameraIcon, ScanQrCodeIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
   const [noCamera, setNoCamera] = useState(false);
   const [typed, setTyped] = useState("");
   const [typedProblem, setTypedProblem] = useState<string>();
+  const field = useId();
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLInputElement>(null);
 
@@ -187,12 +188,12 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
           onCode(code);
         }}
       >
-        <label htmlFor="card-code" className="block px-4 pb-2 text-xs text-muted-foreground">
+        <label htmlFor={field} className="block px-4 pb-2 text-xs text-muted-foreground">
           Or type the code under it
         </label>
         <div className={cn("surface flex items-center gap-2 py-2 pr-2 pl-4", rowFocus)}>
           <RowInput
-            id="card-code"
+            id={field}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder="K7MP 3XQA"
@@ -201,7 +202,7 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
             spellCheck={false}
             maxLength={20}
             aria-invalid={typedProblem ? true : undefined}
-            aria-describedby={typedProblem ? "card-code-error" : undefined}
+            aria-describedby={typedProblem ? `${field}-error` : undefined}
             className="flex-1 tracking-wider uppercase tabular-nums"
           />
           <Button type="submit" variant="outline">
@@ -209,7 +210,7 @@ export function Scanner({ onCode, startWithCamera = false }: { onCode: (code: st
           </Button>
         </div>
         {typedProblem && (
-          <p id="card-code-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+          <p id={`${field}-error`} role="alert" className="px-4 pt-2 text-xs text-destructive">
             {typedProblem}
           </p>
         )}

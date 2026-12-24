@@ -27,7 +27,6 @@ export function NewFolder({ brandId, parentId, parentName }: { brandId: string; 
     >
       {(state) => (
         <TextField
-          id="new-folder-name"
           name="name"
           label="Name"
           required

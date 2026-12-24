@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { formatOf } from "@/lib/design/formats";
 import {
@@ -81,6 +81,8 @@ export function Canvas({
   panning,
   readOnly,
 }: Props) {
+  // Another design can still be in the document, hidden, with an artboard of another size.
+  const clip = useId();
   const { scene } = history;
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -532,13 +534,13 @@ export function Canvas({
         aria-label="Design canvas"
       >
         <defs>
-          <clipPath id="artboard-clip">
+          <clipPath id={clip}>
             <rect width={scene.width} height={scene.height} />
           </clipPath>
         </defs>
         <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}>
           <rect width={scene.width} height={scene.height} fill="none" className="stroke-foreground/15" strokeWidth={1 / viewport.zoom} />
-          <g id="artboard-content" clipPath="url(#artboard-clip)">
+          <g id="artboard-content" clipPath={`url(#${clip})`}>
             <rect width={scene.width} height={scene.height} fill={scene.background} />
             {scene.nodes.map((node) => (
               <g key={node.id} style={editing?.id === node.id ? { opacity: 0 } : undefined}>

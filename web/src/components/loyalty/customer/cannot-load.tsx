@@ -1,11 +1,15 @@
+import { StampIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 /** For customers when their card cannot be read. Its language is not known then, so this is in both. */
 export function CannotLoad({ retry }: { retry: () => void }) {
   return (
     <Empty role="main" className="min-h-[70dvh]">
       <EmptyHeader lang="ro">
+        <EmptyMedia>
+          <StampIcon />
+        </EmptyMedia>
         <EmptyTitle role="heading" aria-level={1}>Cardul nu s-a putut deschide</EmptyTitle>
         <EmptyDescription>Verifică dacă ai internet și încearcă din nou</EmptyDescription>
       </EmptyHeader>

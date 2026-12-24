@@ -1,10 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 
-import { ChevronRightIcon, DownloadIcon, FolderIcon } from "@/components/icons";
+import { ChevronRightIcon, DownloadIcon, FolderIcon, SearchIcon } from "@/components/icons";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListItem } from "@/components/ui/list";
 import { Pagination } from "@/components/ui/pagination";
 import { brandsRequest, formatBytes, formatDate, type Collaborator, type Resource } from "@/lib/brands/api";
@@ -92,6 +92,7 @@ export async function Library({
         {filters}
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><FolderIcon /></EmptyMedia>
             <EmptyTitle>This folder does not exist any more</EmptyTitle>
             <EmptyDescription>Someone deleted it. What was in it is not lost, since only empty folders can be deleted</EmptyDescription>
           </EmptyHeader>
@@ -140,6 +141,7 @@ export async function Library({
       {nothing ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia>{filtered ? <SearchIcon /> : <FolderIcon />}</EmptyMedia>
             <EmptyTitle>{filtered ? "No files match" : current ? "This folder is empty" : "No files yet"}</EmptyTitle>
             <EmptyDescription>
               {filtered

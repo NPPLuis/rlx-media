@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { restoreProjectVersion } from "@/app/video/actions";
+import { HistoryIcon } from "@/components/icons";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { VersionList } from "@/components/versions/version-list";
 import { VersionPreview } from "@/components/video/history/version-preview";
 import { authRequest } from "@/lib/auth/api";
@@ -86,13 +87,14 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
       {versions.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><HistoryIcon /></EmptyMedia>
             <EmptyTitle>No versions yet</EmptyTitle>
             <EmptyDescription>This video was last saved before the history existed. Its history starts with the next save</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <section aria-labelledby="shown-version" className="flex min-w-0 flex-col gap-5">
+          <section aria-label="The version shown" className="flex min-w-0 flex-col gap-5">
             {shown && chosen ? (
               <>
                 <VersionPreview
@@ -105,7 +107,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
                   files={media}
                 />
                 <div className="flex flex-col gap-1">
-                  <h2 id="shown-version" className="text-lg font-semibold">
+                  <h2 className="text-lg font-semibold">
                     {isCurrent(chosen, project.version) ? "The video as it is now" : `Saved by ${midSentence(who(chosen))}`}
                   </h2>
                   <p className="text-sm text-muted-foreground tabular-nums">
@@ -136,7 +138,7 @@ async function Content({ params, searchParams }: PageProps<"/video/[brandId]/[pr
                 )}
               </>
             ) : (
-              <p id="shown-version" className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 This version is no longer in the history.{" "}
                 <Link href={`${editor}/history`} className="text-link underline-offset-4 hover:underline">
                   Show the newest

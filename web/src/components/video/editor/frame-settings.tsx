@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import { CUSTOM, SizePicker } from "@/components/forms/size-picker";
 import { TextField } from "@/components/forms/text-field";
@@ -14,6 +14,7 @@ const fpsItems = frameRates.map((r) => ({ value: String(r), label: `${r} frames 
 
 /** A dialog that changes the project's frame size and frame rate. */
 export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (frame: Frame) => void }) {
+  const rate = useId();
   const [open, setOpen] = useState(false);
   const [formatId, setFormatId] = useState(formatFor(frame.width, frame.height));
   const [size, setSize] = useState({ width: String(frame.width), height: String(frame.height) });
@@ -65,7 +66,6 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
             <div className={formatId === CUSTOM || fields.width || fields.height ? "grid grid-cols-2 gap-4" : "hidden"}>
               <TextField
                 name="width"
-                id="frame-width"
                 label="Width in pixels"
                 inputMode="numeric"
                 value={size.width}
@@ -77,7 +77,6 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
               />
               <TextField
                 name="height"
-                id="frame-height"
                 label="Height in pixels"
                 inputMode="numeric"
                 value={size.height}
@@ -89,9 +88,9 @@ export function FrameSettings({ frame, onApply }: { frame: Frame; onApply: (fram
               />
             </div>
             <Field data-invalid={fields.fps ? true : undefined}>
-              <FieldLabel htmlFor="frame-fps">Frame rate</FieldLabel>
+              <FieldLabel htmlFor={rate}>Frame rate</FieldLabel>
               <Select items={fpsItems} value={fps} onValueChange={(value) => value && setFps(value)}>
-                <SelectTrigger id="frame-fps" className="w-full">
+                <SelectTrigger id={rate} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

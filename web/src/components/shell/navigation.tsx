@@ -40,8 +40,10 @@ const useTask = () => useSelectedLayoutSegment() === "(tasks)";
 /** The navigation of signed-in pages on wide screens. */
 export function Sidebar({ brands, account }: NavigationProps) {
   const path = usePathname();
-  const brandId = brandIn(path);
-  const brand = brands.find((b) => b.id === brandId);
+  const inPath = brandIn(path);
+  const brand = brands.find((b) => b.id === inPath);
+  // A brand that was deleted has no places to go to. Administrators open brands that are not in their list, and a list ends at 100.
+  const brandId = brand || account.role === "admin" || brands.length >= 100 ? inPath : undefined;
   return (
     <aside className="surface fixed inset-y-3 left-3 z-20 hidden w-62 flex-col gap-1 overflow-y-auto p-2 lg:flex">
       <div className="px-2.5 pt-2 pb-3">

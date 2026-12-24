@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 
+import { SparklesIcon } from "@/components/icons";
 import { GenerateForms, type SourceOption } from "@/components/ai/generate-forms";
 import { JobList } from "@/components/ai/job-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { LinkTabs } from "@/components/ui/link-tabs";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,9 +91,9 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
         <p className="text-sm text-muted-foreground">Only the brand&apos;s owner and editors can generate. You can see and download the results</p>
       )}
 
-      <section aria-labelledby="jobs-heading" className="flex flex-col gap-6 pt-4">
+      <section aria-label="Generated" className="flex flex-col gap-6 pt-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 id="jobs-heading" className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold">
             Generated
           </h2>
           <LinkTabs
@@ -108,6 +109,7 @@ async function Generate({ params, searchParams }: Pick<PageProps<"/ai/[brandId]"
         {jobs.length === 0 ? (
           <Empty className="py-16">
             <EmptyHeader>
+              <EmptyMedia><SparklesIcon /></EmptyMedia>
               <EmptyTitle>{page > 1 ? "Nothing on this page" : kind ? `No ${kindPlurals[kind].toLowerCase()} yet` : "Nothing generated yet"}</EmptyTitle>
               <EmptyDescription>
                 {allowed.edit ? "What you generate shows here with its progress, then lands in the brand's files" : "Editors of the brand can generate"}

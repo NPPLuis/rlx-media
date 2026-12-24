@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ChevronRightIcon } from "@/components/icons";
+import { ChevronRightIcon, SearchIcon, UsersIcon } from "@/components/icons";
 import { CustomerFilters } from "@/components/loyalty/customer-filters";
 import { StampDots } from "@/components/loyalty/stamp-dots";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListItem } from "@/components/ui/list";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,6 +56,7 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
       {cards.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia>{query.q ? <SearchIcon /> : <UsersIcon />}</EmptyMedia>
             <EmptyTitle>{query.q ? "No customers match" : query.page > 1 ? "No customers on this page" : "Nobody has the card yet"}</EmptyTitle>
             <EmptyDescription>{query.q ? "Try another name, or the code on the customer's card" : "Customers get it from its poster"}</EmptyDescription>
           </EmptyHeader>

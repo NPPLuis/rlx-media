@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 
 import { findCard, giveReward, leaveTeam, stampCard, undoEvent } from "@/app/scan/actions";
+import { ScanQrCodeIcon } from "@/components/icons";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { Desk } from "@/components/loyalty/desk";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loyaltyRequest } from "@/lib/loyalty/api";
 import { phoneAuthorization } from "@/lib/loyalty/phone";
@@ -29,6 +30,7 @@ async function Phone() {
     return (
       <Empty className="min-h-[70dvh]">
         <EmptyHeader>
+          <EmptyMedia><ScanQrCodeIcon /></EmptyMedia>
           <EmptyTitle>This phone cannot scan cards</EmptyTitle>
           <EmptyDescription>It was removed, or it was never added. Ask the owner of the brand for a link and open it here</EmptyDescription>
         </EmptyHeader>

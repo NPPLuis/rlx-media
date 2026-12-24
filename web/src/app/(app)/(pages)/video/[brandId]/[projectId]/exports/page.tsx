@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
+import { FilmIcon } from "@/components/icons";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination } from "@/components/ui/pagination";
 import { ExportList } from "@/components/video/exports/export-list";
 import { getBrand } from "@/lib/brands/data";
@@ -63,6 +64,7 @@ async function Exports({ params, searchParams }: Pick<PageProps<"/video/[brandId
       {exports.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><FilmIcon /></EmptyMedia>
             <EmptyTitle>{page > 1 ? "No exports on this page" : "No exports yet"}</EmptyTitle>
             <EmptyDescription>
               {allowed.edit ? "Use Export in the editor to render the video to an MP4 file" : "Editors of the brand can export the video"}

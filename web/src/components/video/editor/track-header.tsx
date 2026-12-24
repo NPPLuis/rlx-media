@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import {
   AudioLinesIcon,
   MoreIcon,
@@ -108,6 +108,7 @@ export function TrackHeader({
 
 function RenameTrack({ name, onClose, onRename }: { name: string; onClose: () => void; onRename: (name: string) => void }) {
   const [value, setValue] = useState(name);
+  const id = useId();
   const [error, setError] = useState("");
 
   const submit = (event: FormEvent) => {
@@ -126,20 +127,20 @@ function RenameTrack({ name, onClose, onRename }: { name: string; onClose: () =>
             <DialogTitle>Rename the track</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="track-name">Name</Label>
+            <Label htmlFor={id}>Name</Label>
             <Input
-              id="track-name"
+              id={id}
               value={value}
               autoFocus
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "track-name-error" : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
               onChange={(e) => {
                 setValue(e.target.value);
                 setError("");
               }}
             />
             {error && (
-              <p id="track-name-error" className="text-sm text-destructive">
+              <p id={`${id}-error`} className="text-sm text-destructive">
                 {error}
               </p>
             )}

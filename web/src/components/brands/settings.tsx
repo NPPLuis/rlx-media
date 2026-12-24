@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 
 import { deleteBrand, removeLogo, updateDetails, uploadLogo } from "@/app/dashboard/brands/actions";
 import { FileButton } from "@/components/forms/file-button";
@@ -47,6 +47,7 @@ export function BrandSettings({ brand, manage }: { brand: SettingsBrand; manage:
 }
 
 function Details({ brand }: { brand: SettingsBrand }) {
+  const id = useId();
   const [state, save, saving] = useActionState(updateDetails.bind(null, brand.id), empty);
   const about = state.values?.short_description ?? brand.short_description;
   const [length, setLength] = useState([...about].length);
@@ -65,15 +66,15 @@ function Details({ brand }: { brand: SettingsBrand }) {
             defaultValue={state.values?.name ?? brand.name}
             error={state.fields?.name}
           />
-          <FieldRow label="Short description" htmlFor="short_description" error={error}>
+          <FieldRow label="Short description" htmlFor={id} error={error}>
             <RowTextarea
-              id="short_description"
+              id={id}
               name="short_description"
               maxLength={MAX_SHORT_DESCRIPTION}
               defaultValue={about}
               placeholder="Coffee roasted in small batches in Oslo"
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "short_description-error" : "details-note"}
+              aria-describedby={error ? `${id}-error` : `${id}-note`}
               onChange={(e) => setLength([...e.target.value].length)}
             />
           </FieldRow>
@@ -81,7 +82,7 @@ function Details({ brand }: { brand: SettingsBrand }) {
         <FormActions
           done={state.done}
           note={
-            <span id="details-note" className="tabular-nums">
+            <span id={`${id}-note`} className="tabular-nums">
               Shown at the top of the brand&apos;s overview. The description has {length} of {MAX_SHORT_DESCRIPTION} characters
             </span>
           }
@@ -96,6 +97,7 @@ function Details({ brand }: { brand: SettingsBrand }) {
 }
 
 function Logo({ brand }: { brand: SettingsBrand }) {
+  const problem = useId();
   const [state, send, uploading] = useActionState(uploadLogo.bind(null, brand.id), empty);
   const error = state.fields?.file ?? state.message;
   return (
@@ -113,7 +115,7 @@ function Logo({ brand }: { brand: SettingsBrand }) {
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
             disabled={uploading}
             aria-busy={uploading}
-            aria-describedby={error ? "logo-error" : undefined}
+            aria-describedby={error ? problem : undefined}
             onFiles={([file]) => {
               const form = new FormData();
               form.set("file", file);
@@ -138,7 +140,7 @@ function Logo({ brand }: { brand: SettingsBrand }) {
         )}
       </List>
       {error && (
-        <p id="logo-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+        <p id={problem} role="alert" className="px-4 pt-2 text-xs text-destructive">
           {error}
         </p>
       )}

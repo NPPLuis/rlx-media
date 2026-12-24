@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { restoreDesignVersion } from "@/app/design/actions";
+import { HistoryIcon } from "@/components/icons";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { VersionList } from "@/components/versions/version-list";
 import { authRequest } from "@/lib/auth/api";
 import type { Profile } from "@/lib/auth/profiles";
@@ -86,13 +87,14 @@ async function Content({ params, searchParams }: PageProps<"/design/[brandId]/[d
       {versions.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><HistoryIcon /></EmptyMedia>
             <EmptyTitle>No versions yet</EmptyTitle>
             <EmptyDescription>This design was last saved before the history existed. Its history starts with the next save</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <section aria-labelledby="shown-version" className="flex flex-col gap-5">
+          <section aria-label="The version shown" className="flex flex-col gap-5">
             {shown && chosen ? (
               <>
                 <TemplatePreview
@@ -102,7 +104,7 @@ async function Content({ params, searchParams }: PageProps<"/design/[brandId]/[d
                   height={shown.height}
                 />
                 <div className="flex flex-col gap-1">
-                  <h2 id="shown-version" className="text-lg font-semibold">
+                  <h2 className="text-lg font-semibold">
                     {isCurrent(chosen, design.version) ? "The design as it is now" : `Saved by ${midSentence(who(chosen))}`}
                   </h2>
                   <p className="text-sm text-muted-foreground tabular-nums">
@@ -127,7 +129,7 @@ async function Content({ params, searchParams }: PageProps<"/design/[brandId]/[d
                 )}
               </>
             ) : (
-              <p id="shown-version" className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 This version is no longer in the history.{" "}
                 <Link href={`${editor}/history`} className="text-link underline-offset-4 hover:underline">
                   Show the newest

@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { TrashIcon } from "@/components/icons";
+import { ScanQrCodeIcon, TrashIcon } from "@/components/icons";
 
 import { invitePhone, removePhone } from "@/app/loyalty/team-actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
 import { InvitePhone } from "@/components/loyalty/invite-phone";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListRow } from "@/components/ui/list";
 import type { Page } from "@/lib/http";
 import { loyaltyRequest } from "@/lib/loyalty/api";
@@ -53,6 +53,7 @@ async function TeamPhones({ params }: Pick<PageProps<"/loyalty/[brandId]/team">,
       {devices.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><ScanQrCodeIcon /></EmptyMedia>
             <EmptyTitle>No phones yet</EmptyTitle>
             <EmptyDescription>Add one for the counter. Editors of the brand can always scan with their own account</EmptyDescription>
           </EmptyHeader>

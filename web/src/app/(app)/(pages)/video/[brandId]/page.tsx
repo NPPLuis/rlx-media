@@ -7,7 +7,7 @@ import { ItemMenu } from "@/components/art/item-menu";
 import { FilmIcon } from "@/components/icons";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination } from "@/components/ui/pagination";
 import { NewProject } from "@/components/video/new-project";
 import { formatDate } from "@/lib/brands/api";
@@ -61,6 +61,7 @@ async function Projects({ params, searchParams }: Pick<PageProps<"/video/[brandI
       {projects.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><FilmIcon /></EmptyMedia>
             <EmptyTitle>{page > 1 ? "No videos on this page" : "No videos yet"}</EmptyTitle>
             <EmptyDescription>
               {allowed.edit

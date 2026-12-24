@@ -1,12 +1,14 @@
 import Link from "next/link";
 
+import { UserIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 export default function ProfileNotFound() {
   return (
     <Empty className="py-24">
       <EmptyHeader>
+        <EmptyMedia><UserIcon /></EmptyMedia>
         <EmptyTitle>This profile does not exist</EmptyTitle>
         <EmptyDescription>The link is wrong, or the account was deleted</EmptyDescription>
       </EmptyHeader>

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TrashIcon } from "@/components/icons";
+import { SearchIcon, TrashIcon } from "@/components/icons";
 
 import { deleteUser } from "@/app/dashboard/admin/actions";
 import { UserFilters } from "@/components/admin/user-filters";
@@ -11,7 +11,7 @@ import { ConfirmButton } from "@/components/brands/confirm-button";
 import { PersonAvatar } from "@/components/profiles/person-avatar";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListRow } from "@/components/ui/list";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,6 +65,7 @@ async function Users({ searchParams }: Pick<PageProps<"/dashboard/admin">, "sear
       {users.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia><SearchIcon /></EmptyMedia>
             <EmptyTitle>{filtered ? "No accounts match" : "No accounts on this page"}</EmptyTitle>
             <EmptyDescription>{filtered ? "Try another name, email or role" : "Go back to the first page"}</EmptyDescription>
           </EmptyHeader>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 
 import { takeCard } from "@/app/join/actions";
 import { TextRow } from "@/components/forms/rows";
@@ -16,6 +16,7 @@ const empty: FormState = {};
 /** A first name and a yes, and the card is theirs. */
 export function JoinForm({ slug, locale }: { slug: string; locale: Locale }) {
   const words = customerWords[locale];
+  const accept = useId();
   const [state, action, pending] = useActionState(takeCard.bind(null, slug, locale), empty);
   return (
     <form action={action} noValidate className="flex flex-col gap-5">
@@ -36,16 +37,16 @@ export function JoinForm({ slug, locale }: { slug: string; locale: Locale }) {
             error={state.fields?.firstName}
           />
           <ListItem>
-            <label htmlFor="accept" className="flex items-start gap-3 px-4 py-3.5 text-sm text-pretty">
+            <label htmlFor={accept} className="flex items-start gap-3 px-4 py-3.5 text-sm text-pretty">
               <input
-                id="accept"
+                id={accept}
                 name="accept"
                 type="checkbox"
                 value="yes"
                 required
                 defaultChecked={!!state.values?.accept}
                 aria-invalid={state.fields?.accept ? true : undefined}
-                aria-describedby={state.fields?.accept ? "accept-error" : undefined}
+                aria-describedby={state.fields?.accept ? `${accept}-error` : undefined}
                 className="size-[22px] shrink-0 accent-primary"
               />
               {words.accept}
@@ -54,7 +55,7 @@ export function JoinForm({ slug, locale }: { slug: string; locale: Locale }) {
           <ListRow href={`${joinPath(slug)}/privacy`} title={words.privacy} />
         </List>
         {state.fields?.accept && (
-          <p id="accept-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+          <p id={`${accept}-error`} role="alert" className="px-4 pt-2 text-xs text-destructive">
             {state.fields.accept}
           </p>
         )}

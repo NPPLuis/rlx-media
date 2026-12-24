@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { addCollaborator } from "@/app/dashboard/brands/actions";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ export function AddCollaborator({ brandId }: { brandId: string }) {
   const [state, action, pending] = useActionState(addCollaborator.bind(null, brandId), empty);
   const [role, setRole] = useState("editor");
   const form = useRef<HTMLFormElement>(null);
+  const problem = useId();
 
   useEffect(() => {
     if (state.done) form.current?.reset();
@@ -31,7 +32,6 @@ export function AddCollaborator({ brandId }: { brandId: string }) {
           <ListItem className={rowFocus}>
             <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 py-2 pr-2 pl-4">
               <RowInput
-                id="collaborator-email"
                 name="email"
                 type="email"
                 autoComplete="off"
@@ -40,7 +40,7 @@ export function AddCollaborator({ brandId }: { brandId: string }) {
                 required
                 defaultValue={state.done ? "" : state.values?.email}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "collaborator-error" : undefined}
+                aria-describedby={error ? problem : undefined}
                 className="flex-1 basis-56"
               />
               <input type="hidden" name="role" value={role} />
@@ -63,7 +63,7 @@ export function AddCollaborator({ brandId }: { brandId: string }) {
           </ListItem>
         </List>
         {error && (
-          <p id="collaborator-error" role="alert" className="px-4 pt-2 text-xs text-destructive">
+          <p id={problem} role="alert" className="px-4 pt-2 text-xs text-destructive">
             {error}
           </p>
         )}

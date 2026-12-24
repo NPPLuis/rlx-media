@@ -47,9 +47,9 @@ export function MediaPanel({
 
   const pictures = picturesOf(brandId, media ?? []);
   return (
-    <section aria-labelledby="media-heading" className="flex min-h-0 flex-1 flex-col">
+    <section aria-label="Brand files" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 pt-2.5 pr-2.5 pb-1 pl-4">
-        <h2 id="media-heading" className="text-xs font-semibold">
+        <h2 className="text-xs font-semibold">
           Brand files
         </h2>
         <Button variant="ghost" size="icon-xs" aria-label="Load the files again" title="Load the files again" disabled={loading} onClick={() => void refresh()}>

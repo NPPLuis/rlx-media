@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 
 import { changePassword, deleteAccount, updateProfile } from "@/app/dashboard/account/actions";
 import { ConfirmButton } from "@/components/brands/confirm-button";
@@ -51,6 +51,7 @@ export function AccountSettings({ account, since, role }: Props) {
 }
 
 function Profile({ account }: Pick<Props, "account">) {
+  const id = useId();
   const [state, save, saving] = useActionState(updateProfile, empty);
   const error = state.fields?.bio;
   return (
@@ -67,28 +68,28 @@ function Profile({ account }: Pick<Props, "account">) {
             defaultValue={state.values?.name ?? account.name}
             error={state.fields?.name}
           />
-          <FieldRow label="Bio" htmlFor="bio" error={error}>
+          <FieldRow label="Bio" htmlFor={id} error={error}>
             <RowTextarea
-              id="bio"
+              id={id}
               name="bio"
               maxLength={500}
               placeholder="A few words about you"
               defaultValue={state.values?.bio ?? account.bio}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "bio-error" : "profile-note"}
+              aria-describedby={error ? `${id}-error` : `${id}-note`}
             />
           </FieldRow>
           <ListItem>
-            <label htmlFor="is_private" className="flex min-h-13 items-center gap-4 px-4 py-2.5">
+            <label htmlFor={`${id}-private`} className="flex min-h-13 items-center gap-4 px-4 py-2.5">
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm">Private profile</span>
                 <span className="text-xs text-pretty text-muted-foreground">Others see only your name</span>
               </span>
-              <Switch id="is_private" name="is_private" defaultChecked={account.isPrivate} />
+              <Switch id={`${id}-private`} name="is_private" defaultChecked={account.isPrivate} />
             </label>
           </ListItem>
         </List>
-        <FormActions done={state.done} note={<span id="profile-note">The bio can have up to 500 characters</span>}>
+        <FormActions done={state.done} note={<span id={`${id}-note`}>The bio can have up to 500 characters</span>}>
           <Button type="submit" disabled={saving} aria-busy={saving}>
             Save profile
           </Button>

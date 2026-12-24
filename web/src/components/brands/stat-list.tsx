@@ -7,7 +7,7 @@ export function StatList({ stats }: { stats: Stat[] }) {
       {stats.map((stat) => (
         <div key={stat.label}>
           <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-          <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{stat.value}</dd>
+          <dd className="mt-1 text-3xl font-semibold tabular-nums">{stat.value}</dd>
         </div>
       ))}
     </dl>

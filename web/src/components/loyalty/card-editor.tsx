@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, PlusIcon, XIcon } from "@/components/icons";
@@ -119,6 +119,9 @@ const load = async (url: string) => {
 
 /** The look, the rules and the texts of a loyalty card, next to the card as customers get it. Changes stay here until Save. */
 export function CardEditor({ title, brand, saved, version, savedPictures, design, customers, save }: CardEditorProps) {
+  // Of a field. The editor of another brand can still be in the document, hidden.
+  const own = useId();
+  const id = (field: string) => `${own}card-${field}`;
   const [draft, setCard] = useState<Card>(() => saved ?? newCard(brand));
   const [pictures, setPictures] = useState<Pictures>(none);
   // The color behind the logo follows the logo and the colors, once the logo is here.
@@ -276,7 +279,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
     if (first) {
       // The field is only on the page once its part is.
       flushSync(() => setPart(partOf(first)));
-      document.getElementById(`card-${first}`)?.focus();
+      document.getElementById(id(first))?.focus();
     } else if (customers.cards > 0) setConfirming(true);
     else send();
   };
@@ -444,7 +447,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
             </Group>
             <Group>
               <PictureField
-                id="card-logo"
+                id={id("logo")}
                 brandId={brand.id}
                 kind="logo"
                 label="Logo"
@@ -463,7 +466,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
             <Group title="Colors">
               <div className="flex flex-col">
                 <ColorField
-                  id="card-colors.background"
+                  id={id("colors.background")}
                   label="Card"
                   value={colors.background}
                   colors={brand.colors}
@@ -471,7 +474,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                   onChange={(color) => setColor("background", color)}
                 />
                 <ColorField
-                  id="card-colors.text"
+                  id={id("colors.text")}
                   label="Text"
                   value={colors.text}
                   colors={brand.colors}
@@ -482,7 +485,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                   onChange={(color) => setColor("text", color)}
                 />
                 <ColorField
-                  id="card-colors.label"
+                  id={id("colors.label")}
                   label="Labels"
                   value={colors.label}
                   colors={brand.colors}
@@ -494,7 +497,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 />
                 {stampColorShows && (
                   <ColorField
-                    id="card-colors.stamp"
+                    id={id("colors.stamp")}
                     label="Stamps"
                     value={colors.stamp}
                     colors={brand.colors}
@@ -507,7 +510,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 )}
                 {style.empty === "outline" && (
                   <ColorField
-                    id="card-colors.empty"
+                    id={id("colors.empty")}
                     label="Places without a stamp"
                     value={colors.empty}
                     colors={brand.colors}
@@ -519,7 +522,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
             </Group>
             <Group title="Behind the stamps">
               <Choice
-                id="card-background"
+                id={id("background")}
                 label="Background"
                 value={style.background}
                 options={[
@@ -532,7 +535,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               />
               {style.background === "picture" && (
                 <PictureField
-                  id="card-background-picture"
+                  id={id("background-picture")}
                   brandId={brand.id}
                   kind="background"
                   label="Background picture"
@@ -579,7 +582,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               {picture && (
                 <>
                   <ColorField
-                    id="card-colors.overlay"
+                    id={id("colors.overlay")}
                     label="Overlay"
                     value={colors.overlay}
                     colors={brand.colors}
@@ -603,7 +606,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
           <TabsContent value="stamps" className={panel}>
             <Group>
               <Choice
-                id="card-stamp"
+                id={id("stamp")}
                 label="Stamp"
                 value={style.stamp}
                 options={[
@@ -638,7 +641,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               )}
               {style.stamp === "picture" && (
                 <PictureField
-                  id="card-stamp-picture"
+                  id={id("stamp-picture")}
                   brandId={brand.id}
                   kind="stamp"
                   label="Stamp picture"
@@ -660,7 +663,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 onChange={(shape) => setStyle({ shape })}
               />
               <Choice
-                id="card-empty"
+                id={id("empty")}
                 label="Places without a stamp"
                 value={style.empty}
                 options={[
@@ -673,7 +676,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               />
               {style.empty === "picture" && (
                 <PictureField
-                  id="card-empty-picture"
+                  id={id("empty-picture")}
                   brandId={brand.id}
                   kind="empty"
                   label="Picture for empty places"
@@ -709,7 +712,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
           <TabsContent value="reward" className={panel}>
             <Group>
               <TextField
-                id="card-reward"
+                id={id("reward")}
                 name="reward"
                 label="What a full card earns"
                 placeholder={card.locale === "ro" ? "O cafea gratuită" : "A free coffee"}
@@ -719,18 +722,18 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
               />
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="card-stampsRequired">Stamps to fill a card</FieldLabel>
+                  <FieldLabel htmlFor={id("stampsRequired")}>Stamps to fill a card</FieldLabel>
                   <Pick
-                    id="card-stampsRequired"
+                    id={id("stampsRequired")}
                     items={stampCounts.map((n) => ({ value: n, label: n }))}
                     value={String(card.stampsRequired)}
                     onChange={(value) => set({ stampsRequired: Number(value) })}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="card-dailyLimit">Most stamps in a day</FieldLabel>
+                  <FieldLabel htmlFor={id("dailyLimit")}>Most stamps in a day</FieldLabel>
                   <Pick
-                    id="card-dailyLimit"
+                    id={id("dailyLimit")}
                     items={dailyLimits}
                     value={card.dailyLimit === null ? "none" : String(card.dailyLimit)}
                     onChange={(value) => set({ dailyLimit: value === "none" ? null : Number(value) })}
@@ -748,7 +751,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
           <TabsContent value="texts" className={panel}>
             <Group title="Card">
               <TextField
-                id="card-displayName"
+                id={id("displayName")}
                 name="displayName"
                 label="Name on the card"
                 placeholder={brand.name}
@@ -758,7 +761,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 error={problems.displayName}
               />
               <TextField
-                id="card-name"
+                id={id("name")}
                 name="name"
                 label="Card name"
                 value={card.name}
@@ -767,15 +770,15 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 error={problems.name}
               />
               <Field>
-                <FieldLabel htmlFor="card-locale">Language</FieldLabel>
-                <Pick id="card-locale" items={languages} value={card.locale} onChange={(value) => setCard((c) => inLocale(c, value as Locale))} />
+                <FieldLabel htmlFor={id("locale")}>Language</FieldLabel>
+                <Pick id={id("locale")} items={languages} value={card.locale} onChange={(value) => setCard((c) => inLocale(c, value as Locale))} />
                 <FieldDescription>The language of the card and of the pages customers open</FieldDescription>
               </Field>
             </Group>
             <Group title="Words on the card">
               <div className="grid gap-5 sm:grid-cols-2">
                 <TextField
-                  id="card-texts.stamps"
+                  id={id("texts.stamps")}
                   name="stamps"
                   label="Label for stamps"
                   value={texts.stamps}
@@ -784,7 +787,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                   error={problems["texts.stamps"]}
                 />
                 <TextField
-                  id="card-texts.rewards"
+                  id={id("texts.rewards")}
                   name="rewards"
                   label="Label for rewards"
                   value={texts.rewards}
@@ -794,7 +797,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 />
               </div>
               <TextField
-                id="card-texts.earned"
+                id={id("texts.earned")}
                 name="earned"
                 label="Message when a card is full"
                 value={texts.earned}
@@ -804,9 +807,9 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
             </Group>
             <Group title="For the customer">
               <Field data-invalid={problems["texts.terms"] ? true : undefined}>
-                <FieldLabel htmlFor="card-texts.terms">Terms</FieldLabel>
+                <FieldLabel htmlFor={id("texts.terms")}>Terms</FieldLabel>
                 <Textarea
-                  id="card-texts.terms"
+                  id={id("texts.terms")}
                   rows={4}
                   value={texts.terms}
                   aria-invalid={problems["texts.terms"] ? true : undefined}
@@ -821,7 +824,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 )}
               </Field>
               <TextField
-                id="card-texts.contact"
+                id={id("texts.contact")}
                 name="contact"
                 label="Contact"
                 placeholder="Strada Lungă 12, Brașov, 0268 000 000"
@@ -830,9 +833,9 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 error={problems["texts.contact"]}
               />
               <Field data-invalid={problems["texts.operator"] ? true : undefined}>
-                <FieldLabel htmlFor="card-texts.operator">Who answers for customers&apos; data</FieldLabel>
+                <FieldLabel htmlFor={id("texts.operator")}>Who answers for customers&apos; data</FieldLabel>
                 <Textarea
-                  id="card-texts.operator"
+                  id={id("texts.operator")}
                   rows={2}
                   placeholder="Company name, address, email"
                   value={texts.operator}
@@ -858,7 +861,7 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                         <li key={i} className="flex flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                             <Input
-                              id={`card-texts.links.${i}`}
+                              id={id(`texts.links.${i}`)}
                               aria-label={`Name of link ${i + 1}`}
                               placeholder="Menu"
                               value={link.label}

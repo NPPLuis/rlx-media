@@ -1,13 +1,15 @@
 import Link from "next/link";
 
+import { GalleryIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
 
 export default function TemplateNotFound() {
   return (
     <Empty className="py-24">
       <EmptyHeader>
+        <EmptyMedia><GalleryIcon /></EmptyMedia>
         <EmptyTitle>This template is not in the gallery</EmptyTitle>
         <EmptyDescription>The link is wrong, or the template was taken down</EmptyDescription>
       </EmptyHeader>

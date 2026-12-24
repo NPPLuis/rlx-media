@@ -4,11 +4,11 @@ import Link from "next/link";
 import { artColumns } from "@/components/art/art-shelf";
 import { GalleryFilters } from "@/components/gallery/gallery-filters";
 import { TemplateGrid } from "@/components/gallery/template-card";
-import { XIcon } from "@/components/icons";
+import { GalleryIcon, SearchIcon, XIcon } from "@/components/icons";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, TilesPlaceholder } from "@/components/shell/placeholders";
 import { buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { LinkTabs } from "@/components/ui/link-tabs";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -88,6 +88,7 @@ async function Gallery({ searchParams }: Pick<PageProps<"/gallery">, "searchPara
       {templates.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
+            <EmptyMedia>{isFiltered(query) ? <SearchIcon /> : <GalleryIcon />}</EmptyMedia>
             <EmptyTitle>{query.page > 1 ? "No templates on this page" : isFiltered(query) ? "No templates match" : "No templates yet"}</EmptyTitle>
             <EmptyDescription>
               {query.page > 1

@@ -9,9 +9,9 @@ import { BAND_RATIO, WebCard } from "@/components/loyalty/web-card";
 import { PageSection } from "@/components/brands/page-section";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { ScanQrCodeIcon, UsersIcon } from "@/components/icons";
+import { ScanQrCodeIcon, StampIcon, UsersIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListItem, ListRow } from "@/components/ui/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LoyaltyStats } from "@/lib/loyalty/api";
@@ -55,6 +55,7 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
         {title}
         <Empty className="py-24">
           <EmptyHeader>
+            <EmptyMedia><StampIcon /></EmptyMedia>
             <EmptyTitle>{known ? "No loyalty card yet" : "This brand is not ready for a loyalty card yet"}</EmptyTitle>
             <EmptyDescription>
               {!known

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { PlusIcon } from "@/components/icons";
 
 import { createProject } from "@/app/video/actions";
@@ -26,6 +26,7 @@ const empty: FormState = {};
 
 export function NewProject({ brandId, label = "New video" }: { brandId: string; label?: string }) {
   const [state, action, pending] = useActionState(createProject.bind(null, brandId), empty);
+  const rate = useId();
   const [formatId, setFormatId] = useState(videoFormats[0].id);
   const [size, setSize] = useState({ width: String(videoFormats[0].width), height: String(videoFormats[0].height) });
   const [fps, setFps] = useState(state.values?.fps ?? "30");
@@ -92,10 +93,10 @@ export function NewProject({ brandId, label = "New video" }: { brandId: string; 
               />
             </div>
             <Field data-invalid={state.fields?.fps ? true : undefined}>
-              <FieldLabel htmlFor="video-fps">Frame rate</FieldLabel>
+              <FieldLabel htmlFor={rate}>Frame rate</FieldLabel>
               <input type="hidden" name="fps" value={fps} />
               <Select items={fpsItems} value={fps} onValueChange={(value) => value && setFps(value)}>
-                <SelectTrigger id="video-fps" className="w-full">
+                <SelectTrigger id={rate} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

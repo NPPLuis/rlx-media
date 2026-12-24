@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CopyIcon } from "@/components/icons";
 
 import { copyTemplate } from "@/app/gallery/actions";
@@ -67,14 +67,15 @@ function BrandField({
   images: number;
 }) {
   const [value, setValue] = useState(initial);
+  const id = useId();
   const keepsImages = value === sourceBrandId;
-  const described = error ? "copy-brand-error" : images > 0 ? "copy-brand-hint" : undefined;
+  const described = error ? `${id}-error` : images > 0 ? `${id}-hint` : undefined;
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor="copy-brand">Brand</FieldLabel>
+      <FieldLabel htmlFor={id}>Brand</FieldLabel>
       <input type="hidden" name="brand" value={value} />
       <Select items={brands} value={value} onValueChange={(next) => next && setValue(next)}>
-        <SelectTrigger id="copy-brand" className="w-full" aria-invalid={error ? true : undefined} aria-describedby={described}>
+        <SelectTrigger id={id} className="w-full" aria-invalid={error ? true : undefined} aria-describedby={described}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,10 +87,10 @@ function BrandField({
         </SelectContent>
       </Select>
       {error ? (
-        <FieldError id="copy-brand-error">{error}</FieldError>
+        <FieldError id={`${id}-error`}>{error}</FieldError>
       ) : (
         images > 0 && (
-          <FieldDescription id="copy-brand-hint">
+          <FieldDescription id={`${id}-hint`}>
             {keepsImages
               ? "The copy keeps the template's images, since they are this brand's files"
               : `The template's ${images === 1 ? "image stays a gray box" : `${images} images stay gray boxes`} in the copy, for you to replace with this brand's images`}

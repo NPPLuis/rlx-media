@@ -680,11 +680,8 @@ export function VideoEditor({ brand, project, media: initialMedia, readOnly }: P
           )}
         >
           <div className="flex shrink-0 flex-col gap-1.5 border-b p-4">
-            <label htmlFor="project-name" className="sr-only">
-              Name
-            </label>
             <Input
-              id="project-name"
+              aria-label="Name"
               value={name}
               maxLength={100}
               readOnly={readOnly}
