@@ -58,6 +58,9 @@ var responses = []struct {
 	{services.ErrIdempotencyConflict, http.StatusConflict, "idempotency_conflict"},
 	{services.ErrTooManyCards, http.StatusTooManyRequests, "too_many_cards"},
 	{services.ErrTooManyLookups, http.StatusTooManyRequests, "too_many_lookups"},
+	{services.ErrWalletNotConfigured, http.StatusServiceUnavailable, "not_configured"},
+	{services.ErrWalletUnavailable, http.StatusServiceUnavailable, "wallet_unavailable"},
+	{services.ErrWalletRefused, http.StatusBadGateway, "wallet_refused"},
 }
 
 // fail maps a service error to its HTTP response.

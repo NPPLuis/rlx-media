@@ -418,7 +418,7 @@ func TestActionsDuringASave(t *testing.T) {
 		}
 		in := coffee()
 		in.StampsRequired, in.Reward = 3, "Free cake"
-		return updateProgram(ctx, tx, program, in, f.clock.now())
+		return f.programs.update(ctx, tx, program, in, f.clock.now())
 	})
 	if err != nil {
 		t.Fatal(err)

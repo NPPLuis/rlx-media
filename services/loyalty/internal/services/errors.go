@@ -31,4 +31,9 @@ var (
 	ErrIdempotencyConflict = errors.New("the idempotency key was already used for something else")
 	ErrTooManyCards        = errors.New("too many new cards were made from this connection, try again in an hour")
 	ErrTooManyLookups      = errors.New("too many unknown card codes, try again in a few minutes")
+	// ErrWalletNotConfigured means the service has no keys for the wallet.
+	ErrWalletNotConfigured = errors.New("this wallet is not configured")
+	// ErrWalletUnavailable means the wallet may take the card a little later.
+	ErrWalletUnavailable = errors.New("the wallet cannot be reached, try again in a moment")
+	ErrWalletRefused     = errors.New("the wallet did not take the card")
 )

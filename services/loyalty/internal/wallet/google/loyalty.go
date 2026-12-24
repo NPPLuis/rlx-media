@@ -2,6 +2,8 @@ package google
 
 import (
 	"context"
+	"net/http"
+	"net/url"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -46,8 +48,6 @@ type Card struct {
 	// PictureURL is the band with the stamps, and PictureText says the same in
 	// words, in Language.
 	PictureURL, PictureText, Language string
-	// Deleted cards move to the customer's expired passes.
-	Deleted bool
 }
 
 // Count is a value with the word above it. Labels may be cut after 9
@@ -95,9 +95,6 @@ func (c *Client) PutCard(ctx context.Context, card Card, notify bool) error {
 		SecondaryLoyaltyPoints: card.Rewards.points(),
 		HeroImage:              picture(card.PictureURL, card.PictureText, card.Language),
 	}
-	if card.Deleted {
-		object.State = "INACTIVE"
-	}
 	if notify {
 		object.NotifyPreference = "NOTIFY_ON_UPDATE"
 		if err := c.put(ctx, "loyaltyObject", object.ID, object); status(err) < 400 || status(err) >= 500 {
@@ -106,6 +103,21 @@ func (c *Client) PutCard(ctx context.Context, card Card, notify bool) error {
 		object.NotifyPreference = ""
 	}
 	return c.put(ctx, "loyaltyObject", object.ID, object)
+}
+
+// DeleteCard moves a card to the customer's expired passes and leaves nothing
+// about the customer in it. Google keeps the rest: it has no way to delete one.
+func (c *Client) DeleteCard(ctx context.Context, cardID, programID string) error {
+	id := c.id(cardID)
+	err := c.send(ctx, http.MethodPut, "loyaltyObject/"+url.PathEscape(id), struct {
+		ID      string `json:"id"`
+		ClassID string `json:"classId"`
+		State   string `json:"state"`
+	}{id, c.id(programID), "INACTIVE"})
+	if status(err) == http.StatusNotFound {
+		return nil // the customer never got as far as saving it
+	}
+	return err
 }
 
 // SaveURL returns the address of the "Add to Google Wallet" button for a card

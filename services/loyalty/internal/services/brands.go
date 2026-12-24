@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,13 +17,14 @@ import (
 // BrandSync applies the brand events to the local copy of the brands' names
 // and memberships, and closes the program of a deleted brand.
 type BrandSync struct {
-	store *repositories.Store
-	now   func() time.Time
+	store   *repositories.Store
+	wallets WalletQueue
+	now     func() time.Time
 }
 
 // NewBrandSync builds the handler for the brands.brands events.
-func NewBrandSync(store *repositories.Store) *BrandSync {
-	return &BrandSync{store: store, now: utcNow}
+func NewBrandSync(store *repositories.Store, wallets WalletQueue) *BrandSync {
+	return &BrandSync{store: store, wallets: wallets, now: utcNow}
 }
 
 // HandleBrandEvent applies one event exactly once: the event ID is recorded
@@ -35,7 +37,7 @@ func (s *BrandSync) HandleBrandEvent(ctx context.Context, event events.Incoming)
 		}
 		switch event.Type {
 		case events.TypeBrandCreated, events.TypeBrandUpdated:
-			return storeBrand(ctx, tx, event)
+			return s.storeBrand(ctx, tx, event)
 		case events.TypeCollaboratorAdded, events.TypeCollaboratorUpdated:
 			data, err := collaborator(event)
 			if err != nil {
@@ -56,7 +58,7 @@ func (s *BrandSync) HandleBrandEvent(ctx context.Context, event events.Incoming)
 			if err := json.Unmarshal(event.Data, &data); err != nil || data.BrandID == uuid.Nil {
 				return fmt.Errorf("%w: brand ID is missing", events.ErrMalformed)
 			}
-			return closeBrand(ctx, tx, data.BrandID, s.now())
+			return s.closeBrand(ctx, tx, data.BrandID, s.now())
 		}
 		// Other event types carry nothing this service needs.
 		return nil
@@ -66,7 +68,7 @@ func (s *BrandSync) HandleBrandEvent(ctx context.Context, event events.Incoming)
 // storeBrand keeps the brand's name and its owner. brand.updated carries the
 // owner too, so a brand whose brand.created Kafka no longer has becomes
 // known with its next change.
-func storeBrand(ctx context.Context, tx *repositories.Store, event events.Incoming) error {
+func (s *BrandSync) storeBrand(ctx context.Context, tx *repositories.Store, event events.Incoming) error {
 	var data events.BrandData
 	if err := json.Unmarshal(event.Data, &data); err != nil || data.BrandID == uuid.Nil || data.OwnerID == uuid.Nil {
 		return fmt.Errorf("%w: brand or owner ID is missing", events.ErrMalformed)
@@ -75,10 +77,40 @@ func storeBrand(ctx context.Context, tx *repositories.Store, event events.Incomi
 	if updated.IsZero() {
 		updated = event.OccurredAt
 	}
+	before, err := tx.Brands.Find(ctx, data.BrandID)
+	if err != nil && !errors.Is(err, repositories.ErrNotFound) {
+		return err
+	}
 	if err := tx.Brands.Upsert(ctx, &models.Brand{ID: data.BrandID, Name: data.Name, UpdatedAt: updated.UTC()}); err != nil {
 		return err
 	}
+	if before != nil {
+		if err := s.renamed(ctx, tx, before); err != nil {
+			return err
+		}
+	}
 	return tx.Members.Upsert(ctx, &models.BrandMember{BrandID: data.BrandID, UserID: data.OwnerID, Role: models.RoleOwner})
+}
+
+// renamed has the wallets told when a brand has another name than before and
+// its card shows that name.
+func (s *BrandSync) renamed(ctx context.Context, tx *repositories.Store, before *models.Brand) error {
+	brand, err := tx.Brands.Find(ctx, before.ID)
+	if err != nil || brand.Name == before.Name {
+		return err
+	}
+	program, err := tx.Programs.FindByBrandForUpdate(ctx, brand.ID)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil
+	}
+	if err != nil || program.DisplayName != nil {
+		return err
+	}
+	now := s.now()
+	if err := tx.Programs.Touch(ctx, program.ID, now); err != nil {
+		return err
+	}
+	return s.wallets.programChanged(ctx, tx, program, now)
 }
 
 func collaborator(event events.Incoming) (events.CollaboratorData, error) {
@@ -92,7 +124,7 @@ func collaborator(event events.Incoming) (events.CollaboratorData, error) {
 // closeBrand ends the loyalty program of a deleted brand: nobody can open it
 // any more, and its customers' first names go at once. The rows stay until
 // Retention removes them, so the wallets can still be told.
-func closeBrand(ctx context.Context, tx *repositories.Store, brandID uuid.UUID, at time.Time) error {
+func (s *BrandSync) closeBrand(ctx context.Context, tx *repositories.Store, brandID uuid.UUID, at time.Time) error {
 	if err := tx.Members.DeleteAllForBrand(ctx, brandID); err != nil {
 		return err
 	}
@@ -102,5 +134,9 @@ func closeBrand(ctx context.Context, tx *repositories.Store, brandID uuid.UUID, 
 	if err := tx.Programs.Close(ctx, brandID, at); err != nil {
 		return err
 	}
-	return tx.Cards.DeleteAllForBrand(ctx, brandID, at)
+	cards, err := tx.Cards.DeleteAllForBrand(ctx, brandID, at)
+	if err != nil {
+		return err
+	}
+	return s.wallets.cardsChanged(ctx, tx, cards, false, at)
 }

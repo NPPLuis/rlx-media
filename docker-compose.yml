@@ -273,10 +273,16 @@ services:
       STORAGE_DIR: /data
       # The web app's address, as customers' phones and the wallets reach it.
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      # A wallet without its variables is off. Its files are in /keys.
+      GOOGLE_WALLET_ISSUER_ID: ${GOOGLE_WALLET_ISSUER_ID:-}
+      GOOGLE_WALLET_CREDENTIALS_FILE: ${GOOGLE_WALLET_CREDENTIALS_FILE:-}
     ports:
       - "8088:8088"
     volumes:
       - loyalty-files:/data
+      # WALLET_KEYS_DIR is a folder outside of the repository. Without it this
+      # is an empty volume.
+      - ${WALLET_KEYS_DIR:-wallet-keys}:/keys:ro
     depends_on:
       loyalty-db:
         condition: service_healthy
@@ -319,3 +325,4 @@ volumes:
   ai-results:
   loyalty-db-data:
   loyalty-files:
+  wallet-keys:

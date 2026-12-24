@@ -105,6 +105,19 @@ func (r *RewardRepository) CountUnused(ctx context.Context, cardIDs []uuid.UUID)
 	return counts, translate(err)
 }
 
+// LastClaim returns the event that gave the last of the card's rewards, nil
+// when none was given.
+func (r *RewardRepository) LastClaim(ctx context.Context, cardID uuid.UUID) (*uuid.UUID, error) {
+	var claims []uuid.UUID
+	err := r.db.WithContext(ctx).Model(&models.CardReward{}).
+		Where("card_id = ? AND claimed_event_id IS NOT NULL", cardID).
+		Order("claimed_event_id DESC").Limit(1).Pluck("claimed_event_id", &claims).Error
+	if err != nil || len(claims) == 0 {
+		return nil, translate(err)
+	}
+	return &claims[0], nil
+}
+
 // ForEvents returns the rewards the events earned or gave, the oldest first.
 func (r *RewardRepository) ForEvents(ctx context.Context, eventIDs []uuid.UUID) ([]models.CardReward, error) {
 	var rewards []models.CardReward

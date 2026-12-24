@@ -22,13 +22,14 @@ type Handler struct {
 	programs  *services.ProgramService
 	pictures  *services.PictureService
 	cards     *services.CardService
+	wallets   *services.WalletService
 	tokens    *services.TokenVerifier
 	addresses services.Addresses
 }
 
 // New builds the handler.
-func New(programs *services.ProgramService, pictures *services.PictureService, cards *services.CardService, tokens *services.TokenVerifier, addresses services.Addresses) *Handler {
-	return &Handler{programs: programs, pictures: pictures, cards: cards, tokens: tokens, addresses: addresses}
+func New(programs *services.ProgramService, pictures *services.PictureService, cards *services.CardService, wallets *services.WalletService, tokens *services.TokenVerifier, addresses services.Addresses) *Handler {
+	return &Handler{programs: programs, pictures: pictures, cards: cards, wallets: wallets, tokens: tokens, addresses: addresses}
 }
 
 // Router returns the routes. Everything but the health check and the
@@ -44,6 +45,8 @@ func (h *Handler) Router() *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
+	r.GET("/capabilities", h.authenticate, h.capabilities)
+
 	uploads := r.Group("/brands/:brandId/program", h.authenticate)
 	uploads.PUT("/images/:kind", limitBody(maxImageBody), h.setImage)
 	uploads.POST("/preview", limitBody(maxPreviewBody), h.previewBand)
@@ -55,6 +58,7 @@ func (h *Handler) Router() *gin.Engine {
 	api.DELETE("/program/images/:kind", h.removeImage)
 	api.GET("/program/pictures/:name", h.getPicture)
 	api.GET("/loyalty-stats", h.getStats)
+	api.GET("/wallets", h.getWallets)
 	api.GET("/cards", h.listCards)
 	api.GET("/cards/:code", h.getCard)
 	api.DELETE("/cards/:code", h.deleteCard)
@@ -70,6 +74,7 @@ func (h *Handler) Router() *gin.Engine {
 	public.POST("/programs/:slug/cards", h.joinProgram)
 	public.GET("/cards/:token", h.getCustomerCard)
 	public.DELETE("/cards/:token", h.deleteCustomerCard)
+	public.POST("/cards/:token/google", h.saveToGoogle)
 
 	return r
 }

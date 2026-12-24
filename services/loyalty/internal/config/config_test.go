@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +16,7 @@ const (
 // set makes env the only configuration the test sees.
 func set(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, key := range []string{"PORT", "DATABASE_URL", "KAFKA_BROKERS", "JWT_SECRET", "CARD_TOKEN_SECRET", "STORAGE_DIR", "PUBLIC_URL"} {
+	for _, key := range []string{"PORT", "DATABASE_URL", "KAFKA_BROKERS", "JWT_SECRET", "CARD_TOKEN_SECRET", "STORAGE_DIR", "PUBLIC_URL", "GOOGLE_WALLET_ISSUER_ID", "GOOGLE_WALLET_CREDENTIALS_FILE"} {
 		t.Setenv(key, env[key])
 	}
 }
@@ -36,7 +38,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Port != "8088" || !slices.Equal(cfg.KafkaBrokers, []string{"localhost:29092"}) ||
-		cfg.JWTSecret != jwtSecret || cfg.CardTokenSecret != cardSecret || cfg.StorageDir != "/data" || cfg.PublicURL != "http://localhost:3000" {
+		cfg.JWTSecret != jwtSecret || cfg.CardTokenSecret != cardSecret || cfg.StorageDir != "/data" || cfg.PublicURL != "http://localhost:3000" || cfg.GoogleWallet != nil {
 		t.Fatalf("config = %+v", cfg)
 	}
 
@@ -70,6 +72,41 @@ func TestLoadRefuses(t *testing.T) {
 			}
 			if tt.value != "" && strings.Contains(err.Error(), tt.value) && strings.HasSuffix(tt.key, "_SECRET") {
 				t.Fatalf("the error shows the secret: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadGoogleWallet(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "key.json")
+	if err := os.WriteFile(file, []byte(`{"private_key": "secret"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, tt := range map[string]struct{ issuer, file, public, problem string }{
+		"both":                {"338800", file, "https://cards.example.com", ""},
+		"neither":             {"", "", "", ""},
+		"only the issuer":     {"338800", "", "https://cards.example.com", "GOOGLE_WALLET_CREDENTIALS_FILE must be set too"},
+		"only the key":        {"", file, "https://cards.example.com", "GOOGLE_WALLET_ISSUER_ID must be set too"},
+		"no such file":        {"338800", file + "x", "https://cards.example.com", "GOOGLE_WALLET_CREDENTIALS_FILE: open"},
+		"pictures over http":  {"338800", file, "http://cards.example.com", "PUBLIC_URL must start with https://"},
+		"pictures on my desk": {"338800", file, "", "PUBLIC_URL must start with https://"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := valid()
+			env["GOOGLE_WALLET_ISSUER_ID"], env["GOOGLE_WALLET_CREDENTIALS_FILE"], env["PUBLIC_URL"] = tt.issuer, tt.file, tt.public
+			set(t, env)
+			cfg, err := Load()
+			if tt.problem != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.problem) || strings.Contains(err.Error(), "secret") {
+					t.Fatalf("err = %v, want %q", err, tt.problem)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.GoogleWallet; (got != nil) != (tt.issuer != "") || got != nil && (got.IssuerID != tt.issuer || !strings.Contains(string(got.Credentials), "private_key")) {
+				t.Fatalf("Google Wallet = %+v", got)
 			}
 		})
 	}

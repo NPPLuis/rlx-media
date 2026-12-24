@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -22,6 +23,15 @@ type Config struct {
 	// PublicURL is the address of the web app, where customers open their
 	// cards and the wallets load the pictures from.
 	PublicURL string
+	// GoogleWallet is nil when it is not configured.
+	GoogleWallet *GoogleWallet
+}
+
+// GoogleWallet is what the service needs to put cards into Google Wallet.
+type GoogleWallet struct {
+	IssuerID string
+	// Credentials is the JSON key file of a service account.
+	Credentials []byte
 }
 
 // Load reads the configuration and fails when a required value is missing.
@@ -53,7 +63,54 @@ func Load() (*Config, error) {
 	if len(cfg.KafkaBrokers) == 0 {
 		return nil, errors.New("KAFKA_BROKERS must list at least one broker")
 	}
+	if err := cfg.loadWallets(); err != nil {
+		return nil, err
+	}
 	return cfg, nil
+}
+
+// loadWallets reads the keys of the wallets. A wallet with none of its
+// variables is off. One with only some of them is a mistake, and so is an
+// address the wallets cannot load the pictures from.
+func (cfg *Config) loadWallets() error {
+	google, err := readFiles([]string{"GOOGLE_WALLET_ISSUER_ID"}, []string{"GOOGLE_WALLET_CREDENTIALS_FILE"})
+	if err != nil {
+		return err
+	}
+	if google != nil {
+		cfg.GoogleWallet = &GoogleWallet{IssuerID: os.Getenv("GOOGLE_WALLET_ISSUER_ID"), Credentials: google["GOOGLE_WALLET_CREDENTIALS_FILE"]}
+	}
+	if cfg.GoogleWallet != nil && !strings.HasPrefix(cfg.PublicURL, "https://") {
+		return errors.New("PUBLIC_URL must start with https:// when a wallet is configured: the wallets load the cards' pictures from there")
+	}
+	return nil
+}
+
+// readFiles returns the content of the files the variables in files name, nil
+// when none of the variables is set. The ones in values have to be set too.
+func readFiles(values, files []string) (map[string][]byte, error) {
+	var missing []string
+	all := append(append([]string{}, values...), files...)
+	for _, key := range all {
+		if os.Getenv(key) == "" {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) == len(all) {
+		return nil, nil
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("%s must be set too, or none of %s", strings.Join(missing, " and "), strings.Join(all, ", "))
+	}
+	content := make(map[string][]byte, len(files))
+	for _, key := range files {
+		data, err := os.ReadFile(os.Getenv(key))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+		content[key] = data
+	}
+	return content, nil
 }
 
 func env(key, fallback string) string {

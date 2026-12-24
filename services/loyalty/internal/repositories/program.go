@@ -44,6 +44,15 @@ func (r *ProgramRepository) FindByBrandForShare(ctx context.Context, brandID uui
 	return r.find(ctx, &forShare, "brand_id = ?", brandID)
 }
 
+// FindAny finds a program by its ID, also one that is closed, for the wallets.
+func (r *ProgramRepository) FindAny(ctx context.Context, id uuid.UUID) (*models.Program, error) {
+	var program models.Program
+	if err := r.db.WithContext(ctx).First(&program, "id = ?", id).Error; err != nil {
+		return nil, translate(err)
+	}
+	return &program, nil
+}
+
 func (r *ProgramRepository) FindBySlug(ctx context.Context, slug string) (*models.Program, error) {
 	return r.find(ctx, nil, "slug = ?", slug)
 }
@@ -100,6 +109,12 @@ func (r *ProgramRepository) SaveIfVersion(ctx context.Context, program *models.P
 		return ErrStale
 	}
 	return nil
+}
+
+// Touch records that the program's cards look different at the given time
+// though none of its own settings changed, as when its brand gets a new name.
+func (r *ProgramRepository) Touch(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return translate(r.db.WithContext(ctx).Model(&models.Program{}).Where("id = ?", id).UpdateColumn("updated_at", at).Error)
 }
 
 // Close closes the brand's program, if it has one.

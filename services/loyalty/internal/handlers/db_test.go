@@ -29,12 +29,18 @@ import (
 const testSecret = "test-secret-0123456789abcdef0123456789"
 
 type api struct {
-	t      *testing.T
-	router *gin.Engine
-	sync   *services.BrandSync
+	t       *testing.T
+	router  *gin.Engine
+	sync    *services.BrandSync
+	wallets *services.WalletService
+	google  *fakeGoogle
 }
 
-func newAPI(t *testing.T) *api {
+func newAPI(t *testing.T) *api { return newAPIWith(t, false) }
+
+// newAPIWith makes an API with or without a Google Wallet that takes
+// everything.
+func newAPIWith(t *testing.T, withGoogle bool) *api {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	store := repositories.NewStore(databasetest.Open(t))
@@ -42,10 +48,17 @@ func newAPI(t *testing.T) *api {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cards := services.NewCardService(store, services.NewCardTokens("card-secret-0123456789abcdef0123456789"))
-	h := New(services.NewProgramService(store), services.NewPictureService(store, files), cards, services.NewTokenVerifier(testSecret),
-		services.NewAddresses("https://cards.example.com"))
-	return &api{t: t, router: h.Router(), sync: services.NewBrandSync(store)}
+	addresses, cardTokens := services.NewAddresses("https://cards.example.com"), services.NewCardTokens("card-secret-0123456789abcdef0123456789")
+	google := &fakeGoogle{}
+	var wallet services.GoogleWallet
+	if withGoogle {
+		wallet = google
+	}
+	wallets := services.NewWalletService(store, cardTokens, addresses, wallet)
+	queue := wallets.Queue()
+	h := New(services.NewProgramService(store, queue), services.NewPictureService(store, files, queue), services.NewCardService(store, cardTokens, queue),
+		wallets, services.NewTokenVerifier(testSecret), addresses)
+	return &api{t: t, router: h.Router(), sync: services.NewBrandSync(store, queue), wallets: wallets, google: google}
 }
 
 // claims are those of an access token as the auth service makes them.

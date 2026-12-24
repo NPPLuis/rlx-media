@@ -191,7 +191,7 @@ func TestProgramMadeDuringTheDeletion(t *testing.T) {
 	brandID := f.brand(t, "Northwind Coffee", owner, nil)
 	done := make(chan error, 1)
 	err := f.store.Transaction(ctx, func(tx *repositories.Store) error {
-		if err := closeBrand(ctx, tx, brandID, f.clock.now()); err != nil {
+		if err := f.sync.closeBrand(ctx, tx, brandID, f.clock.now()); err != nil {
 			return err
 		}
 		go func() {

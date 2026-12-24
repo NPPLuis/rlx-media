@@ -30,10 +30,11 @@ type publicProgramView struct {
 	Style          models.Style `json:"style"`
 	Texts          models.Texts `json:"texts"`
 	HasLogo        bool         `json:"has_logo"`
+	Wallets        walletsView  `json:"wallets"`
 	DesignVersion  int          `json:"design_version"`
 }
 
-func newPublicProgramView(p *services.PublicProgram) publicProgramView {
+func (h *Handler) newPublicProgramView(p *services.PublicProgram) publicProgramView {
 	return publicProgramView{
 		Slug:           p.Program.Slug,
 		Status:         p.Program.Status,
@@ -46,6 +47,7 @@ func newPublicProgramView(p *services.PublicProgram) publicProgramView {
 		Style:          p.Program.Style,
 		Texts:          p.Program.Texts,
 		HasLogo:        p.Program.LogoKey != nil,
+		Wallets:        walletsView(h.wallets.Configured()),
 		DesignVersion:  p.Program.DesignVersion,
 	}
 }
@@ -65,7 +67,7 @@ type customerCardView struct {
 	Program        publicProgramView `json:"program"`
 }
 
-func newCustomerCardView(card *services.CustomerCard) customerCardView {
+func (h *Handler) newCustomerCardView(card *services.CustomerCard) customerCardView {
 	return customerCardView{
 		Code:           card.Card.Code,
 		FirstName:      card.Card.FirstName,
@@ -75,7 +77,7 @@ func newCustomerCardView(card *services.CustomerCard) customerCardView {
 		Rewards:        newRewardViews(card.Rewards),
 		CreatedAt:      card.Card.CreatedAt.UTC(),
 		UpdatedAt:      card.Card.UpdatedAt.UTC(),
-		Program:        newPublicProgramView(&card.Program),
+		Program:        h.newPublicProgramView(&card.Program),
 	}
 }
 
@@ -105,7 +107,7 @@ func (h *Handler) getPublicProgram(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, newPublicProgramView(program))
+	c.JSON(http.StatusOK, h.newPublicProgramView(program))
 }
 
 func (h *Handler) joinProgram(c *gin.Context) {
@@ -122,7 +124,7 @@ func (h *Handler) joinProgram(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, joinView{Token: token, Card: newCustomerCardView(card)})
+	c.JSON(http.StatusCreated, joinView{Token: token, Card: h.newCustomerCardView(card)})
 }
 
 func (h *Handler) getCustomerCard(c *gin.Context) {
@@ -131,7 +133,7 @@ func (h *Handler) getCustomerCard(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, newCustomerCardView(card))
+	c.JSON(http.StatusOK, h.newCustomerCardView(card))
 }
 
 func (h *Handler) deleteCustomerCard(c *gin.Context) {

@@ -60,6 +60,27 @@ func (r *CardRepository) Find(ctx context.Context, id uuid.UUID) (*models.Card, 
 	return r.first(r.db.WithContext(ctx).Where("id = ?", id))
 }
 
+// FindAny is Find for the wallets, which also have to hear of a deleted card.
+func (r *CardRepository) FindAny(ctx context.Context, id uuid.UUID) (*models.Card, error) {
+	var card models.Card
+	if err := r.db.WithContext(ctx).First(&card, "id = ?", id).Error; err != nil {
+		return nil, translate(err)
+	}
+	return &card, nil
+}
+
+// MarkGoogleSaved records that the card is in Google Wallet, or is about to
+// be. ErrNotFound means there is no such card.
+func (r *CardRepository) MarkGoogleSaved(ctx context.Context, id uuid.UUID) error {
+	res := r.db.WithContext(ctx).Model(&models.Card{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		UpdateColumn("google_saved", true)
+	if res.Error == nil && res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return translate(res.Error)
+}
+
 // FindByCode finds a card of the brand. A code of another brand's card is
 // not found.
 func (r *CardRepository) FindByCode(ctx context.Context, brandID uuid.UUID, code string) (*models.Card, error) {
@@ -142,38 +163,42 @@ func deleted(at time.Time) map[string]any {
 	return map[string]any{"deleted_at": at, "first_name": "", "revision": gorm.Expr("revision + 1")}
 }
 
-// Delete deletes one card, reporting ErrNotFound when there is none.
-func (r *CardRepository) Delete(ctx context.Context, id uuid.UUID, at time.Time) error {
-	n, err := r.delete(ctx, at, "id = ?", id)
-	if err == nil && n == 0 {
-		return ErrNotFound
+// Delete deletes one card and returns it as it is then, or reports
+// ErrNotFound when there is none.
+func (r *CardRepository) Delete(ctx context.Context, id uuid.UUID, at time.Time) (*models.Card, error) {
+	cards, err := r.delete(ctx, at, "id = ?", id)
+	if err != nil {
+		return nil, err
 	}
-	return err
+	if len(cards) == 0 {
+		return nil, ErrNotFound
+	}
+	return &cards[0], nil
 }
 
-// DeleteAllForBrand deletes the brand's cards.
-func (r *CardRepository) DeleteAllForBrand(ctx context.Context, brandID uuid.UUID, at time.Time) error {
-	_, err := r.delete(ctx, at, "brand_id = ?", brandID)
-	return err
+// DeleteAllForBrand deletes the brand's cards and returns them.
+func (r *CardRepository) DeleteAllForBrand(ctx context.Context, brandID uuid.UUID, at time.Time) ([]models.Card, error) {
+	return r.delete(ctx, at, "brand_id = ?", brandID)
 }
 
 // DeleteUnstamped deletes the cards made before the given time that were
-// never stamped, and returns how many there were.
-func (r *CardRepository) DeleteUnstamped(ctx context.Context, madeBefore, at time.Time) (int64, error) {
+// never stamped, and returns them.
+func (r *CardRepository) DeleteUnstamped(ctx context.Context, madeBefore, at time.Time) ([]models.Card, error) {
 	return r.delete(ctx, at, "visits = 0 AND created_at < ?", madeBefore)
 }
 
-// DeleteUnused deletes the cards last used before the given time, and
-// returns how many there were.
-func (r *CardRepository) DeleteUnused(ctx context.Context, usedBefore, at time.Time) (int64, error) {
+// DeleteUnused deletes the cards last used before the given time and returns
+// them.
+func (r *CardRepository) DeleteUnused(ctx context.Context, usedBefore, at time.Time) ([]models.Card, error) {
 	return r.delete(ctx, at, "updated_at < ?", usedBefore)
 }
 
-func (r *CardRepository) delete(ctx context.Context, at time.Time, where string, arg any) (int64, error) {
-	res := r.db.WithContext(ctx).Model(&models.Card{}).
+func (r *CardRepository) delete(ctx context.Context, at time.Time, where string, arg any) ([]models.Card, error) {
+	var cards []models.Card
+	err := r.db.WithContext(ctx).Model(&cards).Clauses(clause.Returning{}).
 		Where("deleted_at IS NULL").Where(where, arg).
-		Updates(deleted(at))
-	return res.RowsAffected, translate(res.Error)
+		Updates(deleted(at)).Error
+	return cards, translate(err)
 }
 
 // Purge removes the rows of the cards deleted before the given time, with

@@ -31,15 +31,16 @@ type Design struct {
 // PictureService keeps the images the brands give their cards and draws the
 // pictures of the cards with them.
 type PictureService struct {
-	store *repositories.Store
-	files *storage.Files
-	drawn *drawnCache
-	now   func() time.Time
+	store   *repositories.Store
+	files   *storage.Files
+	wallets WalletQueue
+	drawn   *drawnCache
+	now     func() time.Time
 }
 
 // NewPictureService builds the service.
-func NewPictureService(store *repositories.Store, files *storage.Files) *PictureService {
-	return &PictureService{store: store, files: files, drawn: newDrawnCache(maxDrawn), now: utcNow}
+func NewPictureService(store *repositories.Store, files *storage.Files, wallets WalletQueue) *PictureService {
+	return &PictureService{store: store, files: files, wallets: wallets, drawn: newDrawnCache(maxDrawn), now: utcNow}
 }
 
 // MayEdit reports, as an error, that the caller may not change the brand's
@@ -104,7 +105,7 @@ func (s *PictureService) replace(ctx context.Context, caller Caller, brandID uui
 				program.BackgroundDesignID, program.BackgroundDesignVersion = &design.ID, &design.Version
 			}
 		}
-		return saveChanged(ctx, tx, before, program, s.now())
+		return saveChanged(ctx, tx, s.wallets, before, program, s.now())
 	})
 	if err != nil {
 		return nil, err

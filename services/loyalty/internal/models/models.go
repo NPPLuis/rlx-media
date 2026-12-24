@@ -137,8 +137,11 @@ type Card struct {
 	// each time.
 	Visits int
 	// Revision is bumped by every change of the card.
-	Revision  int
-	CreatedAt time.Time
+	Revision int
+	// GoogleSaved is true once the customer asked for the card in Google
+	// Wallet, which is told about every change from then on.
+	GoogleSaved bool
+	CreatedAt   time.Time
 	// UpdatedAt is when the card was last used. GORM must not set it on its
 	// own, or saving a program would make unused cards look used.
 	UpdatedAt time.Time `gorm:"autoUpdateTime:false"`
@@ -173,6 +176,46 @@ type CardReward struct {
 	EarnedEventID uuid.UUID `gorm:"type:uuid"`
 	// ClaimedEventID is nil until the reward is given to the customer.
 	ClaimedEventID *uuid.UUID `gorm:"type:uuid"`
+}
+
+// Kinds of wallet jobs, by what has to be told to whom.
+const (
+	// JobGoogleClass puts a program into Google Wallet. Its target is the
+	// program.
+	JobGoogleClass = "google_class"
+	// JobGoogleObject puts a card into Google Wallet. Its target is the card.
+	JobGoogleObject = "google_object"
+	// JobApplePush tells the phones that hold a card in Apple Wallet to fetch
+	// it again. Its target is the card.
+	JobApplePush = "apple_push"
+)
+
+// WalletJob is something a wallet still has to be told. There is one for each
+// kind and target: a newer change joins the job that is waiting.
+type WalletJob struct {
+	Kind     string    `gorm:"primaryKey"`
+	TargetID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	// Revision counts the changes that joined the job. A worker only ends the
+	// job it took when none joined meanwhile.
+	Revision int
+	// Notify is true when the card earned a reward since the wallet last heard
+	// of it.
+	Notify   bool
+	Attempts int
+	RunAfter time.Time
+	// LockedUntil is set while a worker is busy with the job.
+	LockedUntil *time.Time
+	// FailedAt is set when the wallet refused the job for good. LastError says
+	// why, in words for the people of the brand.
+	FailedAt  *time.Time
+	LastError *string
+}
+
+// WalletProblem is why some jobs of a kind do not get through.
+type WalletProblem struct {
+	Kind  string
+	Jobs  int64
+	Error string
 }
 
 // Brand is the local copy of a brand's name from the brands service.

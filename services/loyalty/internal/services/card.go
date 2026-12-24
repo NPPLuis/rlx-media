@@ -58,16 +58,18 @@ type CardRow struct {
 type CardService struct {
 	store    *repositories.Store
 	tokens   *CardTokens
+	wallets  WalletQueue
 	newCards *limiter // per connection and program
 	lookups  *limiter // unknown codes per member
 	now      func() time.Time
 }
 
 // NewCardService builds the service.
-func NewCardService(store *repositories.Store, tokens *CardTokens) *CardService {
+func NewCardService(store *repositories.Store, tokens *CardTokens, wallets WalletQueue) *CardService {
 	return &CardService{
 		store:    store,
 		tokens:   tokens,
+		wallets:  wallets,
 		newCards: newLimiter(maxNewCards, newCardsPeriod),
 		lookups:  newLimiter(maxLookups, lookupsPeriod),
 		now:      utcNow,
@@ -144,8 +146,18 @@ func (s *CardService) Delete(ctx context.Context, caller Caller, brandID uuid.UU
 		if err != nil {
 			return err
 		}
-		return cardErr(tx.Cards.Delete(ctx, card.ID, s.now()))
+		return s.delete(ctx, tx, card.ID)
 	})
+}
+
+// delete deletes a card and has the wallets told.
+func (s *CardService) delete(ctx context.Context, tx *repositories.Store, id uuid.UUID) error {
+	now := s.now()
+	card, err := tx.Cards.Delete(ctx, id, now)
+	if err != nil {
+		return cardErr(err)
+	}
+	return s.wallets.cardsChanged(ctx, tx, []models.Card{*card}, false, now)
 }
 
 // Stamp adds count stamps to a card. Editors and owners may. key identifies
@@ -163,7 +175,7 @@ func (s *CardService) Stamp(ctx context.Context, caller Caller, brandID uuid.UUI
 			return err
 		}
 		if event == nil {
-			if event, err = stamp(ctx, tx, program, card, newEvent(card, models.EventStamp, count, caller, key, now)); err != nil {
+			if event, err = s.stamp(ctx, tx, program, card, newEvent(card, models.EventStamp, count, caller, key, now)); err != nil {
 				return err
 			}
 		}
@@ -189,7 +201,7 @@ func (s *CardService) Claim(ctx context.Context, caller Caller, brandID uuid.UUI
 			return err
 		}
 		if event == nil {
-			if event, err = claim(ctx, tx, card, newEvent(card, models.EventClaim, 1, caller, key, now), rewardID); err != nil {
+			if event, err = s.claim(ctx, tx, card, newEvent(card, models.EventClaim, 1, caller, key, now), rewardID); err != nil {
 				return err
 			}
 		}
@@ -256,7 +268,7 @@ func (s *CardService) Undo(ctx context.Context, caller Caller, brandID, eventID 
 			return err
 		}
 		restore(card, event, program)
-		if err := saveUsed(ctx, tx, card, now); err != nil {
+		if err := s.saveUsed(ctx, tx, card, false, now); err != nil {
 			return err
 		}
 		result, err = actionResult(ctx, tx, program, card, event, now)
@@ -338,7 +350,7 @@ func newEvent(card *models.Card, eventType string, count int, caller Caller, key
 }
 
 // stamp adds the event's stamps to the card, with the rewards they earn.
-func stamp(ctx context.Context, tx *repositories.Store, program *models.Program, card *models.Card, event *models.CardEvent) (*models.CardEvent, error) {
+func (s *CardService) stamp(ctx context.Context, tx *repositories.Store, program *models.Program, card *models.Card, event *models.CardEvent) (*models.CardEvent, error) {
 	if program.Status != models.StatusActive {
 		return nil, ErrProgramNotActive
 	}
@@ -364,12 +376,12 @@ func stamp(ctx context.Context, tx *repositories.Store, program *models.Program,
 	if err := tx.Rewards.Create(ctx, rewards); err != nil {
 		return nil, err
 	}
-	return event, saveUsed(ctx, tx, card, event.CreatedAt)
+	return event, s.saveUsed(ctx, tx, card, len(rewards) > 0, event.CreatedAt)
 }
 
 // claim gives one of the card's unused rewards: the one with rewardID, or
 // the oldest when it is nil.
-func claim(ctx context.Context, tx *repositories.Store, card *models.Card, event *models.CardEvent, rewardID *uuid.UUID) (*models.CardEvent, error) {
+func (s *CardService) claim(ctx context.Context, tx *repositories.Store, card *models.Card, event *models.CardEvent, rewardID *uuid.UUID) (*models.CardEvent, error) {
 	unused, err := tx.Rewards.Unused(ctx, card.ID)
 	if err != nil {
 		return nil, err
@@ -395,7 +407,7 @@ func claim(ctx context.Context, tx *repositories.Store, card *models.Card, event
 	if err := tx.Rewards.Claim(ctx, reward, event.ID); err != nil {
 		return nil, err
 	}
-	return event, saveUsed(ctx, tx, card, event.CreatedAt)
+	return event, s.saveUsed(ctx, tx, card, false, event.CreatedAt)
 }
 
 func storeEvent(ctx context.Context, tx *repositories.Store, event *models.CardEvent) error {
@@ -407,11 +419,15 @@ func storeEvent(ctx context.Context, tx *repositories.Store, event *models.CardE
 	return tx.Events.Create(ctx, event)
 }
 
-// saveUsed stores the card after an action at now.
-func saveUsed(ctx context.Context, tx *repositories.Store, card *models.Card, now time.Time) error {
+// saveUsed stores the card after an action at now and has the wallets told.
+// earned is true when the action earned a reward.
+func (s *CardService) saveUsed(ctx context.Context, tx *repositories.Store, card *models.Card, earned bool, now time.Time) error {
 	card.Revision++
 	card.UpdatedAt = now
-	return tx.Cards.SaveState(ctx, card)
+	if err := tx.Cards.SaveState(ctx, card); err != nil {
+		return err
+	}
+	return s.wallets.cardsChanged(ctx, tx, []models.Card{*card}, earned, now)
 }
 
 func actionResult(ctx context.Context, tx *repositories.Store, program *models.Program, card *models.Card, event *models.CardEvent, now time.Time) (*ActionResult, error) {

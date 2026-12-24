@@ -35,13 +35,14 @@ type ProgramInput struct {
 
 // ProgramService manages the loyalty programs of the brands.
 type ProgramService struct {
-	store *repositories.Store
-	now   func() time.Time
+	store   *repositories.Store
+	wallets WalletQueue
+	now     func() time.Time
 }
 
 // NewProgramService builds the service.
-func NewProgramService(store *repositories.Store) *ProgramService {
-	return &ProgramService{store: store, now: utcNow}
+func NewProgramService(store *repositories.Store, wallets WalletQueue) *ProgramService {
+	return &ProgramService{store: store, wallets: wallets, now: utcNow}
 }
 
 // utcNow is the current time at the precision PostgreSQL stores.
@@ -80,8 +81,10 @@ func (s *ProgramService) Save(ctx context.Context, caller Caller, brandID uuid.U
 		program, err = tx.Programs.FindByBrandForUpdate(ctx, brandID)
 		if errors.Is(err, repositories.ErrNotFound) && in.Version == 0 {
 			created = true
-			program, err = createProgram(ctx, tx, caller, brandID, in, s.now())
-			return err
+			if program, err = createProgram(ctx, tx, caller, brandID, in, s.now()); err != nil {
+				return err
+			}
+			return s.wallets.programChanged(ctx, tx, program, s.now())
 		}
 		if err != nil {
 			return programErr(err)
@@ -89,7 +92,7 @@ func (s *ProgramService) Save(ctx context.Context, caller Caller, brandID uuid.U
 		if program.Version != in.Version {
 			return ErrVersionConflict
 		}
-		return updateProgram(ctx, tx, program, in, s.now())
+		return s.update(ctx, tx, program, in, s.now())
 	})
 	if err != nil {
 		return nil, false, err
@@ -139,13 +142,13 @@ func createProgram(ctx context.Context, tx *repositories.Store, caller Caller, b
 	return nil, errors.New("no free address for the loyalty program")
 }
 
-func updateProgram(ctx context.Context, tx *repositories.Store, program *models.Program, in ProgramInput, now time.Time) error {
+func (s *ProgramService) update(ctx context.Context, tx *repositories.Store, program *models.Program, in ProgramInput, now time.Time) error {
 	before := *program
 	in.apply(program)
 	if before.Status != models.StatusDraft && program.Status == models.StatusDraft {
 		return ErrBackToDraft
 	}
-	if err := saveChanged(ctx, tx, before, program, now); err != nil {
+	if err := saveChanged(ctx, tx, s.wallets, before, program, now); err != nil {
 		return err
 	}
 	if program.StampsRequired == before.StampsRequired && program.Reward == before.Reward {
@@ -155,12 +158,14 @@ func updateProgram(ctx context.Context, tx *repositories.Store, program *models.
 }
 
 // saveChanged stores a program that was changed from before, under its next
-// version. When nothing is different it stores nothing.
-func saveChanged(ctx context.Context, tx *repositories.Store, before models.Program, program *models.Program, now time.Time) error {
+// version, and has the wallets told when its card looks different. When nothing
+// is different it stores nothing.
+func saveChanged(ctx context.Context, tx *repositories.Store, wallets WalletQueue, before models.Program, program *models.Program, now time.Time) error {
 	if reflect.DeepEqual(before, *program) {
 		return nil
 	}
-	if !sameCard(before, *program) {
+	redrawn := !sameCard(before, *program)
+	if redrawn {
 		program.DesignVersion++
 	}
 	program.Version++
@@ -169,7 +174,10 @@ func saveChanged(ctx context.Context, tx *repositories.Store, before models.Prog
 	if errors.Is(err, repositories.ErrStale) {
 		return ErrVersionConflict
 	}
-	return err
+	if err != nil || !redrawn && before.Status != models.StatusDraft {
+		return err
+	}
+	return wallets.programChanged(ctx, tx, program, now)
 }
 
 // sameCard reports whether a change of a program leaves its card as it was.

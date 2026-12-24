@@ -28,6 +28,7 @@ type Store struct {
 	Brands    *BrandRepository
 	Members   *MemberRepository
 	Processed *ProcessedEventRepository
+	Wallet    *WalletJobRepository
 }
 
 // NewStore wraps db.
@@ -41,6 +42,7 @@ func NewStore(db *gorm.DB) *Store {
 		Brands:    &BrandRepository{db: db},
 		Members:   &MemberRepository{db: db},
 		Processed: &ProcessedEventRepository{db: db},
+		Wallet:    &WalletJobRepository{db: db},
 	}
 }
 

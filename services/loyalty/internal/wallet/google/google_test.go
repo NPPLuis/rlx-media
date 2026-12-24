@@ -242,12 +242,15 @@ func TestPutCard(t *testing.T) {
 	if got := f.kept["loyaltyObject/"+issuer+".card-1"]["notifyPreference"]; got != "NOTIFY_ON_UPDATE" {
 		t.Errorf("notifyPreference = %v", got)
 	}
-	won.Deleted = true
-	if err := client.PutCard(t.Context(), won, false); err != nil {
+	if err := client.DeleteCard(t.Context(), "card-1", "program-1"); err != nil {
 		t.Fatal(err)
 	}
-	if kept := f.kept["loyaltyObject/"+issuer+".card-1"]; kept["state"] != "INACTIVE" || kept["notifyPreference"] != nil {
-		t.Errorf("deleted card: %v", kept)
+	// Nothing about the customer is left.
+	same(t, f.kept["loyaltyObject/"+issuer+".card-1"], `{
+		"id": "3388000000012345678.card-1", "classId": "3388000000012345678.program-1", "state": "INACTIVE"}`)
+	// One that never got there is not made for the sake of it.
+	if err := client.DeleteCard(t.Context(), "card-2", "program-1"); err != nil || f.kept["loyaltyObject/"+issuer+".card-2"] != nil {
+		t.Errorf("a card Google never had: %v, %v", err, f.kept["loyaltyObject/"+issuer+".card-2"])
 	}
 }
 

@@ -131,7 +131,7 @@ func (s *CardService) DeleteCustomerCard(ctx context.Context, token string) erro
 	if err != nil {
 		return err
 	}
-	return cardErr(s.store.Cards.Delete(ctx, id, s.now()))
+	return s.store.Transaction(ctx, func(tx *repositories.Store) error { return s.delete(ctx, tx, id) })
 }
 
 func publicProgram(ctx context.Context, store *repositories.Store, program *models.Program) (*PublicProgram, error) {
