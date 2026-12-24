@@ -87,7 +87,7 @@ Dependencies point one way: handlers call services, services call repositories. 
 - Server components by default. Add `"use client"` only for state, effects or browser APIs, and keep that component small.
 - Signed-in pages go in `src/app/(app)/(pages)/`, or in `src/app/(app)/(tasks)/` when a page fills the room and brings its own bar. The layout of `(app)` holds the navigation, so it stays in place between pages; a page never renders it.
 - Components live in `src/components/<area>/`. A component used by one page stays in that page's area.
-- Styling is Tailwind utilities on the tokens in `src/app/globals.css` and the components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/shell/`, `src/components/site/`, `src/components/forms/`).
+- Styling is Tailwind utilities on the tokens in `src/app/globals.css` and the components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/shell/`, `src/components/site/`, `src/components/forms/`, `src/components/art/`, `src/components/editor/`).
 - The page must pass `npm run lint`, `npx tsc --noEmit` and `npm test` (unit tests with `node --test`, next to the code as `*.test.ts`), and must work at phone width (390px) without horizontal scroll.
 - Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library. Base UI, the BlockNote editor (`@blocknote/shadcn`) and, for the stamps on loyalty cards only, lucide are already in.
 
@@ -98,6 +98,8 @@ Dependencies point one way: handlers call services, services call repositories. 
 - `src/proxy.ts` is only an optimistic gate and the place where an expired access token is renewed. Authorization is always decided by the service. Add a new signed-in area to its `matcher`.
 - Forms submit to Server Actions and show errors with `useActionState`. Validate in the action before calling the service, map the service's field errors onto the fields, and never send a password back to the browser.
 - Do not show a control for something that does not exist yet. Unbuilt sections are plain text, not links or buttons.
+- An `id` comes from `useId`, never from a word written by hand. Next.js keeps the page before the current one in the document, hidden, and a label or an SVG reference takes the first `id` that matches.
+- An error page calls `retry`, which reads the data again. `reset` only draws the page again.
 
 ### Design rules
 
@@ -109,14 +111,16 @@ The app reads as a quiet, precise native product: light, spacious, with one acce
 - **Type.** The system font on Apple devices, and Inter, shipped with the app, on all others. Never ship San Francisco: its license does not allow it. Reading text is 17px, controls and lists 15px, nothing is below 13px. Titles are large, semibold and set tight. Weights 400 to 600. Sentence case everywhere; no uppercase labels and no italics for emphasis. Use `tabular-nums` for figures.
 - **Icons.** One set in `src/components/icons.tsx`: Phosphor's regular weight, 20px, one thickness. Larger only where the icon stands on its own, as on an app's tile. Add a missing icon there. No SF Symbols, no Apple logo and no emoji. The stamps on loyalty cards are content that the loyalty service draws, so `stamp-icon.tsx` keeps the drawings of that service.
 - **Shape.** Controls have a radius of 12px and surfaces 20px. What sits inside something rounded gets its radius minus the gap between them.
-- **Surfaces.** Depth comes from the ground, the surfaces on it and a neutral shadow under what floats, not from borders. A surface holds rows that belong together, the navigation or a real object, such as a card or a poster. Headings and text stand on the ground. No surface inside another, and no page made of a grid of equal cards.
+- **Surfaces.** Depth comes from the ground, the surfaces on it and a neutral shadow under what floats, not from borders. A surface holds rows that belong together, the navigation or a real object, such as a card or a poster. Headings and text stand on the ground. No surface inside another, and no page made of a grid of equal cards. Only the editors turn it around: the ground there is gray and the panels on it are white (`panel`).
 - **Blur** is only for the top bar, the tab bar on phones and floating toolbars, where content passes under them.
-- **Layout.** Signed-in pages have a sidebar on wide screens and a tab bar on phones, both in `src/components/shell/`, with the brand's apps one click away. Pages for visitors have the top bar. Text is left aligned; only the landing page centers its opening. Spacing in multiples of 4px.
+- **Layout.** Signed-in pages have a sidebar on wide screens and a tab bar on phones, both in `src/components/shell/`, with the brand's apps one click away. Pages for visitors have the top bar. An editor has the work in the middle, its tools floating under it and its panels at the right. Text is left aligned; only the landing page centers its opening. Spacing in multiples of 4px.
+- **Lists and settings** are rows on one surface, from `src/components/ui/list.tsx`: a row leads somewhere, is a field without a box of its own, or is an action. The title of a list stands above it and a note under it.
+- **States.** A page has a placeholder in the shape of what comes, an empty state that says what goes there and offers the first step, and an error with a way on (`placeholders.tsx`, `not-available.tsx` and `page-error.tsx` in `src/components/shell/`, `ui/empty.tsx`). A button whose result shows in a dialog does not stand in the empty state, which goes away with the first item and takes the dialog with it.
 - **Motion.** 200 to 350ms with the curves from `globals.css`, on named properties (no `transition-all`), to show what changed, and starting from what was pressed. Nothing loops and nothing grows on hover. `prefers-reduced-motion` must be respected.
 - **Banned:** gradients, gradient text, glows, colored shadows, decorative blobs and patterns, emoji as icons, pill badges, cards in cards. Principles of other products are fine to learn from; their texts, pictures and pages are not to be copied.
 - **Copy.** Plain words that say what the product does. No exclamation marks and no hype words. Headlines, labels and buttons end without a period.
 - **Honesty.** Do not invent prices, customer counts, testimonials, team members or features. Sample data must be plausible and consistent with itself.
-- **Accessibility.** Visible keyboard focus, text contrast of at least 4.5 to 1 in both themes, targets of 44px on phones, real `alt` text or `aria-hidden` on decoration.
+- **Accessibility.** Visible keyboard focus, one `h1` and one `main` on a page, a link inside a sentence underlined (`link`), text contrast of at least 4.5 to 1 in both themes, targets of 44px on phones, real `alt` text or `aria-hidden` on decoration.
 
 ## Working rules
 
