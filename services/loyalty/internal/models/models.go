@@ -1,0 +1,152 @@
+// Package models holds the database records of the loyalty service.
+package models
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Roles a member can hold on a brand, from most to least powerful.
+const (
+	RoleOwner  = "owner"
+	RoleEditor = "editor"
+	RoleViewer = "viewer"
+)
+
+// States of a program.
+const (
+	// StatusDraft is a program customers cannot see yet.
+	StatusDraft = "draft"
+	// StatusActive is the only state with new cards and new stamps.
+	StatusActive = "active"
+	// StatusPaused keeps the cards; earned rewards can still be given.
+	StatusPaused = "paused"
+)
+
+// Types of card events.
+const (
+	EventStamp = "stamp"
+	EventClaim = "claim"
+)
+
+// Program is a brand's loyalty program: its rules and what its card looks
+// like. A brand has at most one.
+type Program struct {
+	ID      uuid.UUID `gorm:"type:uuid;primaryKey"`
+	BrandID uuid.UUID `gorm:"type:uuid"`
+	// Slug names the program in the address on the brand's posters.
+	Slug   string
+	Status string
+	Name   string
+	// DisplayName is the brand's name on the card, nil for the name the
+	// brand has in rlx media.
+	DisplayName    *string
+	Reward         string
+	StampsRequired int
+	// DailyLimit is how many stamps one card can get per calendar day in
+	// Timezone, nil for no limit.
+	DailyLimit *int
+	Timezone   string
+	Locale     string
+	Style      Style `gorm:"type:jsonb"`
+	Texts      Texts `gorm:"type:jsonb"`
+	// DesignVersion is bumped by every change that shows on the card,
+	// Version by every change.
+	DesignVersion int
+	Version       int
+	CreatedBy     uuid.UUID `gorm:"type:uuid"`
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	// ClosedAt is set when the brand is deleted.
+	ClosedAt *time.Time
+}
+
+// ProgramStats counts what happened on the cards of a program that still
+// exist.
+type ProgramStats struct {
+	Cards int64
+	// CardsInRound is how many cards have at least one stamp, so they keep
+	// the round they are in when the program's rules change.
+	CardsInRound   int64
+	Stamps         int64
+	RewardsEarned  int64
+	RewardsClaimed int64
+}
+
+// Card is one customer's loyalty card.
+type Card struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ProgramID uuid.UUID `gorm:"type:uuid"`
+	BrandID   uuid.UUID `gorm:"type:uuid"`
+	// Code is what the QR code holds. It names the card and grants nothing.
+	Code      string
+	FirstName string
+	Stamps    int
+	// RoundStampsRequired and RoundReward are what the customer was promised
+	// for the round they are in. The program's current rules apply from the
+	// next one.
+	RoundStampsRequired int
+	RoundReward         string
+	// Visits is how many times the card was stamped, however many stamps
+	// each time.
+	Visits int
+	// Revision is bumped by every change of the card.
+	Revision  int
+	CreatedAt time.Time
+	// UpdatedAt is when the card was last used. GORM must not set it on its
+	// own, or saving a program would make unused cards look used.
+	UpdatedAt time.Time `gorm:"autoUpdateTime:false"`
+	// DeletedAt is set when the card is deleted. FirstName is empty then.
+	DeletedAt *time.Time
+}
+
+// CardEvent is one thing a member did to a card, with the state of the card
+// before it.
+type CardEvent struct {
+	ID     uuid.UUID `gorm:"type:uuid;primaryKey"`
+	CardID uuid.UUID `gorm:"type:uuid"`
+	Type   string
+	// Count is how many stamps were added, 1 for a claim.
+	Count                   int
+	ActorID                 uuid.UUID `gorm:"type:uuid"`
+	IdempotencyKey          uuid.UUID `gorm:"type:uuid"`
+	UndoneAt                *time.Time
+	CreatedAt               time.Time
+	PrevStamps              int
+	PrevRoundStampsRequired int
+	PrevRoundReward         string
+	PrevVisits              int
+}
+
+// CardReward is a reward a card earned.
+type CardReward struct {
+	ID     uuid.UUID `gorm:"type:uuid;primaryKey"`
+	CardID uuid.UUID `gorm:"type:uuid"`
+	// Title is what the round promised, whatever the program says now.
+	Title         string
+	EarnedEventID uuid.UUID `gorm:"type:uuid"`
+	// ClaimedEventID is nil until the reward is given to the customer.
+	ClaimedEventID *uuid.UUID `gorm:"type:uuid"`
+}
+
+// Brand is the local copy of a brand's name from the brands service.
+type Brand struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Name      string
+	UpdatedAt time.Time
+}
+
+// BrandMember is the local copy of a brand membership from the brands
+// service. The owner is a member too.
+type BrandMember struct {
+	BrandID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID  uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Role    string
+}
+
+// ProcessedEvent records a consumed event so a redelivery is ignored.
+type ProcessedEvent struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ProcessedAt time.Time
+}

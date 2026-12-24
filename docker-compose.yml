@@ -244,6 +244,40 @@ services:
       kafka:
         condition: service_healthy
 
+  loyalty-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: loyalty
+      POSTGRES_PASSWORD: ${LOYALTY_DB_PASSWORD:-loyalty}
+      POSTGRES_DB: loyalty
+    ports:
+      - "5440:5432"
+    volumes:
+      - loyalty-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loyalty -d loyalty"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  loyalty:
+    build: ./services/loyalty
+    environment:
+      PORT: 8088
+      DATABASE_URL: postgres://loyalty:${LOYALTY_DB_PASSWORD:-loyalty}@loyalty-db:5432/loyalty?sslmode=disable
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      # Signs the links that open customers' cards. Changing it stops every
+      # link customers already have.
+      CARD_TOKEN_SECRET: ${CARD_TOKEN_SECRET:-dev-only-card-secret-change-me-0123456789}
+    ports:
+      - "8088:8088"
+    depends_on:
+      loyalty-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   web:
     build: ./web
     environment:
@@ -253,6 +287,7 @@ services:
       GALLERY_SERVICE_URL: http://gallery:8084
       VIDEO_SERVICE_URL: http://video:8086
       AI_SERVICE_URL: http://ai:8087
+      LOYALTY_SERVICE_URL: http://loyalty:8088
       # The local stack is served over plain http.
       SESSION_COOKIE_SECURE: "false"
     ports:
@@ -264,6 +299,7 @@ services:
       - gallery
       - video
       - ai
+      - loyalty
 
 volumes:
   kafka-data:
@@ -276,3 +312,4 @@ volumes:
   video-exports:
   ai-db-data:
   ai-results:
+  loyalty-db-data:
