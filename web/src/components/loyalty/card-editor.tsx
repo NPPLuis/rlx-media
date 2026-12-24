@@ -697,9 +697,9 @@ export function CardEditor({ title, brand, saved, version, savedPictures, design
                 label="Alignment"
                 value={style.align}
                 options={[
-                  { value: "left", label: "Left", icon: <AlignLeftIcon /> },
-                  { value: "center", label: "Center", icon: <AlignCenterIcon /> },
-                  { value: "right", label: "Right", icon: <AlignRightIcon /> },
+                  { value: "left", label: "Left", shown: <AlignLeftIcon /> },
+                  { value: "center", label: "Center", shown: <AlignCenterIcon /> },
+                  { value: "right", label: "Right", shown: <AlignRightIcon /> },
                 ]}
                 onChange={(align) => setStyle({ align })}
               />

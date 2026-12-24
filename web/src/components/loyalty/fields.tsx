@@ -6,9 +6,9 @@ import { imageUrl } from "@/components/design/editor/node-view";
 import { ImagePicker } from "@/components/design/editor/image-picker";
 import { ColorPicker } from "@/components/forms/color-picker";
 import { ChevronDownIcon, ImageIcon, TriangleAlertIcon, UploadIcon } from "@/components/icons";
-
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { Segmented } from "@/components/ui/segmented";
 import type { BrandColor } from "@/lib/brands/api";
 import type { PictureKind } from "@/lib/loyalty/card";
 import type { ContrastCheck } from "@/lib/loyalty/contrast";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { BlobImage } from "./blob-image";
 import { PICTURE_TYPES, readPicture, type Picture } from "./pictures";
 
-/** A choice between a few things, as a segmented control. The knob slides to what is pressed. */
+/** A choice between a few things, with its label. */
 export function Choice<T extends string>({
   id,
   label,
@@ -30,43 +30,16 @@ export function Choice<T extends string>({
   id?: string;
   label: string;
   value: T;
-  options: { value: T; label: string; icon?: ReactNode }[];
+  options: { value: T; label: string; shown?: ReactNode }[];
   hint?: string;
   error?: string;
   onChange: (value: T) => void;
 }) {
   const own = useId();
-  const chosen = options.findIndex((option) => option.value === value);
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldTitle id={`${own}-label`}>{label}</FieldTitle>
-      <div
-        role="group"
-        aria-labelledby={`${own}-label`}
-        className="relative isolate grid h-9 auto-cols-fr grid-flow-col rounded-lg bg-muted p-1 pointer-coarse:h-11"
-      >
-        {chosen >= 0 && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-1 left-1 -z-10 rounded-md bg-thumb shadow-[0_1px_3px_rgb(0_0_0/0.12)] transition-transform duration-280"
-            style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${chosen * 100}%)` }}
-          />
-        )}
-        {options.map((option, i) => (
-          <button
-            key={option.value}
-            id={i === 0 ? id : undefined}
-            type="button"
-            aria-pressed={option.value === value}
-            aria-label={option.icon ? option.label : undefined}
-            title={option.icon ? option.label : undefined}
-            onClick={() => onChange(option.value)}
-            className="flex min-w-0 items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap"
-          >
-            {option.icon ?? <span className="truncate">{option.label}</span>}
-          </button>
-        ))}
-      </div>
+      <Segmented id={id} aria-labelledby={`${own}-label`} value={value} options={options} onChange={onChange} />
       {error ? <FieldError>{error}</FieldError> : hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   );
