@@ -3,6 +3,19 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server build, used by the Docker image.
   output: "standalone",
+  async headers() {
+    return [
+      {
+        // Whoever has the address of a customer's card can open and delete it,
+        // so it must not reach other sites or a search engine.
+        source: "/card/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

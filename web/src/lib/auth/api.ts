@@ -36,15 +36,16 @@ export async function authRequest<T>(path: string, options?: RequestOptions): Pr
   return serviceRequest<T>(AUTH_SERVICE_URL, "auth", path, options);
 }
 
+/** Whether cookies are only sent over https, which a local stack does not have. */
+export const cookieIsSecure = () =>
+  process.env.SESSION_COOKIE_SECURE ? process.env.SESSION_COOKIE_SECURE === "true" : process.env.NODE_ENV === "production";
+
 /** Cookie settings shared by everything that writes the session. */
 export function sessionCookie(expiresAt: string) {
-  const secure = process.env.SESSION_COOKIE_SECURE
-    ? process.env.SESSION_COOKIE_SECURE === "true"
-    : process.env.NODE_ENV === "production";
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure,
+    secure: cookieIsSecure(),
     path: "/",
     expires: new Date(expiresAt),
   };

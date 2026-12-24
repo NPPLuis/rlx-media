@@ -23,6 +23,15 @@ export async function loyaltyFile(path: string, token: string, headers?: Record<
   return serviceFile(LOYALTY_SERVICE_URL, path, token, headers);
 }
 
+/** Fetches a picture anyone may see, for a Route Handler to pass on. Null when the service cannot be reached. */
+export async function loyaltyPicture(slug: string, version: string, name: string): Promise<Response | null> {
+  try {
+    return await fetch(`${LOYALTY_SERVICE_URL}/public/programs/${encodeURIComponent(slug)}/images/${encodeURIComponent(version)}/${encodeURIComponent(name)}`, { cache: "no-store" });
+  } catch {
+    return null;
+  }
+}
+
 /** Asks for a drawing of a card that is not saved, with the form the editor made. Null when the service cannot be reached. */
 export async function drawPreview(brandId: string, form: ArrayBuffer, contentType: string, token: string): Promise<Response | null> {
   try {
