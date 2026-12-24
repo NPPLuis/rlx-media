@@ -6,6 +6,7 @@ import { Shell } from "@/components/dashboard/shell";
 import { Poster } from "@/components/loyalty/poster";
 import { StatusButton } from "@/components/loyalty/status-button";
 import { Trail } from "@/components/loyalty/trail";
+import { WalletStatus } from "@/components/loyalty/wallet-status";
 import { BAND_RATIO, WebCard } from "@/components/loyalty/web-card";
 import { PageSection } from "@/components/brands/page-section";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,7 +35,7 @@ export default function LoyaltyPage({ params }: PageProps<"/loyalty/[brandId]">)
 
 async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params">) {
   const { brandId } = await params;
-  const { brand, allowed, program, stats, known } = await getLoyalty(brandId);
+  const { brand, allowed, program, stats, wallets, known } = await getLoyalty(brandId);
   const title = <title>{`Loyalty, ${brand.name}, rlx media`}</title>;
 
   if (!program) {
@@ -118,6 +119,11 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
                 logo={program.images.logo ? `/dashboard/loyalty/${brand.id}/images/logo?v=${program.version}` : null}
                 address={program.join_url}
               />
+            </PageSection>
+          )}
+          {allowed.edit && program.status !== "draft" && wallets && (
+            <PageSection title="Wallets" description="Customers can keep the card in their phone's wallet, where it follows every change">
+              <WalletStatus name="Google Wallet" state={wallets.google} />
             </PageSection>
           )}
           {program.status === "draft" && (

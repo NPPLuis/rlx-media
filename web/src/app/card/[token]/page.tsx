@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { removeCard } from "@/app/join/actions";
+import { addToGoogle, removeCard } from "@/app/join/actions";
 import { CustomerWebCard } from "@/components/loyalty/customer/customer-card";
 import { CardDetails } from "@/components/loyalty/customer/details";
 import { KeepFresh } from "@/components/loyalty/customer/keep-fresh";
 import { RemoveCard } from "@/components/loyalty/customer/remove-card";
+import { WalletButtons } from "@/components/loyalty/customer/wallet-buttons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cardPath, cardVersion, customerWords, joinPath } from "@/lib/loyalty/customer";
 import { findCustomerCard } from "@/lib/loyalty/customer-data";
@@ -38,6 +39,7 @@ async function Card({ params }: Pick<PageProps<"/card/[token]">, "params">) {
         <CustomerWebCard program={program} card={card} />
       </div>
       <p className="text-center text-sm text-pretty text-muted-foreground">{program.status === "active" ? words.show : words.pausedCard}</p>
+      {program.wallets.google && <WalletButtons locale={program.locale} google={addToGoogle.bind(null, token, program.locale)} />}
       {card.rewards.length > 0 && (
         <section>
           <h2 className="font-medium">{program.texts.rewards_label}</h2>

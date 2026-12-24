@@ -14,6 +14,14 @@ export type LoyaltyStats = {
   rewards_claimed: number;
 };
 
+/** How a phone wallet does with the cards of a program. */
+export type WalletState = {
+  configured: boolean;
+  /** Why some of the last changes did not get through: of the program itself, or of so many cards. */
+  problems: { about: "program" | "cards"; count: number; error: string }[];
+};
+export type WalletStates = { google: WalletState };
+
 export async function loyaltyRequest<T>(path: string, options?: RequestOptions): Promise<Result<T>> {
   return serviceRequest<T>(LOYALTY_SERVICE_URL, "loyalty", path, options);
 }

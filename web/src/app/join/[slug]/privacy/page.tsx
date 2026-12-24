@@ -32,7 +32,10 @@ async function Privacy({ params }: Pick<PageProps<"/join/[slug]/privacy">, "para
           <li key={item}>{item}</li>
         ))}
       </ul>
-      <Part title={data.seen}>{data.seenText(program.brand_name)}</Part>
+      <Part title={data.seen}>
+        {data.seenText(program.brand_name)}
+        {program.wallets.google && `. ${data.google}`}
+      </Part>
       <Part title={data.long}>
         {data.longText}. {data.cookie}
       </Part>

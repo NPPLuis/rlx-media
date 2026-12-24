@@ -38,6 +38,12 @@ export async function takeCard(slug: string, locale: Locale, _previous: FormStat
   redirect(cardPath(token));
 }
 
+/** Puts a customer's card into Google Wallet and answers with the address where they save it to their phone. */
+export async function addToGoogle(token: string, locale: Locale): Promise<{ url: string } | { message: string }> {
+  const result = await loyaltyRequest<{ save_url: string }>(`/public/cards/${encodeURIComponent(token)}/google`, { method: "POST" });
+  return result.ok ? { url: result.data.save_url } : { message: customerWords[locale === "en" ? "en" : "ro"].walletFailed };
+}
+
 /** Deletes a customer's own card, at their wish. */
 export async function removeCard(token: string, slug: string, locale: Locale): Promise<FormState> {
   const result = await loyaltyRequest(`/public/cards/${encodeURIComponent(token)}`, { method: "DELETE" });
