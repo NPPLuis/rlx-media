@@ -5,7 +5,7 @@ import { requireAccount } from "@/lib/auth/session";
 import { brandsRequest, can, type BrandSummary } from "@/lib/brands/api";
 import type { Page } from "@/lib/http";
 
-import { Sidebar, TabBar, TopBar } from "./navigation";
+import { Sidebar, SidebarPlaceholder, TabBar, TopBar } from "./navigation";
 
 /**
  * Around the signed-in pages: a sidebar on wide screens, a top bar and a tab
@@ -20,7 +20,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Top />
         </Suspense>
       </header>
-      <Suspense fallback={<div aria-hidden="true" className="surface fixed inset-y-3 left-3 hidden w-62 lg:block" />}>
+      <Suspense fallback={<SidebarPlaceholder />}>
         <Side />
       </Suspense>
       {children}
@@ -36,7 +36,10 @@ const getPlaces = cache(async () => {
   const { account, token } = await requireAccount();
   // Without the brands the rest of the navigation still works.
   const result = await brandsRequest<Page<BrandSummary>>("/brands?sort=name&per_page=100", { token });
+  // Administrators open every brand, and see only their own in this list.
+  const complete = result.ok && account.role !== "admin" && result.data.meta.total <= result.data.data.length;
   return {
+    complete,
     account: { id: account.id, name: account.name, email: account.email, role: account.role },
     brands: (result.ok ? result.data.data : []).map(({ id, name, has_logo, updated_at, role }) => ({
       id,

@@ -3,14 +3,14 @@ import Link from "next/link";
 
 import { ChevronLeftIcon } from "@/components/icons";
 import { List, ListItem, ListTitle } from "@/components/ui/list";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TextPlaceholder } from "@/components/shell/placeholders";
 import { customerWords, joinPath } from "@/lib/loyalty/customer";
 import { getPublicProgram } from "@/lib/loyalty/customer-data";
 
 export default function CardPrivacyPage({ params }: PageProps<"/join/[slug]/privacy">) {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-12 sm:pt-12">
-      <Suspense fallback={<Skeleton aria-hidden="true" className="mt-12 h-96 w-full rounded-2xl" />}>
+      <Suspense fallback={<TextPlaceholder className="mt-14" />}>
         <Privacy params={params} />
       </Suspense>
     </main>

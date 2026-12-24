@@ -45,3 +45,15 @@ export function TilesPlaceholder({ tiles = 4, className, tile }: { tiles?: numbe
     </div>
   );
 }
+
+/** A piece of writing. */
+export function TextPlaceholder({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("flex flex-col gap-3", className)}>
+      <Skeleton className="mb-1 h-6 w-48 rounded-sm" />
+      <Skeleton className="h-4 w-full rounded-sm" />
+      <Skeleton className="h-4 w-11/12 rounded-sm" />
+      <Skeleton className="h-4 w-2/3 rounded-sm" />
+    </div>
+  );
+}

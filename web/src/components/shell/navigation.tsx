@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Role } from "@/lib/auth/api";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ import { appsOf, brandIn, isAt, sameFor, sectionsOf, type NavBrand, type Place }
 
 type NavigationProps = {
   brands: NavBrand[];
+  /** Whether there is no brand outside of the list that this account can open. */
+  complete: boolean;
   account: { id: string; name: string; email: string; role: Role };
 };
 
@@ -37,15 +40,32 @@ const row = "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text
 /** Whether the page is for one task, by the route group it is in. It brings its own bar then. */
 const useTask = () => useSelectedLayoutSegment() === "(tasks)";
 
+const sidebar = "surface fixed inset-y-3 left-3 z-20 hidden w-62 flex-col gap-1 overflow-y-auto p-2 lg:flex";
+
+/** The sidebar before the account and its brands are known. */
+export function SidebarPlaceholder() {
+  return (
+    <div aria-hidden="true" className={sidebar}>
+      <Skeleton className="mx-2.5 mt-3 mb-5 h-4 w-20 rounded-sm" />
+      {["w-24", "w-28", "w-14", "w-20", "w-24"].map((width, i) => (
+        <span key={i} className="flex h-9 items-center gap-2.5 px-2.5">
+          <Skeleton className="size-5 rounded-md" />
+          <Skeleton className={cn("h-4 rounded-sm", width)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The navigation of signed-in pages on wide screens. */
-export function Sidebar({ brands, account }: NavigationProps) {
+export function Sidebar({ brands, complete, account }: NavigationProps) {
   const path = usePathname();
   const inPath = brandIn(path);
   const brand = brands.find((b) => b.id === inPath);
-  // A brand that was deleted has no places to go to. Administrators open brands that are not in their list, and a list ends at 100.
-  const brandId = brand || account.role === "admin" || brands.length >= 100 ? inPath : undefined;
+  // A brand that was deleted has no places to go to.
+  const brandId = brand || !complete ? inPath : undefined;
   return (
-    <aside className="surface fixed inset-y-3 left-3 z-20 hidden w-62 flex-col gap-1 overflow-y-auto p-2 lg:flex">
+    <aside className={sidebar}>
       <div className="px-2.5 pt-2 pb-3">
         <Wordmark href="/dashboard" />
       </div>

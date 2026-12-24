@@ -8,9 +8,9 @@ import { ConfirmButton } from "@/components/brands/confirm-button";
 import { BrandFontFaces } from "@/components/fonts/brand-font-faces";
 import { TemplatePreview } from "@/components/gallery/template-preview";
 import { PageHeader } from "@/components/shell/page-header";
-import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { VersionList } from "@/components/versions/version-list";
+import { VersionsPlaceholder } from "@/components/versions/versions-placeholder";
 import { authRequest } from "@/lib/auth/api";
 import type { Profile } from "@/lib/auth/profiles";
 import { getBrand } from "@/lib/brands/data";
@@ -23,14 +23,7 @@ type DesignVersion = VersionSummary & { design_id: string; document: Record<stri
 
 export default function HistoryPage({ params, searchParams }: PageProps<"/design/[brandId]/[designId]/history">) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-col gap-10">
-          <HeaderPlaceholder />
-          <ListPlaceholder title rows={5} className="xl:ml-auto xl:w-80" />
-        </div>
-      }
-    >
+    <Suspense fallback={<VersionsPlaceholder />}>
       <Content params={params} searchParams={searchParams} />
     </Suspense>
   );

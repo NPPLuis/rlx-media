@@ -101,11 +101,11 @@ function More({ href, children }: { href: string; children: string }) {
 function Placeholder() {
   return (
     <div className="flex flex-col gap-14 lg:gap-20" aria-hidden="true">
-      <div className="flex items-center gap-7">
-        <Skeleton className="size-28 rounded-3xl" />
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-11 w-72 max-w-full" />
-          <Skeleton className="h-5 w-56 max-w-full" />
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+        <Skeleton className="size-28 shrink-0 rounded-3xl" />
+        <div className="flex min-w-0 flex-col gap-3">
+          <Skeleton className="h-10 w-64 max-w-full" />
+          <Skeleton className="h-5 w-56 max-w-full rounded-sm" />
         </div>
       </div>
       <Skeleton className="h-72 w-full rounded-2xl" />

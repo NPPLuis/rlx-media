@@ -2,12 +2,19 @@ import { Suspense } from "react";
 
 import { Description } from "@/components/brands/description";
 import { PageHeader } from "@/components/shell/page-header";
-import { HeaderPlaceholder } from "@/components/shell/placeholders";
+import { HeaderPlaceholder, TextPlaceholder } from "@/components/shell/placeholders";
 import { getBrand } from "@/lib/brands/data";
 
 export default function BrandDescriptionPage({ params }: PageProps<"/dashboard/brands/[id]/description">) {
   return (
-    <Suspense fallback={<HeaderPlaceholder />}>
+    <Suspense
+      fallback={
+        <div className="flex max-w-180 flex-col gap-10">
+          <HeaderPlaceholder />
+          <TextPlaceholder />
+        </div>
+      }
+    >
       <Content params={params} />
     </Suspense>
   );
