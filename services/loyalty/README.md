@@ -317,7 +317,7 @@ Notifications only work with real Apple keys, also while testing. The code was t
 
 ## What is kept, and for how long
 
-What the service knows about a customer is the first name they gave. With the card in Apple Wallet, it also keeps the name Apple gives their device and the code that notifications go to, until the card is taken off the device or deleted for good. Of the team it knows the names the owner gave their phones, until the brand is deleted.
+What the service knows about a customer is the first name they gave. With the card in Apple Wallet, it also keeps the name Apple gives their device and the code that notifications go to, until the card is taken off the device or deleted for good. Of the team it knows the names the owner gave their phones, until the brand is deleted. The privacy page of the web app (`/join/{slug}/privacy`) tells customers the same, so a change here belongs there too.
 
 | What | When it goes |
 | --- | --- |
@@ -325,6 +325,7 @@ What the service knows about a customer is the first name they gave. With the ca
 | The program and cards of a deleted brand | The first names at once, the rows after 30 days. |
 | A card that was never stamped | Deleted 30 days after it was made. |
 | A card that is not used | Deleted 2 years after its last use. |
+| The address a card was taken from | An hour later. It is only in memory, for the limit on new cards. |
 
 A deleted card cannot be opened or found from the first moment. Its row stays 30 days so the wallets can be told about it. The rules are applied when the service starts and once a day after that. Making, stamping and claiming count as use, and so does undoing; saving the program does not.
 

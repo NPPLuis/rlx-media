@@ -3,6 +3,7 @@ package services
 import (
 	"net/netip"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -30,16 +31,36 @@ func TestLimiter(t *testing.T) {
 	}
 }
 
+// The privacy page says that an address is kept for an hour, so it must be gone
+// then, also when nobody comes after it.
 func TestLimiterForgets(t *testing.T) {
-	start := time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC)
-	l := newLimiter(3, time.Hour)
-	for _, key := range []string{"a", "b", "c"} {
-		l.hit(key, start)
-	}
-	l.hit("d", start.Add(2*time.Hour))
-	if len(l.hits) != 1 {
-		t.Fatalf("%d keys are kept, want only the recent one", len(l.hits))
-	}
+	synctest.Test(t, func(t *testing.T) {
+		l := newLimiter(3, time.Hour)
+		kept := func(want ...string) {
+			t.Helper()
+			synctest.Wait()
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			for _, key := range want {
+				if len(l.hits[key]) == 0 {
+					t.Errorf("%s is forgotten", key)
+				}
+			}
+			if len(l.hits) != len(want) {
+				t.Errorf("%d keys are kept, want %v", len(l.hits), want)
+			}
+		}
+		l.hit("a", time.Now())
+		l.hit("b", time.Now())
+		time.Sleep(30 * time.Minute)
+		l.hit("b", time.Now())
+		time.Sleep(30*time.Minute - time.Second)
+		kept("a", "b")
+		time.Sleep(time.Second)
+		kept("b")
+		time.Sleep(30 * time.Minute)
+		kept()
+	})
 }
 
 func TestConnectionKey(t *testing.T) {

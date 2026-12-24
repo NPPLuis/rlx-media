@@ -27,14 +27,14 @@ const (
 )
 
 // limiter counts hits per key over a sliding period. The counts are in this
-// process's memory: they start over when the service restarts.
+// process's memory: they start over when the service restarts. A key can be the
+// address of a customer, so it is forgotten when its last hit stops counting.
 type limiter struct {
 	max    int
 	period time.Duration
 
-	mu    sync.Mutex
-	hits  map[string][]time.Time
-	swept time.Time
+	mu   sync.Mutex
+	hits map[string][]time.Time
 }
 
 func newLimiter(max int, period time.Duration) *limiter {
@@ -53,12 +53,12 @@ func (l *limiter) full(key string, now time.Time) bool {
 func (l *limiter) hit(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.sweep(now)
 	hits := l.recent(key, now)
 	if len(hits) >= l.max {
 		return false
 	}
 	l.hits[key] = append(hits, now)
+	time.AfterFunc(l.period, func() { l.forget(key, now.Add(l.period)) })
 	return true
 }
 
@@ -71,17 +71,15 @@ func (l *limiter) recent(key string, now time.Time) []time.Time {
 	return hits
 }
 
-// sweep forgets the keys without recent hits, once per period, so the map
-// does not grow forever.
-func (l *limiter) sweep(now time.Time) {
-	if now.Sub(l.swept) < l.period {
-		return
-	}
-	l.swept = now
-	for key := range l.hits {
-		if len(l.recent(key, now)) == 0 {
-			delete(l.hits, key)
-		}
+// forget drops the hits of key that no longer count at now, and key with the
+// last of them.
+func (l *limiter) forget(key string, now time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if hits := l.recent(key, now); len(hits) > 0 {
+		l.hits[key] = hits
+	} else {
+		delete(l.hits, key)
 	}
 }
 
