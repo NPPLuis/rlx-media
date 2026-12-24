@@ -29,6 +29,7 @@ describe("refusal", () => {
     [409, "not_latest", "not_latest"],
     [403, "forbidden", "forbidden"],
     [404, "brand_not_found", "forbidden"],
+    [401, "invalid_token", "forbidden"],
     [409, "idempotency_conflict", "failed"],
   ];
   for (const [status, code, problem] of cases) {

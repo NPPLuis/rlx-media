@@ -35,6 +35,8 @@ export type CardEvent = {
   type: "stamp" | "claim";
   count: number;
   actor_id: string;
+  /** The name of the team's phone that did it, null for a member of the brand. */
+  actor_name: string | null;
   /** The rewards a stamp earned or a claim gave. */
   rewards: Reward[];
   created_at: string;
@@ -68,6 +70,9 @@ const problems: Record<string, Problem> = {
   event_not_found: "not_found",
   forbidden: "forbidden",
   brand_not_found: "forbidden",
+  // A phone that was taken off the team.
+  invalid_token: "forbidden",
+  unauthenticated: "forbidden",
 };
 
 /** Why the service did nothing. A status of 0, or a gateway's, means it may still have: asking again with the same key finds out. */

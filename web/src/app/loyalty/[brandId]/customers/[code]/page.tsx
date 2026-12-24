@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { brandsRequest, type Collaborator } from "@/lib/brands/api";
 import type { Page } from "@/lib/http";
 import { loyaltyRequest } from "@/lib/loyalty/api";
-import { eventText, formatWhen, type CardDetails } from "@/lib/loyalty/cards";
+import { eventText, formatWhen, type CardDetails, type CardEvent } from "@/lib/loyalty/cards";
 import { writtenCode } from "@/lib/loyalty/codes";
 import { getLoyalty } from "@/lib/loyalty/data";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ async function Customer({ params }: Pick<PageProps<"/loyalty/[brandId]/customers
   }
   const card = found.data;
   const names = new Map(people.ok ? people.data.data.map(({ user }) => [user.id, user.name]) : []);
-  const who = (id: string) => (id === account.id ? "You" : (names.get(id) ?? "Someone else"));
+  const who = ({ actor_id: id, actor_name: phone }: CardEvent) => phone ?? (id === account.id ? "You" : (names.get(id) ?? "Someone else"));
 
   return (
     <div className="flex flex-col gap-10">
@@ -108,7 +108,7 @@ async function Customer({ params }: Pick<PageProps<"/loyalty/[brandId]/customers
                     {event.undone_at && ", undone"}
                   </p>
                   <p className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                    {who(event.actor_id)}, {formatWhen(event.created_at, program.timezone)}
+                    {who(event)}, {formatWhen(event.created_at, program.timezone)}
                   </p>
                 </div>
               </li>

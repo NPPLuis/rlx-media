@@ -4,17 +4,15 @@ const nextConfig: NextConfig = {
   // Self-contained server build, used by the Docker image.
   output: "standalone",
   async headers() {
-    return [
-      {
-        // Whoever has the address of a customer's card can open and delete it,
-        // so it must not reach other sites or a search engine.
-        source: "/card/:path*",
-        headers: [
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
-    ];
+    // These addresses let in whoever has them: a customer's card and the link
+    // of a team's phone. They must not reach other sites or a search engine.
+    return ["/card/:path*", "/scan/:path*"].map((source) => ({
+      source,
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ],
+    }));
   },
   cacheComponents: true,
   partialPrefetching: true,

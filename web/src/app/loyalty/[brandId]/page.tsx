@@ -99,6 +99,11 @@ async function Loyalty({ params }: Pick<PageProps<"/loyalty/[brandId]">, "params
                   </Link>
                 </>
               )}
+              {program.status !== "draft" && allowed.manage && (
+                <Link href={`/loyalty/${brand.id}/team`} className={buttonVariants({ variant: "outline" })}>
+                  Team phones
+                </Link>
+              )}
               <Link href={`/loyalty/${brand.id}/edit`} className={buttonVariants({ variant: "outline" })}>
                 Edit card
               </Link>
