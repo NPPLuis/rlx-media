@@ -86,9 +86,9 @@ Dependencies point one way: handlers call services, services call repositories. 
 - TypeScript everywhere, no `any`. Import from `src` with the `@/` alias.
 - Server components by default. Add `"use client"` only for state, effects or browser APIs, and keep that component small.
 - Components live in `src/components/<area>/`. A component used by one page stays in that page's area.
-- Styling is Tailwind utilities on top of the shadcn components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/site/`, `src/components/forms/`).
+- Styling is Tailwind utilities on the tokens in `src/app/globals.css` and the components in `src/components/ui/`. Pieces shared across areas live in their own area (`src/components/shell/`, `src/components/site/`, `src/components/forms/`).
 - The page must pass `npm run lint`, `npx tsc --noEmit` and `npm test` (unit tests with `node --test`, next to the code as `*.test.ts`), and must work at phone width (390px) without horizontal scroll.
-- Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library. shadcn/ui, lucide and the BlockNote editor (`@blocknote/shadcn`) are already in.
+- Do not add a dependency for something a few lines of code can do. Ask before adding an animation, icon or UI library. Base UI, the BlockNote editor (`@blocknote/shadcn`) and, for the stamps on loyalty cards only, lucide are already in.
 
 ### Sessions and data
 
@@ -100,18 +100,22 @@ Dependencies point one way: handlers call services, services call repositories. 
 
 ### Design rules
 
-The app uses stock shadcn/ui (the `base-nova` style on Base UI, neutral base color, Geist) in its dark theme (`dark` on `<html>`), and nothing on top of it. These rules apply to every page.
+The app reads as a quiet, precise native product: light, spacious, with one accent. The interface is neutral, and the color on a page is the brand's. These rules apply to every page.
 
-- **Stock shadcn only.** Build from the components in `src/components/ui/` (add more with `npx shadcn@latest add <name>`) and the theme variables in `globals.css` (`background`, `foreground`, `muted-foreground`, `primary`, `border`, `destructive` and the rest). Do not add custom colors, fonts or theme tokens, and do not restyle the generated components. Brand content (a brand's own colors and logo, the sample brand on the landing page) is the only exception.
-- **No boxes.** No cards, bordered panels or tinted section backgrounds. Group with whitespace, headings and `Separator` hairlines. Popovers, dialogs, inputs and tables keep their stock look.
-- **Centered.** No sidebar. Every page sits in the same centered `max-w-5xl` column with `px-6`, set once by the layout; pages do not narrow or widen it.
-- **Banned:** gradients, gradient text, glows, colored shadows, glassmorphism, background patterns or blobs, emoji as icons, pill badges, and looping or decorative animation.
-- **Type.** Sentence case everywhere; no uppercase tracked labels and no italics for emphasis. Weights 400 to 600. Use `tabular-nums` for figures. Icons are lucide, at the size the components give them.
-- **Spacing.** Multiples of 4px.
-- **Motion.** Only what the stock components do, plus named-property transitions (`transition-colors`, `transition-opacity`). No `transition-all` in our own code, no `hover:scale`. `prefers-reduced-motion` must be respected.
+- **Tokens first.** Colors, type sizes, radii, shadows and timings are variables in `src/app/globals.css`. Components use them by name and hold no values of their own. Something that looks wrong is fixed in the token or in the shared component, not on one page. The components in `src/components/ui/` started as shadcn/ui on Base UI and are ours to change.
+- **Themes.** Light and dark follow the system; there is no switch. Light is the reference: ground `#f5f5f7`, surfaces white, text `#1d1d1f`. Dark has a black ground and `#1c1c1e` surfaces. Check every change in both.
+- **Color.** Neutrals and one blue, `#0071e3`, for actions and selection only. Where the blue is text it is `text-link`, a shade that stays readable in both themes. Red is for what failed or destroys something. Any other color comes from a brand's content: its logo, colors, designs and cards.
+- **Type.** The system font on Apple devices, and Inter, shipped with the app, on all others. Never ship San Francisco: its license does not allow it. Reading text is 17px, controls and lists 15px, nothing is below 13px. Titles are large, semibold and set tight. Weights 400 to 600. Sentence case everywhere; no uppercase labels and no italics for emphasis. Use `tabular-nums` for figures.
+- **Icons.** One set in `src/components/icons.tsx`: Phosphor's regular weight, 20px, one thickness. Add a missing icon there. No SF Symbols, no Apple logo and no emoji. The stamps on loyalty cards are content that the loyalty service draws, so `stamp-icon.tsx` keeps the drawings of that service.
+- **Shape.** Controls have a radius of 12px and surfaces 20px. What sits inside something rounded gets its radius minus the gap between them.
+- **Surfaces.** Depth comes from the ground, the surfaces on it and two very fine neutral shadows, not from borders. A surface holds rows that belong together, the navigation or a real object, such as a card or a poster. Headings and text stand on the ground. No surface inside another, and no page made of a grid of equal cards.
+- **Blur** is only for the top bar, the tab bar on phones and floating toolbars, where content passes under them.
+- **Layout.** Signed-in pages have a sidebar on wide screens and a tab bar on phones, both in `src/components/shell/`, with the brand's apps one click away. Pages for visitors have the top bar. Text is left aligned; only the landing page centers its opening. Spacing in multiples of 4px.
+- **Motion.** 200 to 350ms with the curves from `globals.css`, on named properties (no `transition-all`), to show what changed, and starting from what was pressed. Nothing loops and nothing grows on hover. `prefers-reduced-motion` must be respected.
+- **Banned:** gradients, gradient text, glows, colored shadows, decorative blobs and patterns, emoji as icons, pill badges, cards in cards. Principles of other products are fine to learn from; their texts, pictures and pages are not to be copied.
 - **Copy.** Plain words that say what the product does. No exclamation marks and no hype words. Headlines, labels and buttons end without a period.
 - **Honesty.** Do not invent prices, customer counts, testimonials, team members or features. Sample data must be plausible and consistent with itself.
-- **Accessibility.** Visible keyboard focus, text contrast of at least 4.5 to 1, real `alt` text or `aria-hidden` on decoration.
+- **Accessibility.** Visible keyboard focus, text contrast of at least 4.5 to 1 in both themes, targets of 44px on phones, real `alt` text or `aria-hidden` on decoration.
 
 ## Working rules
 
