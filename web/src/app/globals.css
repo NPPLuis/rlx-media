@@ -253,9 +253,9 @@
   }
 }
 
-/* The bars that content passes under. Nothing else is see-through. */
+/* The bars that content passes under. Nothing else is see-through. Any less of the ground, and gray words on it are hard to read over a dark picture. */
 @utility bar {
-  background-color: color-mix(in srgb, var(--background) 76%, transparent);
+  background-color: color-mix(in srgb, var(--background) 90%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--background);

@@ -26,7 +26,7 @@ export function BrandNav({ brandId, settings }: { brandId: string; settings: boo
             href={section.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-11 shrink-0 items-center rounded-lg px-3.5 text-sm font-medium transition-colors",
+              "flex h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition-colors",
               active ? "bg-muted" : "text-muted-foreground",
             )}
           >
