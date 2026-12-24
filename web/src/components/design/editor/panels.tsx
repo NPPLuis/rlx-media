@@ -30,7 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import type { BrandColor } from "@/lib/brands/api";
 import { familyKey, fontFamilies, fontKey, type BrandFont } from "@/lib/brands/fonts";
-import { formats } from "@/lib/design/formats";
+import { formatOf, formats } from "@/lib/design/formats";
 import {
   fontNames,
   round,
@@ -562,7 +562,7 @@ function ArtboardProperties({
   readOnly: boolean;
 }) {
   const { scene } = history;
-  const preset = formats.find((f) => f.width === scene.width && f.height === scene.height);
+  const preset = formatOf(scene.width, scene.height);
   const presetItems = [...formats.map((f) => ({ value: f.id, label: `${f.name}` })), { value: "custom", label: "Custom" }];
   const resize = (width: number, height: number) => history.commit((s) => (s.width === width && s.height === height ? s : { ...s, width, height }));
   const backgrounds: BrandColor[] = [{ name: "White", hex: "#ffffff" }, ...colors];
@@ -614,6 +614,7 @@ function ArtboardProperties({
           <NumberField label="W" value={scene.width} min={1} max={10000} disabled={readOnly} onCommit={(w) => resize(Math.round(w), scene.height)} />
           <NumberField label="H" value={scene.height} min={1} max={10000} disabled={readOnly} onCommit={(h) => resize(scene.width, Math.round(h))} />
         </div>
+        {preset?.safeZone && !readOnly && <p className="text-xs text-muted-foreground">{preset.safeZone.note}</p>}
       </PanelSection>
       <Separator />
       <PanelSection title="Background">

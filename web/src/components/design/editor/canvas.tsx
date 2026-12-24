@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import { formatOf } from "@/lib/design/formats";
 import {
   baseNode,
   boundsOf,
@@ -502,6 +503,8 @@ export function Canvas({
         })()
       : null;
 
+  const safeZone = readOnly ? undefined : formatOf(scene.width, scene.height)?.safeZone;
+
   const cursor =
     effectiveTool === "hand"
       ? dragging
@@ -546,6 +549,19 @@ export function Canvas({
         </g>
 
         {/* Everything below is drawn in screen pixels so it stays the same size at any zoom. */}
+        {safeZone &&
+          [safeZone.top, safeZone.bottom].map((y) => {
+            const from = toScreen({ x: 0, y });
+            const line = { x1: from.x, x2: toScreen({ x: scene.width, y }).x, y1: from.y, y2: from.y, strokeWidth: 1 };
+            // Dark and light dashes in turn, so the line shows on any design.
+            return (
+              <g key={y} data-safe-zone pointerEvents="none">
+                <line {...line} className="stroke-background" />
+                <line {...line} className="stroke-foreground" strokeDasharray="4 4" />
+              </g>
+            );
+          })}
+
         {guides.map((guide, i) => {
           const a = toScreen(guide.axis === "x" ? { x: guide.at, y: 0 } : { x: 0, y: guide.at });
           return guide.axis === "x" ? (
