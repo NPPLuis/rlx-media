@@ -38,8 +38,9 @@ export function ArtTile({
       >
         <span className="relative block after:absolute after:inset-0 after:rounded-2xl after:transition-colors group-hover:after:bg-foreground/4">{children}</span>
         <span className={cn("flex min-w-0 flex-col px-1", menu ? "pr-11" : undefined)}>
-          <span className="truncate text-sm font-medium">{name}</span>
-          <span className="truncate text-xs text-muted-foreground tabular-nums">{detail}</span>
+          {/* Two tiles share the width of a phone, so there the words take a second line. */}
+          <span className="line-clamp-2 text-sm font-medium wrap-anywhere sm:line-clamp-1">{name}</span>
+          <span className="text-xs text-muted-foreground tabular-nums sm:truncate">{detail}</span>
         </span>
       </Link>
       {menu && <div className="absolute right-0 bottom-1">{menu}</div>}

@@ -94,7 +94,7 @@ export default function DescriptionEditor({
         </p>
       )}
       {/* The editor keeps room at its sides for the handles that follow a mouse. The text itself starts under the title. */}
-      <div className="pointer-fine:max-lg:-mx-5 pointer-fine:lg:-mx-[54px] pointer-coarse:[&_.bn-editor]:px-0">
+      <div className="pointer-fine:max-lg:-mx-5 pointer-fine:lg:-mx-[54px] pointer-coarse:[&_.bn-editor]:px-0!">
         <BlockNoteView
           editor={editor}
           editable={editable}

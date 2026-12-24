@@ -81,7 +81,12 @@ async function Customers({ params, searchParams }: Pick<PageProps<"/loyalty/[bra
                   <StampDots small stamps={card.stamps} required={card.stamps_required} />
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {card.stamps} of {card.stamps_required} stamps
-                    {card.unused_rewards > 0 && <span className="text-link">, {card.unused_rewards === 1 ? "1 reward" : `${card.unused_rewards} rewards`}</span>}
+                    {card.unused_rewards > 0 && (
+                      <span className="text-link max-sm:block max-sm:text-right">
+                        <span className="max-sm:sr-only">, </span>
+                        {card.unused_rewards === 1 ? "1 reward" : `${card.unused_rewards} rewards`}
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="hidden w-40 shrink-0 text-right text-sm text-muted-foreground tabular-nums sm:block">{formatWhen(card.updated_at, program.timezone)}</span>

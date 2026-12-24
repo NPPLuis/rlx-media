@@ -89,7 +89,7 @@ async function Users({ searchParams }: Pick<PageProps<"/dashboard/admin">, "sear
                 detail={
                   <>
                     <span className="block truncate">{user.email}</span>
-                    <span className="block truncate">
+                    <span className="block">
                       <span className="max-sm:sr-only">Joined </span>
                       {formatDate(user.created_at)}
                       {user.is_private && ", private"}

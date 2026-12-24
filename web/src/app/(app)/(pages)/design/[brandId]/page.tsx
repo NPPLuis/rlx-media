@@ -20,6 +20,7 @@ import { designsRequest, type Design, type DesignSummary } from "@/lib/designs/a
 import { MAX_PREVIEW_CHARS } from "@/lib/gallery/previews";
 import type { Page } from "@/lib/http";
 import { pageOf } from "@/lib/page";
+import { unbroken } from "@/lib/utils";
 
 const PER_PAGE = 24;
 
@@ -82,7 +83,7 @@ async function Designs({ params, searchParams }: Pick<PageProps<"/design/[brandI
                 key={design.id}
                 href={`/design/${brand.id}/${design.id}`}
                 name={design.name}
-                detail={`${design.width} × ${design.height}, ${formatDate(design.updated_at)}`}
+                detail={`${unbroken(`${design.width} × ${design.height}`)}, ${unbroken(formatDate(design.updated_at))}`}
                 menu={
                   allowed.edit && (
                     <ItemMenu

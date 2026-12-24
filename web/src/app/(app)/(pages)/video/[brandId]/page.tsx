@@ -18,6 +18,7 @@ import { readMedia, videoRequest, type Media, type Project, type ProjectSummary 
 import { firstPicture } from "@/lib/video/poster";
 import { videoFormats } from "@/lib/video/projects";
 import { formatTime, readTimeline } from "@/lib/video/timeline";
+import { unbroken } from "@/lib/utils";
 
 const PER_PAGE = 24;
 
@@ -82,7 +83,7 @@ async function Projects({ params, searchParams }: Pick<PageProps<"/video/[brandI
               key={project.id}
               href={`/video/${brand.id}/${project.id}`}
               name={project.name}
-              detail={`${formatTime(project.duration)}, ${project.width} × ${project.height}, ${formatDate(project.updated_at)}`}
+              detail={`${formatTime(project.duration)}, ${unbroken(`${project.width} × ${project.height}`)}, ${unbroken(formatDate(project.updated_at))}`}
               menu={
                 allowed.edit && (
                   <ItemMenu

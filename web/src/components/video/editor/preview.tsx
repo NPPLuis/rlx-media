@@ -118,12 +118,13 @@ export function Preview({ brandId, timeline, width, height, time, playing, avail
     <div ref={box} className="flex size-full items-center justify-center">
       <div
         ref={frame}
-        className="relative overflow-hidden rounded-sm bg-black shadow-art"
-        // Whole pixels, or a line of the black behind shows along an edge of the picture.
+        className="relative overflow-hidden rounded-sm shadow-art"
         style={{ width: Math.round(width * scale), height: Math.round(height * scale) }}
         role="img"
         aria-label="Preview of the frame at the playhead"
       >
+        {/* The black behind the pictures. It ends a pixel early, or a line of it would show where a picture ends between two pixels. */}
+        <div className="absolute inset-px bg-black" />
         {layers.map((track, i) => {
           if (track.kind === "audio") {
             return <SoundTrack key={track.id} brandId={brandId} track={track} time={time} playing={playing} available={available} />;
