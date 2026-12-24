@@ -7,7 +7,7 @@ import { ConfirmButton } from "@/components/brands/confirm-button";
 import { InvitePhone } from "@/components/loyalty/invite-phone";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderPlaceholder, ListPlaceholder } from "@/components/shell/placeholders";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { List, ListRow } from "@/components/ui/list";
 import type { Page } from "@/lib/http";
 import { loyaltyRequest } from "@/lib/loyalty/api";
@@ -47,7 +47,8 @@ async function TeamPhones({ params }: Pick<PageProps<"/loyalty/[brandId]/team">,
         description="Phones that scan loyalty cards without an rlx media account. They cannot see your customers, change the card or open anything else"
         back={{ href: `/loyalty/${brand.id}`, label: program.name }}
       >
-        {devices.length > 0 && <InvitePhone action={invitePhone.bind(null, brand.id)} />}
+        {/* Not in the empty state: that goes away with the first phone, and would take the link that is on show with it. */}
+        <InvitePhone action={invitePhone.bind(null, brand.id)} />
       </PageHeader>
 
       {devices.length === 0 ? (
@@ -57,9 +58,6 @@ async function TeamPhones({ params }: Pick<PageProps<"/loyalty/[brandId]/team">,
             <EmptyTitle>No phones yet</EmptyTitle>
             <EmptyDescription>Add one for the counter. Editors of the brand can always scan with their own account</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <InvitePhone action={invitePhone.bind(null, brand.id)} />
-          </EmptyContent>
         </Empty>
       ) : (
         <List aria-label="Phones">
