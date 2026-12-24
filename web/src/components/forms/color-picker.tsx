@@ -25,11 +25,11 @@ export function ColorPicker({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (value ?? "").toUpperCase();
-  const apply = () => {
-    if (draft === null) return;
-    const hex = draft.startsWith("#") ? draft : `#${draft}`;
+  // From the field itself: Enter can come before the last letter is in the state.
+  const apply = (typed: string) => {
+    const hex = `#${typed.trim().replace(/^#/, "")}`.toLowerCase();
     setDraft(null);
-    if (HEX.test(hex)) onChange(hex.toLowerCase());
+    if (HEX.test(hex) && hex !== value?.toLowerCase()) onChange(hex);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -45,14 +45,13 @@ export function ColorPicker({
           aria-label={`${label} hex code`}
           value={value === null && draft === null ? "" : shown}
           placeholder={value === null ? "None" : "#000000"}
-          maxLength={7}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={apply}
+          onBlur={(e) => apply(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               // Takes the color; it must not send a form the picker is part of.
               e.preventDefault();
-              apply();
+              apply(e.currentTarget.value);
             }
             e.stopPropagation();
           }}
