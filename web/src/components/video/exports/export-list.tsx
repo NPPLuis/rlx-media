@@ -142,7 +142,7 @@ function ExportRow({ brandId, item, canEdit, saving, problem, onSave }: RowProps
         )}
         {option === "save" && (
           <Button variant="outline" size="sm" disabled={saving} aria-busy={saving} onClick={onSave}>
-            Save to the brand
+            Save to the brand&apos;s files
           </Button>
         )}
         {canEdit && <DeleteExport id={item.id} running={running} />}
