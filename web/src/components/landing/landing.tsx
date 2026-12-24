@@ -5,23 +5,27 @@ import { Lineup } from "@/components/landing/lineup";
 import { buttonVariants } from "@/components/ui/button";
 import { GALLERY_PATH } from "@/lib/gallery/templates";
 
+/**
+ * The opening. On anything wider than a phone it is no taller than the window
+ * under the bar: the pictures take the height that the words leave, so both are
+ * seen at once.
+ */
 export function Hero() {
   return (
     <section className="overflow-x-clip">
-      <div className="mx-auto flex w-full max-w-5xl flex-col items-center px-5 pt-14 text-center sm:px-8 sm:pt-20">
-        <h1 className="text-[2.75rem] leading-[1.06] font-semibold tracking-[-0.026em] text-balance sm:text-5xl lg:text-6xl">
+      <div className="mx-auto flex w-full max-w-300 flex-col items-center px-5 pt-14 text-center sm:max-h-[max(100svh-3.5rem,32rem)] sm:px-8 sm:pt-[min(6svh,5rem)] sm:pb-6">
+        <h1 className="text-[2.75rem] leading-[1.06] font-semibold tracking-[-0.026em] text-balance sm:text-5xl lg:[@media(min-height:56rem)]:text-6xl">
           A home for every brand you work on
         </h1>
-        <p className="mt-5 max-w-2xl text-lg text-pretty text-muted-foreground sm:text-xl">
+        <p className="mt-5 max-w-3xl text-lg text-balance text-muted-foreground sm:text-xl">
           Keep a brand&apos;s logo, colors and files in one place, make its designs and videos in the browser, and invite the people who work
           on it with you
         </p>
-        <Link href="/register" className={buttonVariants({ size: "lg", className: "mt-8" })}>
+        {/* On wider screens this button is in the bar, which stays in view. */}
+        <Link href="/register" className={buttonVariants({ size: "lg", className: "mt-8 sm:hidden" })}>
           Create account
         </Link>
-      </div>
-      <div className="mx-auto mt-14 w-full max-w-300 sm:mt-20 sm:px-8">
-        <Lineup />
+        <Lineup className="mt-14 sm:mt-[min(5svh,5rem)]" />
       </div>
       <div className="mx-auto flex max-w-300 flex-col items-center gap-4 px-5 pt-16 text-center sm:pt-20">
         <ExampleChooser />
@@ -82,10 +86,11 @@ export function AlsoInside() {
   return <Facts title="Also inside" facts={tools} />;
 }
 
+/** The end of the page on phones, where the button at its start is out of view by then. */
 export function Closing() {
   return (
-    <section className="mx-auto flex w-full max-w-300 flex-col items-center gap-8 px-5 pt-16 pb-28 text-center sm:px-8 lg:pt-24 lg:pb-36">
-      <h2 className="text-4xl font-semibold text-balance sm:text-5xl">Start with one brand</h2>
+    <section className="flex w-full flex-col items-center gap-8 px-5 pt-16 pb-28 text-center sm:hidden">
+      <h2 className="text-4xl font-semibold text-balance">Start with one brand</h2>
       <Link href="/register" className={buttonVariants({ size: "lg" })}>
         Create account
       </Link>

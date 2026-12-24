@@ -8,34 +8,40 @@ import { useExample } from "./example";
 import type { Example } from "./examples";
 import { Film, Logo, Phone, Post, Story } from "./objects";
 
-/** One brand and what is made from it, side by side on a shelf. Sizes are parts of its width, so it keeps its proportions. */
-export function Lineup() {
+/**
+ * One brand and what is made from it, side by side on a shelf. Sizes are parts
+ * of its width, so it keeps its proportions. Above phone width it can be given
+ * less height than it asks for, and the shelf gets as wide as that allows.
+ */
+export function Lineup({ className }: { className?: string }) {
   const of = useExample();
   return (
-    <div
-      role="img"
-      aria-label={`Made from the colors of ${of.name}: its logo, a story, a post, a loyalty card on a phone and a video`}
-      className="@container relative left-1/2 aspect-[1200/560] w-[max(100%,52rem)] -translate-x-[51.5%] sm:w-full sm:-translate-x-1/2"
-    >
-      <Thing left={1} width={19} ratio="1 / 1" className="rounded-[1.4cqw]">
-        <Post of={of} />
-      </Thing>
-      <Thing left={5.5} width={10} bottom={40.7} ratio="1 / 1" className="rounded-[2.2cqw]">
-        <Logo of={of} />
-      </Thing>
-      <Thing left={22.5} width={18} ratio="270 / 480" className="rounded-[1.6cqw]">
-        <Story of={of} />
-      </Thing>
-      <Thing left={43} width={21.8} ratio="300 / 620" className="rounded-[3.95cqw]">
-        <Phone of={of} />
-      </Thing>
-      <Thing left={67.5} width={31.5} className="rounded-[1.6cqw] bg-card">
-        <div className="aspect-video">
-          <Film of={of} />
-        </div>
-        <Tracks of={of} className="h-[8.4cqw]" />
-      </Thing>
-      <Chips of={of} />
+    <div className={cn("w-full sm:@container-size sm:aspect-[1200/560] sm:min-h-0", className)}>
+      <div
+        role="img"
+        aria-label={`Made from the colors of ${of.name}: its logo, a story, a post, a loyalty card on a phone and a video`}
+        className="@container relative left-1/2 aspect-[1200/560] w-[max(100%,52rem)] -translate-x-[51.5%] sm:w-[min(100cqw,100cqh*1200/560)] sm:-translate-x-1/2"
+      >
+        <Thing left={1} width={19} ratio="1 / 1" className="rounded-[1.4cqw]">
+          <Post of={of} />
+        </Thing>
+        <Thing left={5.5} width={10} bottom={40.7} ratio="1 / 1" className="rounded-[2.2cqw]">
+          <Logo of={of} />
+        </Thing>
+        <Thing left={22.5} width={18} ratio="270 / 480" className="rounded-[1.6cqw]">
+          <Story of={of} />
+        </Thing>
+        <Thing left={43} width={21.8} ratio="300 / 620" className="rounded-[3.95cqw]">
+          <Phone of={of} />
+        </Thing>
+        <Thing left={67.5} width={31.5} className="rounded-[1.6cqw] bg-card">
+          <div className="aspect-video">
+            <Film of={of} />
+          </div>
+          <Tracks of={of} className="h-[8.4cqw]" />
+        </Thing>
+        <Chips of={of} />
+      </div>
     </div>
   );
 }
