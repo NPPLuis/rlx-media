@@ -39,7 +39,7 @@ export function ColorPicker({
           aria-label={`${label} color`}
           value={value ?? "#000000"}
           onChange={(e) => onChange(e.target.value)}
-          className="size-7 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+          className="color-well size-8"
         />
         <Input
           aria-label={`${label} hex code`}
@@ -56,7 +56,7 @@ export function ColorPicker({
             }
             e.stopPropagation();
           }}
-          className="h-7 px-2 font-mono text-xs uppercase"
+          className="h-8 px-2.5 text-xs uppercase tabular-nums pointer-coarse:h-11"
         />
         {allowNone && (
           <Button
@@ -72,7 +72,7 @@ export function ColorPicker({
         )}
       </div>
       {colors.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={`Brand colors for ${label.toLowerCase()}`}>
+        <ul className="flex flex-wrap gap-2" aria-label={`Brand colors for ${label.toLowerCase()}`}>
           {colors.map((c) => (
             <li key={`${c.name}-${c.hex}`}>
               <button
@@ -82,8 +82,8 @@ export function ColorPicker({
                 aria-pressed={value?.toLowerCase() === c.hex.toLowerCase()}
                 onClick={() => onChange(c.hex.toLowerCase())}
                 className={cn(
-                  "size-6 rounded-md ring-1 ring-foreground/15 ring-inset",
-                  value?.toLowerCase() === c.hex.toLowerCase() && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+                  "relative block size-7 rounded-full inset-ring inset-ring-border pointer-coarse:size-9",
+                  value?.toLowerCase() === c.hex.toLowerCase() && "ring-2 ring-primary ring-offset-2 ring-offset-card",
                 )}
                 style={{ backgroundColor: c.hex }}
               />

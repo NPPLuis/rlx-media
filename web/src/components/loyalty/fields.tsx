@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
-import { ImageIcon, TriangleAlertIcon, UploadIcon } from "@/components/icons";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { imageUrl } from "@/components/design/editor/node-view";
 import { ImagePicker } from "@/components/design/editor/image-picker";
 import { ColorPicker } from "@/components/forms/color-picker";
+import { ChevronDownIcon, ImageIcon, TriangleAlertIcon, UploadIcon } from "@/components/icons";
+
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from "@/components/ui/field";
 import type { BrandColor } from "@/lib/brands/api";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { BlobImage } from "./blob-image";
 import { PICTURE_TYPES, readPicture, type Picture } from "./pictures";
 
-/** A choice between a few things, as a row of buttons. */
+/** A choice between a few things, as a segmented control. The knob slides to what is pressed. */
 export function Choice<T extends string>({
   id,
   label,
@@ -35,24 +36,35 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
 }) {
   const own = useId();
+  const chosen = options.findIndex((option) => option.value === value);
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldTitle id={`${own}-label`}>{label}</FieldTitle>
-      <div role="group" aria-labelledby={`${own}-label`} className="flex flex-wrap gap-1">
+      <div
+        role="group"
+        aria-labelledby={`${own}-label`}
+        className="relative isolate grid h-9 auto-cols-fr grid-flow-col rounded-lg bg-muted p-1 pointer-coarse:h-11"
+      >
+        {chosen >= 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 left-1 -z-10 rounded-md bg-thumb shadow-[0_1px_3px_rgb(0_0_0/0.12)] transition-transform duration-280"
+            style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${chosen * 100}%)` }}
+          />
+        )}
         {options.map((option, i) => (
-          <Button
+          <button
             key={option.value}
             id={i === 0 ? id : undefined}
             type="button"
-            variant={option.value === value ? "secondary" : "ghost"}
             aria-pressed={option.value === value}
             aria-label={option.icon ? option.label : undefined}
             title={option.icon ? option.label : undefined}
-            size={option.icon ? "icon" : "default"}
             onClick={() => onChange(option.value)}
+            className="flex min-w-0 items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap"
           >
-            {option.icon ?? option.label}
-          </Button>
+            {option.icon ?? <span className="truncate">{option.label}</span>}
+          </button>
         ))}
       </div>
       {error ? <FieldError>{error}</FieldError> : hint && <FieldDescription>{hint}</FieldDescription>}
@@ -80,8 +92,11 @@ export function Slider({
   onChange: (value: number) => void;
 }) {
   const id = useId();
+  // The knob's middle is at the end of the fill, and stays inside the track.
+  const part = (value - min) / (max - min || 1);
+  const fill = { "--fill": `calc(11px + ${part} * (100% - 22px))` } as CSSProperties;
   return (
-    <Field>
+    <Field className="gap-0.5">
       <div className="flex items-baseline justify-between gap-4">
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
         <span className="text-sm text-muted-foreground tabular-nums">{shown}</span>
@@ -95,13 +110,17 @@ export function Slider({
         value={value}
         aria-valuetext={shown}
         onChange={(e) => onChange(e.target.valueAsNumber)}
-        className="h-6 w-full cursor-pointer rounded-md accent-primary"
+        className="range pointer-coarse:h-11"
+        style={fill}
       />
     </Field>
   );
 }
 
-/** One of the card's colors, with a word when it is hard to see and a color that is not. */
+/**
+ * One of the card's colors on one line, which opens where it is pressed. A word
+ * about a color that is hard to see, and one that is not, stay in sight.
+ */
 export function ColorField({
   id,
   label,
@@ -124,31 +143,50 @@ export function ColorField({
   least?: number;
   onChange: (color: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  const shownOpen = open || !!error;
   return (
-    <Field id={id} data-invalid={error ? true : undefined}>
-      <FieldTitle>{label}</FieldTitle>
-      <ColorPicker label={label} value={value} colors={colors} allowNone={false} onChange={(color) => color && onChange(color)} />
-      {error && <FieldError>{error}</FieldError>}
-      {hint && <FieldDescription>{hint}</FieldDescription>}
+    <Field data-invalid={error ? true : undefined} className="gap-0">
+      <button
+        id={id}
+        type="button"
+        aria-expanded={shownOpen}
+        aria-controls={panel}
+        onClick={() => setOpen(!open)}
+        className="-mx-2 flex h-11 items-center gap-3 rounded-lg px-2 text-left text-sm transition-colors hover:bg-muted"
+        style={{ width: "calc(100% + 16px)" }}
+      >
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{value.toUpperCase()}</span>
+        <span aria-hidden="true" className="size-6 rounded-full inset-ring inset-ring-border" style={{ backgroundColor: value }} />
+        <ChevronDownIcon className={cn("-ml-1 text-muted-foreground transition-transform duration-280", shownOpen && "rotate-180")} />
+      </button>
+      <div id={panel} inert={!shownOpen} className={cn("grid transition-[grid-template-rows,opacity] duration-280", shownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
+        {/* The room around it is for the ring of the chosen color. */}
+        <div className="-mx-1.5 flex flex-col gap-3 overflow-hidden px-1.5">
+          <div className="pt-1.5" />
+          <ColorPicker label={label} value={value} colors={colors} allowNone={false} onChange={(color) => color && onChange(color)} />
+          {error && <FieldError>{error}</FieldError>}
+          {hint && <FieldDescription>{hint}</FieldDescription>}
+          <div className="pb-2" />
+        </div>
+      </div>
       {/* Always there, so screen readers hear a warning when it appears. */}
       <div role="status" className="empty:hidden">
         {check && !check.enough && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-            <span className="flex items-center gap-1.5">
-              <TriangleAlertIcon aria-hidden="true" className="shrink-0" />
+          <div className="flex flex-col items-start gap-2 pt-1 pb-3 text-xs text-pretty text-muted-foreground">
+            <span className="flex gap-2">
+              <TriangleAlertIcon className="-my-px text-link" />
               Hard to see. The contrast is {check.ratio} to 1, and {least} is enough
             </span>
             {check.suggestion ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => onChange(check.suggestion!)}>
-                <span
-                  aria-hidden="true"
-                  className="size-3.5 rounded-sm ring-1 ring-foreground/15 ring-inset"
-                  style={{ backgroundColor: check.suggestion }}
-                />
+              <Button type="button" variant="outline" size="sm" className="ml-7" onClick={() => onChange(check.suggestion!)}>
+                <span aria-hidden="true" className="size-4 rounded-full inset-ring inset-ring-border" style={{ backgroundColor: check.suggestion }} />
                 Use {check.suggestion.toUpperCase()}
               </Button>
             ) : (
-              <span className="text-muted-foreground">No color stands out from this picture. A stronger overlay helps</span>
+              <span className="ml-7">No color stands out from this picture. A stronger overlay helps</span>
             )}
           </div>
         )}
@@ -206,21 +244,21 @@ export function PictureField({
       <FieldTitle>{label}</FieldTitle>
       <div className="flex items-center gap-4">
         <span
-          className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted"
+          className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted inset-ring inset-ring-border"
           style={{ backgroundColor: picture && picture.cutout.length > 0 ? behind : undefined }}
         >
           {picture ? (
             <BlobImage blob={picture.png} className={kind === "background" ? "size-full object-cover" : cn("size-full object-contain", picture.cutout.length > 0 && "p-2")} />
           ) : (
-            <ImageIcon aria-hidden="true" className="text-muted-foreground" />
+            <ImageIcon className="text-muted-foreground" />
           )}
         </span>
         <div className="flex flex-wrap gap-2">
-          <Button id={id} type="button" variant="outline" disabled={working} aria-busy={working} onClick={() => input.current?.click()}>
+          <Button id={id} type="button" variant="outline" size="sm" disabled={working} aria-busy={working} onClick={() => input.current?.click()}>
             <UploadIcon data-icon="inline-start" />
             {working ? "Reading" : "Upload"}
           </Button>
-          <Button type="button" variant="outline" disabled={working} onClick={() => setLibrary(true)}>
+          <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => setLibrary(true)}>
             Brand&apos;s files
           </Button>
           {children}

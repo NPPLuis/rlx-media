@@ -9,17 +9,7 @@ import { useBrandFonts } from "@/components/fonts/use-brand-fonts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  FONT_EXTENSIONS,
-  MAX_FONTS,
-  MAX_FONT_NAME,
-  fontFamilies,
-  fontKey,
-  fontWeights,
-  guessFont,
-  isFontFile,
-  type BrandFont,
-} from "@/lib/brands/fonts";
+import { FONT_EXTENSIONS, MAX_FONTS, MAX_FONT_NAME, fontFamilies, fontKey, fontWeights, guessFont, isFontFile, type BrandFont } from "@/lib/brands/fonts";
 
 type Row = BrandFont & { key: number };
 
@@ -119,111 +109,111 @@ export function FontsEditor({ brandId, fonts, editable }: { brandId: string; fon
 
   return (
     <PageSection title="Fonts">
-    <form
-      className="flex flex-col gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        start(async () => {
-          const result = await saveFonts(
-            brandId,
-            rows.map(({ name, weight, resource_id }) => ({ name, weight, resource_id })),
-          );
-          setState(result);
-          if (result.done) setEditing(false);
-        });
-      }}
-    >
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">No fonts. Upload a font file below</p>}
-      <ul className="surface flex flex-col gap-3 p-4 empty:hidden">
-        {rows.map((row, i) => {
-          const error = state.errors?.[i];
-          return (
-            <li key={row.key} className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                <Input
-                  aria-label={`Family name of font file ${i + 1}`}
-                  placeholder="Family name"
-                  maxLength={MAX_FONT_NAME}
-                  value={row.name}
-                  aria-invalid={!!error || undefined}
-                  aria-describedby={error ? `font-error-${row.key}` : `font-file-${row.key}`}
-                  onChange={(e) => update(row.key, { name: e.target.value })}
-                  className="min-w-0 flex-1 basis-40"
-                />
-                <Select items={weightItems} value={String(row.weight)} onValueChange={(v) => v && update(row.key, { weight: Number(v) })}>
-                  <SelectTrigger aria-label={`Weight of font file ${i + 1}`} className="w-44 shrink-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {weightItems.map((w) => (
-                      <SelectItem key={w.value} value={w.value}>
-                        {w.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove font file ${i + 1}`}
-                  onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-              <p id={`font-file-${row.key}`} className="truncate text-xs text-muted-foreground">
-                {row.file_name}
-              </p>
-              {error && (
-                <p id={`font-error-${row.key}`} className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {state.message && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.message}
-        </p>
-      )}
-      <p className="text-xs text-muted-foreground">Uploaded files also go to the brand&apos;s files. Removing a font here keeps its file there</p>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        accept={FONT_EXTENSIONS.join(",")}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          e.target.value = "";
-          if (files.length > 0) void upload(files);
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          start(async () => {
+            const result = await saveFonts(
+              brandId,
+              rows.map(({ name, weight, resource_id }) => ({ name, weight, resource_id })),
+            );
+            setState(result);
+            if (result.done) setEditing(false);
+          });
         }}
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={uploading || rows.length >= MAX_FONTS}
-          aria-busy={uploading}
-          onClick={() => picker.current?.click()}
-        >
-          <PlusIcon data-icon="inline-start" />
-          {uploading ? "Uploading" : "Upload font files"}
-        </Button>
-        <div className="flex-1" />
-        <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={pending || uploading} aria-busy={pending}>
-          Save fonts
-        </Button>
-      </div>
-    </form>
+      >
+        {rows.length === 0 && <p className="text-sm text-muted-foreground">No fonts. Upload a font file below</p>}
+        <ul className="surface flex flex-col gap-3 p-4 empty:hidden">
+          {rows.map((row, i) => {
+            const error = state.errors?.[i];
+            return (
+              <li key={row.key} className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                  <Input
+                    aria-label={`Family name of font file ${i + 1}`}
+                    placeholder="Family name"
+                    maxLength={MAX_FONT_NAME}
+                    value={row.name}
+                    aria-invalid={!!error || undefined}
+                    aria-describedby={error ? `font-error-${row.key}` : `font-file-${row.key}`}
+                    onChange={(e) => update(row.key, { name: e.target.value })}
+                    className="min-w-0 flex-1 basis-40"
+                  />
+                  <Select items={weightItems} value={String(row.weight)} onValueChange={(v) => v && update(row.key, { weight: Number(v) })}>
+                    <SelectTrigger aria-label={`Weight of font file ${i + 1}`} className="w-44 shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {weightItems.map((w) => (
+                        <SelectItem key={w.value} value={w.value}>
+                          {w.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove font file ${i + 1}`}
+                    onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+                <p id={`font-file-${row.key}`} className="truncate text-xs text-muted-foreground">
+                  {row.file_name}
+                </p>
+                {error && (
+                  <p id={`font-error-${row.key}`} className="text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {state.message && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.message}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">Uploaded files also go to the brand&apos;s files. Removing a font here keeps its file there</p>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept={FONT_EXTENSIONS.join(",")}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            if (files.length > 0) void upload(files);
+          }}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={uploading || rows.length >= MAX_FONTS}
+            aria-busy={uploading}
+            onClick={() => picker.current?.click()}
+          >
+            <PlusIcon data-icon="inline-start" />
+            {uploading ? "Uploading" : "Upload font files"}
+          </Button>
+          <div className="flex-1" />
+          <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={pending || uploading} aria-busy={pending}>
+            Save fonts
+          </Button>
+        </div>
+      </form>
     </PageSection>
   );
 }
